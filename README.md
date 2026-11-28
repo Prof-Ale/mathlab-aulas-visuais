@@ -224,7 +224,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ### Manter as instruções e versões em sincronia
 - `manifest.json` é a fonte única de versões. Ao subir de versão, atualize primeiro `manifest.json` e depois os arquivos verificados por `tests/manifesto.test.js`.
-- `skill/SKILL.md` é a fonte completa das instruções (v2.1.0, incluindo validação obrigatória, auditoria, reparo com rastreabilidade, política de honestidade e base da APB); `gemini/GEM_INSTRUCOES.md` e `chatgpt/CHATGPT_GPT_INSTRUCOES.md` trazem o mesmo conteúdo integral (`tests/instrucoes.test.js` confere os campos, a versão em `manifest.json` e a integridade das 13 seções).
+- `skill/SKILL.md` é a fonte completa das instruções (v2.2.0, incluindo validação obrigatória, auditoria, reparo com trava contra `blocks` vazio e rastreabilidade, política de honestidade e base da APB); `gemini/GEM_INSTRUCOES.md` e `chatgpt/CHATGPT_GPT_INSTRUCOES.md` trazem o mesmo conteúdo integral (`tests/instrucoes.test.js` confere os campos, a versão em `manifest.json` e a integridade das 13 seções).
 
 ---
 

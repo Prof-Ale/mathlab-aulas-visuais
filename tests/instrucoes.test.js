@@ -47,12 +47,13 @@ test('instruções: DUA, Educação Especial e recursos visuais SVG seguros nos 
   }
 });
 
-test('instruções: os três arquivos trazem validação obrigatória, auditoria, reparo/1 e política de honestidade (v2.1.0)', () => {
+test('instruções: os três arquivos trazem validação obrigatória, auditoria, reparo/1 com trava contra blocks vazio e política de honestidade (v2.2.0)', () => {
   for (const [nome, txt] of Object.entries(files)) {
     assert.ok(txt.includes('## 8. Validação obrigatória antes de entregar'), nome + ' sem seção 8');
     assert.ok(txt.includes('## 9. Auditoria'), nome + ' sem seção 9');
     assert.ok(txt.includes('## 10. Reparo e rastreabilidade'), nome + ' sem seção 10');
     assert.ok(txt.includes(C.REPAIR_SCHEMA), nome + ' sem ' + C.REPAIR_SCHEMA);
+    assert.ok(txt.includes('TRAVA CRÍTICA: PROIBIDO ENTREGAR REPARO COM BLOCKS VAZIO'), nome + ' sem trava contra blocks vazio');
     assert.ok(txt.includes('## 11. Separação de responsabilidades'), nome + ' sem seção 11');
     assert.ok(txt.includes('## 12. Política de honestidade'), nome + ' sem seção 12');
     assert.ok(txt.includes('## 13. Base da APB'), nome + ' sem seção 13');
