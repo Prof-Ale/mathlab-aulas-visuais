@@ -680,6 +680,7 @@
     '.mlclean-character img{display:block;width:154px;height:154px;object-fit:contain}',
     '.mlclean-obj-kicker{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.9px;color:#9a4600;margin:0 0 8px}',
     '.mlclean-obj-list{margin:0;padding-left:18px;font-size:14.5px;line-height:1.48;color:#1d2b44}.mlclean-obj-list li{margin:5px 0}',
+    '.mlclean-trilha{margin:0 0 22px}.mlclean-trilha h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a00}.mlclean-trilha ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;counter-reset:t}.mlclean-trilha li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border:1px solid #d9e1ef;border-radius:10px;font-size:14px;color:#1b2a4a;line-height:1.3}.mlclean-trilha li:before{content:counter(t);flex:none;width:24px;height:24px;border-radius:50%;background:#1b2a6b;color:#ffd23f;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}',
     '.mlclean-author-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:auto;padding-top:18px;border-top:2px solid #d9e1ef}',
     '.mlclean-author{font-family:"Fredoka","Nunito",sans-serif;font-size:21px;font-weight:700;color:var(--tt);line-height:1.15}',
     '.mlclean-role{font-size:12.5px;font-weight:700;color:#4d5d7e;letter-spacing:.2px;margin-top:2px}',
@@ -788,6 +789,8 @@
     } else {
       coverVisual = '<div class="mlclean-stage"><div class="mlclean-emblem">' + emblemFor(m.epistemicType || 'geral', 148) + '</div>' + objHtml + '</div>';
     }
+    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 8);
+    const trilha = itens.length >= 2 ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
     return '<article class="mlclean" style="' + themeStyle(p.theme) + '">' +
@@ -796,6 +799,7 @@
       '<h1 class="mlclean-title">' + esc(title) + '</h1>' +
       '<p class="mlclean-sub">' + esc(sub) + '</p>' +
       '<div class="mlclean-visual">' + coverVisual + '</div>' +
+      trilha +
       '<div class="mlclean-author-bar"><div><div class="mlclean-author">' + esc(auth) + '</div><div class="mlclean-role">Autoria Docente · MathLab Educação</div></div></div></section>' +
       '<footer class="mlclean-bot"><span>' + (m.duration ? '⏱️ ' + esc(m.duration) : 'Material de Apoio Pedagógico') + '</span><span>' + esc(estadoRevisao(m).texto) + '</span></footer>' +
       '</article>';
@@ -1157,6 +1161,77 @@
     if (!r.data.schema && !r.data.schema_versao) warnings.push('O JSON não declara "schema"; importei assim mesmo.');
     if (m.meta.generatedBy === 'manual') m.meta.generatedBy = 'skill';
     return { ok: true, material: m, warnings };
+  }
+
+  /* ---------- obra do zero: Markdown vira material ---------- */
+  const MD_TIPOS = [
+    ['gabarito', /gabarito|respostas|resolu[cç][aã]o comentada/],
+    ['exercicios', /exerc[ií]cio|lista de (quest|problem)|praticar|fixa[cç][aã]o/],
+    ['avaliacao', /avalia|verifica[cç][aã]o|quest[aã]o final|autoavalia/],
+    ['atividade', /atividade|din[aâ]mica|experimento|projeto|m[aã]o na massa|desafio em grupo/],
+    ['exemplo', /exemplo|caso resolvido|passo a passo|resolvido/],
+    ['problematizacao', /problematiza|pergunta|situa[cç][aã]o[- ]problema|provoca[cç]|para pensar|aquecimento/],
+    ['contexto', /contexto|hist[oó]ri|introdu[cç]|por que estudar|onde aparece|motiva/],
+    ['visual', /visual|figura|esquema|diagrama|gr[aá]fico|infogr/],
+    ['acessibilidade', /acessibilidade|adapta[cç]/],
+    ['conceito', /conceito|defini[cç]|teoria|desenvolvimento|propriedade|regra|f[oó]rmula|explica/],
+  ];
+  function tipoPorTitulo(t) {
+    const k = strip(t);
+    for (const [tipo, re] of MD_TIPOS) if (re.test(k)) return tipo;
+    return 'conceito';
+  }
+  function fromMarkdown(md, meta) {
+    meta = meta && typeof meta === 'object' ? meta : {};
+    let txt = String(md == null ? '' : md).replace(/\r\n?/g, '\n').trim();
+    if (!txt) return { ok: false, error: 'O texto está vazio.' };
+    const info = {};
+    // cabeçalho simples "chave: valor" antes do primeiro título
+    const pre = txt.split('\n');
+    let i0 = 0;
+    while (i0 < pre.length && /^(autor|autora|disciplina|etapa|tema|dura[cç][aã]o|titulo|título)\s*:\s*\S/i.test(pre[i0])) {
+      const m = pre[i0].match(/^([^:]+):\s*(.*)$/);
+      info[strip(m[1]).replace('autora', 'autor').replace('duracao', 'duration')] = m[2].trim();
+      i0++;
+    }
+    if (i0) txt = pre.slice(i0).join('\n').trim();
+    const linhas = txt.split('\n');
+    let title = '';
+    const secoes = [];
+    let atual = null; let dentroCerca = false;
+    const abre = (t) => { atual = { titulo: t, linhas: [] }; secoes.push(atual); };
+    for (const ln of linhas) {
+      if (/^\s*(```|~~~)/.test(ln)) dentroCerca = !dentroCerca;
+      const h = !dentroCerca && ln.match(/^(#{1,2})\s+(.+?)\s*#*\s*$/);
+      if (h && h[1].length === 1 && !title && !secoes.length) { title = h[2].trim(); continue; }
+      if (!atual && !dentroCerca) {
+        const im = ln.match(/^(autor|autora|disciplina|etapa|tema|dura[cç][aã]o)\s*:\s*(\S.*)$/i);
+        if (im) { info[strip(im[1]).replace('autora', 'autor').replace('duracao', 'duration')] = im[2].trim(); continue; }
+      }
+      if (h && h[1].length === 2) { abre(h[2].trim()); continue; }
+      if (!atual) { if (!ln.trim()) continue; abre(''); }
+      atual.linhas.push(ln);
+    }
+    const blocks = [];
+    const avisos = [];
+    secoes.forEach((s) => {
+      let corpo = s.linhas.join('\n').trim();
+      let svg = '';
+      const mm = corpo.match(/<svg[\s\S]*?<\/svg>/i);
+      if (mm) { svg = mm[0]; corpo = corpo.replace(mm[0], '').trim(); }
+      if (!corpo && !svg) { avisos.push('A seção "' + (s.titulo || 'sem título') + '" está vazia e foi ignorada.'); return; }
+      const tipo = svg && !corpo ? 'visual' : tipoPorTitulo(s.titulo || '');
+      blocks.push({ type: tipo, title: s.titulo || BLOCK_TYPES[tipo][0], content: corpo, svg });
+    });
+    if (!blocks.length) return { ok: false, error: 'Não encontrei conteúdo. Use "# Título" e seções com "## Nome da seção".' };
+    if (!title) title = String(info.titulo || info['título'] || meta.title || '').trim();
+    if (!title) { title = 'Sem título'; avisos.push('Sem "# Título" na primeira linha. Usei "Sem título"; troque antes de exportar.'); }
+    const m = normalize({
+      title, author: info.autor || meta.author, discipline: info.disciplina || meta.discipline,
+      level: info.etapa || meta.level, topic: info.tema || meta.topic || title, duration: info.duration || meta.duration,
+      blocks, meta: { generatedBy: 'markdown' },
+    });
+    return { ok: true, material: m, warnings: avisos };
   }
 
   /* ---------- auditoria (10 categorias, Hard Fail / Soft Warning) ---------- */
@@ -2126,5 +2201,5 @@
     return changes;
   }
 
-  return { BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
+  return { BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
 });

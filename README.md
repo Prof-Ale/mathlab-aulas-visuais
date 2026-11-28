@@ -168,6 +168,7 @@ O projeto oferece dois caminhos para PDF:
 | **PDF** via navegador e **PDF reproduzível/acessível** via CLI (`npm run pdf`) | **Implementado** | `tools/gerar-pdf.mjs` (requer `playwright` + Chromium) |
 | Plano por unidades, memória acumulada, reparo localizado, pacotes de domínio e fontes do autor | **Implementado** | `js/core.js`, `js/dominios.js`, `js/fontes.js` |
 | Auditoria automática v1/v2, validação humana por hash e verificação de acessibilidade (`tools/audit-a11y.js`) | **Implementado** | `js/core.js`, `js/auditar-v2.js`, `tools/audit-a11y.js` |
+| **Obra do zero** (sem biblioteca e sem apostila): aba Apresentação gera slides HTML e .pptx a partir de Markdown, de material aberto ou da biblioteca; aba Livro aceita capítulos escritos ali mesmo; PowerPoint com fonte que se ajusta ao texto, lista numerada correta e figuras; capa editorial com trilha do material | **Implementado** | `C.fromMarkdown`, `js/pptx.js` (`autoFontSize`), `js/app.js` (`vApres`, `capituloAvulsoHtml`), `tests/obra-do-zero.test.js` |
 | **Central de revisão** (barra nas abas Revisar): próximo passo, auditar de novo, pedir correção à IA, colar o JSON de correção (reparo ou material inteiro), antes e depois com notas e pontos resolvidos, desfazer, revisar português, ortografia e apresentação | **Implementado** | `js/app.js` (`acoesRevisaoHtml`), `tests/central-revisao.test.js` com Chromium |
 | Flipbook do portfólio com **StPageFlip** (MIT, 44 KB, embutida) | **Implementado** | `assets/vendor/page-flip/` com a licença; sem rede, sem CDN |
 | Diário de bordo e Portfólio docente (`js/racional.js`, `js/portfolio.js`, `tools/portfolio.mjs`) | **Experimental** | Schemas `diario.v1` e `portfolio.v1` em `schema/`; três perfis (escolar, processo seletivo, pós-graduação); saídas HTML A4, flipbook offline (StPageFlip) e PDF acessível pelo comando. Ver `docs/docs/07-diario-e-portfolio.md` |
@@ -213,7 +214,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 22 suítes em tests/
+npm test                                  # executa todas as 23 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -229,7 +230,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 22 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 23 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - Não exporta `.docx` neste repositório (disponível no App Node `mathlab-aulas-visuais-app`; apresentações `.pptx` 16:9 agora podem ser exportadas diretamente no navegador pela aba Exportar).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).

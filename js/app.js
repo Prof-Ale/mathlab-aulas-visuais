@@ -47,7 +47,8 @@
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
-    book: { sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
+    apres: { fonte: 'md', md: '', gab: false, show: false },
+    book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
     form: { author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
   /* ---------- modelo: projetos > materiais > versões ---------- */
@@ -164,7 +165,7 @@
     organizar: {
       label: 'Organizar',
       desc: '<strong>Organizar</strong> — sua biblioteca de projetos, compilação de livros e diário docente.',
-      tabs: [['biblioteca', '📚 Biblioteca'], ['livro', '📖 Livro'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
+      tabs: [['biblioteca', '📚 Biblioteca'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Apresentação'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
     }
   };
   const NEED = ['editor', 'poster', 'apostila', 'auditoria', 'exportar'];
@@ -307,7 +308,7 @@
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, livro: vLivro, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -361,14 +362,61 @@
 
   /* ---------- Livro (compilador) ---------- */
   function matsDaBiblioteca() { const L = []; lib.projects.filter((p) => !p.archived).forEach((p) => p.materials.forEach((r) => L.push({ key: p.id + '|' + r.id, pid: p.id, mid: r.id, proj: p.name, data: curData(r) }))); return L; }
-  function bookMats() { const all = matsDaBiblioteca(); return S.book.sel.map((k) => all.find((x) => x.key === k)).filter(Boolean); }
+  function avulsosPersist() { try { localStorage.setItem('mathlab.livro.avulsos', JSON.stringify(S.book.extra)); } catch (e) { /* ignora */ } }
+  function avulsosLoad() { try { const j = JSON.parse(localStorage.getItem('mathlab.livro.avulsos') || '[]'); if (Array.isArray(j)) S.book.extra = j.filter((x) => x && x.id && typeof x.md === 'string'); } catch (e) { /* ignora */ } }
+  function avulsosComoItens() {
+    const L = [];
+    S.book.extra.forEach((x) => { const r = C.fromMarkdown(x.md, { author: S.book.author }); if (r.ok) L.push({ key: 'x:' + x.id, avulso: true, proj: 'Capítulo escrito aqui', data: r.material }); });
+    return L;
+  }
+  function bookMats() { const all = matsDaBiblioteca().concat(avulsosComoItens()); return S.book.sel.map((k) => all.find((x) => x.key === k)).filter(Boolean); }
+  const APRES_EXEMPLO = '# Frações no dia a dia\nDisciplina: Matemática\nEtapa: 6º ano\n\n## Pergunta inicial\nUma pizza tem 8 fatias e você comeu 3. Que parte da pizza ficou no prato?\n\n## Conceito de fração\nUma fração compara uma parte com o todo. O número de baixo diz em quantas partes iguais o todo foi dividido. O de cima diz quantas partes foram tomadas.\n\n## Exemplo\nDe 8 fatias, comi 3. Comi 3/8 da pizza e sobraram 5/8.\n\n## Exercícios\n1. Uma barra de chocolate tem 12 pedaços. Se você come 4, que fração comeu?\n2. Escreva a fração que representa 5 pedaços de uma torta de 6.\n\n## Gabarito\n1. 4/12, que simplifica para 1/3.\n2. 5/6.\n';
+  function apresPersist() { try { localStorage.setItem('mathlab.apres', JSON.stringify({ fonte: S.apres.fonte, md: S.apres.md, gab: S.apres.gab })); } catch (e) { /* ignora */ } }
+  function apresLoad() { try { const j = JSON.parse(localStorage.getItem('mathlab.apres') || 'null'); if (j) { S.apres.fonte = j.fonte || 'md'; S.apres.md = j.md || ''; S.apres.gab = !!j.gab; } } catch (e) { /* ignora */ } }
+  function apresMaterial() {
+    const f = S.apres.fonte;
+    if (f === 'aberto') return S.draft ? { ok: true, material: S.draft, warnings: [] } : { ok: false, error: 'Não há material aberto no editor.' };
+    if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
+    return C.fromMarkdown(S.apres.md, {});
+  }
+  function vApres() {
+    if (!S._apLoaded) { S._apLoaded = true; apresLoad(); }
+    const a = S.apres;
+    const opts = '<option value="md"' + (a.fonte === 'md' ? ' selected' : '') + '>Texto que escrevo ou colo aqui (Markdown)</option>' +
+      (S.draft ? '<option value="aberto"' + (a.fonte === 'aberto' ? ' selected' : '') + '>Material aberto no editor: ' + esc(S.draft.title) + '</option>' : '') +
+      matsDaBiblioteca().map((x) => '<option value="lib:' + esc(x.key) + '"' + (a.fonte === 'lib:' + x.key ? ' selected' : '') + '>Biblioteca: ' + esc(x.data.title) + '</option>').join('');
+    let h = '<div class="card"><h2>Apresentação de slides</h2><p class="muted">Crie slides direto de um texto, sem precisar de apostila. Também funciona a partir de um material aberto ou da biblioteca. Saídas: slides HTML interativos para a sala e arquivo PowerPoint (.pptx).</p>' +
+      '<label for="ap-f">De onde vêm os slides</label><select id="ap-f" data-a="apresfonte">' + opts + '</select>';
+    if (a.fonte === 'md') h += '<label for="ap-md">Roteiro em Markdown</label><textarea id="ap-md" data-apres="md" rows="12" placeholder="# Título da aula&#10;## Pergunta inicial&#10;...&#10;## Exercícios&#10;...">' + esc(a.md) + '</textarea><div class="btns"><button class="b ghost sm" data-a="apresexemplo">Carregar um exemplo</button></div>';
+    const r = apresMaterial();
+    h += '<label><input type="checkbox" style="width:auto" data-a="apresopt"' + (a.gab ? ' checked' : '') + '> Incluir gabarito nos slides</label>';
+    if (r.ok) {
+      const pl = C.slidePlan(r.material, { gabarito: a.gab });
+      h += '<p class="muted">' + pl.slides.length + ' slide(s) a partir de "' + esc(r.material.title) + '".</p>' + (r.warnings && r.warnings.length ? '<div class="find warn">' + r.warnings.map((w) => '⚠️ ' + esc(w)).join('<br>') + '</div>' : '');
+      h += '<div class="btns"><button class="b gold" data-a="apresprev">👁️ Ver prévia</button><button class="b" data-a="apresabrir">▶️ Abrir em tela cheia</button><button class="b" data-a="apresppt">⬇️ Baixar PowerPoint (.pptx)</button><button class="b ghost" data-a="apreshtml">⬇️ Baixar slides HTML</button></div>';
+    } else h += '<p class="muted">' + esc(r.error) + '</p>';
+    h += '</div>';
+    if (a.show && r.ok) h += '<div class="card"><h3>Prévia</h3><iframe title="Prévia dos slides" style="width:100%;height:70vh;border:0;border-radius:10px;background:#0b1220" srcdoc="' + esc(C.toSlides(r.material, { gabarito: a.gab })) + '"></iframe></div>';
+    return h;
+  }
+  function capituloAvulsoHtml(b) {
+    const lista = b.extra.map((x) => {
+      const r = C.fromMarkdown(x.md, {}); const t = r.ok ? r.material.title : '(texto inválido)';
+      return '<div class="list-item"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-a="booktoggle" data-k="x:' + esc(x.id) + '"' + (b.sel.includes('x:' + x.id) ? ' checked' : '') + '> <span><b>' + esc(t) + '</b><br><span class="muted">Capítulo escrito aqui</span></span></label> <span class="btns" style="display:inline-flex"><button class="b ghost sm" data-a="bookedit" data-id="' + esc(x.id) + '">Editar</button><button class="b ghost sm" data-a="bookdel" data-id="' + esc(x.id) + '">Remover</button></span></div>';
+    }).join('');
+    return '<div class="card"><h3>Escrever um capítulo do zero</h3><p class="muted">Use Markdown simples: <code># Título</code> na primeira linha e <code>## Seções</code> para dividir. Seções chamadas Exercícios, Gabarito, Exemplo, Atividade e parecidas viram o tipo certo sozinhas. Dá para colar texto de um documento seu.</p>' +
+      (lista ? '<h4>Seus capítulos avulsos</h4>' + lista : '') +
+      '<label for="bk-md">' + (b.editId ? 'Editando capítulo' : 'Novo capítulo') + '</label><textarea id="bk-md" data-book="draftMd" rows="10" placeholder="# Frações no dia a dia&#10;## Pergunta inicial&#10;Se uma pizza tem 8 fatias e você come 3...&#10;## Conceito&#10;...">' + esc(b.draftMd) + '</textarea>' +
+      '<div class="btns"><button class="b gold" data-a="bookaddmd">' + (b.editId ? 'Salvar alterações' : 'Adicionar ao livro') + '</button>' + (b.editId ? '<button class="b ghost" data-a="bookcancel">Cancelar edição</button>' : '') + '</div></div>';
+  }
   function vLivro() {
+    if (!S._avLoaded) { S._avLoaded = true; avulsosLoad(); }
     const b = S.book, all = matsDaBiblioteca(), sel = bookMats();
     if (!LV) return '<div class="card"><p>O compilador de livro não foi carregado.</p></div>';
-    let h = '<div class="card"><h2>Compilar livro ou caderno</h2><p class="muted">Junte materiais já prontos em uma obra só: capa, sumário, capítulos na ordem que você escolher, glossário, caderno de respostas e referências. O livro mostra o estado real de revisão de cada capítulo e nunca se declara validado por conta própria.</p>';
+    let h = '<div class="card"><h2>Compilar livro ou caderno</h2><p class="muted">Monte uma obra só, com materiais da biblioteca, capítulos que você escreve aqui ou os dois juntos. Você não precisa de apostila nem de biblioteca para começar: capa, sumário, capítulos na ordem que você escolher, glossário, caderno de respostas e referências. O livro mostra o estado real de revisão de cada capítulo e nunca se declara validado por conta própria.</p>';
     h += all.length ? '<h3>Materiais da biblioteca</h3>' + all.map((x) => '<div class="list-item"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" data-a="booktoggle" data-k="' + esc(x.key) + '"' + (b.sel.includes(x.key) ? ' checked' : '') + '> <span><b>' + esc(x.data.title) + '</b><br><span class="muted">' + esc(x.proj) + '</span></span></label></div>').join('')
-      : '<p class="muted">A biblioteca está vazia. Crie ou importe materiais primeiro.</p>';
-    h += '</div>';
+      : '<p class="muted">A biblioteca está vazia. Tudo bem: escreva o primeiro capítulo logo abaixo.</p>';
+    h += '</div>' + capituloAvulsoHtml(b);
     if (!sel.length) return h;
     h += '<div class="card"><h3>Ordem dos capítulos</h3><ol>' + sel.map((x, i) => '<li>' + esc(x.data.title) + ' <span class="btns" style="display:inline-flex"><button class="b ghost sm" data-a="bookup" data-i="' + i + '" aria-label="Subir">↑</button><button class="b ghost sm" data-a="bookdown" data-i="' + i + '" aria-label="Descer">↓</button></span></li>').join('') + '</ol>' +
       '<div class="row"><div><label for="bk-t">Título do livro</label><input id="bk-t" data-book="title" value="' + esc(b.title) + '" placeholder="Ex.: Caderno do 8º ano"></div><div><label for="bk-s">Subtítulo</label><input id="bk-s" data-book="subtitle" value="' + esc(b.subtitle) + '"></div><div><label for="bk-a">Autor</label><input id="bk-a" data-book="author" value="' + esc(b.author) + '" placeholder="' + esc(C.DEFAULT_AUTHOR) + '"></div></div>' +
@@ -941,6 +989,30 @@
     bookopt: (el) => { S.book[el.dataset.o] = el.checked; S.book.show = false; },
     bookup: (el) => { const i = +el.dataset.i, a = S.book.sel; if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.book.show = false; render(); } },
     bookdown: (el) => { const i = +el.dataset.i, a = S.book.sel; if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; S.book.show = false; render(); } },
+    bookaddmd: () => {
+      const r = C.fromMarkdown(S.book.draftMd, { author: S.book.author });
+      if (!r.ok) { toast(r.error, true); return; }
+      if (S.book.editId) { const x = S.book.extra.find((y) => y.id === S.book.editId); if (x) x.md = S.book.draftMd; }
+      else { const id = C.uid('x'); S.book.extra.push({ id, md: S.book.draftMd }); S.book.sel.push('x:' + id); }
+      S.book.draftMd = ''; S.book.editId = null; S.book.show = false; avulsosPersist();
+      toast(r.warnings.length ? r.warnings[0] : 'Capítulo salvo no livro.', !!r.warnings.length); render();
+    },
+    bookedit: (el) => { const x = S.book.extra.find((y) => y.id === el.dataset.id); if (x) { S.book.draftMd = x.md; S.book.editId = x.id; render(); } },
+    bookcancel: () => { S.book.draftMd = ''; S.book.editId = null; render(); },
+    bookdel: (el) => { const id = el.dataset.id; S.book.extra = S.book.extra.filter((y) => y.id !== id); S.book.sel = S.book.sel.filter((k) => k !== 'x:' + id); if (S.book.editId === id) { S.book.editId = null; S.book.draftMd = ''; } S.book.show = false; avulsosPersist(); render(); },
+    apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; apresPersist(); render(); },
+    apresopt: (el) => { S.apres.gab = el.checked; S.apres.show = false; apresPersist(); },
+    apresprev: () => { S.apres.show = true; render(); },
+    apresexemplo: () => { S.apres.md = APRES_EXEMPLO; S.apres.fonte = 'md'; S.apres.show = false; apresPersist(); render(); },
+    apreshtml: async () => { const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } dl(slug(r.material.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(r.material, { gabarito: S.apres.gab }))); },
+    apresabrir: () => { const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } const u = URL.createObjectURL(new Blob([C.toSlides(r.material, { gabarito: S.apres.gab })], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); },
+    apresppt: async () => {
+      const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
+      if (!window.MathLabPptx) { toast('Módulo PPTX indisponível.', true); return; }
+      const blob = await window.MathLabPptx.toPptxBlob(r.material, { gabarito: S.apres.gab });
+      const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = slug(r.material.title) + '.pptx'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+      toast('Apresentação PowerPoint (.pptx) baixada.');
+    },
     bookprev: () => { S.book.show = true; render(); },
     dlbookmd: () => { const r = compilarMd(); if (!r.ok) { toast(r.error, true); return; } dl(slug(r.title) + '-livro.md', 'text/markdown', r.markdown); },
     dlbook2: () => { const r = compilar(); if (!r.ok) { toast(r.error, true); return; } dl(slug(r.title) + '-livro.html', 'text/html', r.html); },
@@ -1183,6 +1255,7 @@
     }
     if (el.dataset.src) { S.form.srcDraft[el.dataset.src] = el.value; return; }
     if (el.dataset.book) { S.book[el.dataset.book] = el.value; return; }
+    if (el.dataset.apres) { S.apres[el.dataset.apres] = el.value; S.apres.show = false; apresPersist(); return; }
     if (el.dataset.form) {
       S.form[el.dataset.form] = el.value;
       if (el.dataset.form === 'discipline') {
