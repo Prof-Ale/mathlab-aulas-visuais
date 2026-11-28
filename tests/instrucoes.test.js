@@ -28,18 +28,10 @@ test('instruções: versão igual nos três arquivos e no manifest.json', () => 
   }
 });
 
-test('instruções: orientam tema interdisciplinar, rigor científico e acesso honesto', () => {
+test('instruções: fundamentos PHC, DUA, Educação Especial e SVG seguro nos três', () => {
   for (const [nome, txt] of Object.entries(files)) {
-    assert.match(txt, /interdisciplinares/i, nome);
-    assert.match(txt, /accessLevel/, nome);
-    assert.match(txt, /nao-verificado/, nome);
+    assert.match(txt, /Psicologia Histórico-Cultural/, nome);
     assert.match(txt, /scaffolding/i, nome);
-    assert.match(txt, /Wood, Bruner e Ross \(1976\)/, nome);
-  }
-});
-
-test('instruções: DUA, Educação Especial e recursos visuais SVG seguros nos três', () => {
-  for (const [nome, txt] of Object.entries(files)) {
     assert.match(txt, /DUA/, nome);
     assert.match(txt, /estudantes da Educação Especial/, nome);
     assert.match(txt, /público-alvo da Educação Especial/, nome);
@@ -47,25 +39,24 @@ test('instruções: DUA, Educação Especial e recursos visuais SVG seguros nos 
   }
 });
 
-test('instruções: os três arquivos trazem validação obrigatória, auditoria, reparo/1 com trava contra blocks vazio e política de honestidade (v2.2.0)', () => {
+test('instruções: procedimento de reparo não obstrutivo, reconciliação sem ID e trava de integridade (v2.3.0)', () => {
   for (const [nome, txt] of Object.entries(files)) {
-    assert.ok(txt.includes('## 8. Validação obrigatória antes de entregar'), nome + ' sem seção 8');
-    assert.ok(txt.includes('## 9. Auditoria'), nome + ' sem seção 9');
-    assert.ok(txt.includes('## 10. Reparo e rastreabilidade'), nome + ' sem seção 10');
-    assert.ok(txt.includes(C.REPAIR_SCHEMA), nome + ' sem ' + C.REPAIR_SCHEMA);
-    assert.ok(txt.includes('TRAVA CRÍTICA: PROIBIDO ENTREGAR REPARO COM BLOCKS VAZIO'), nome + ' sem trava contra blocks vazio');
-    assert.ok(txt.includes('## 11. Separação de responsabilidades'), nome + ' sem seção 11');
-    assert.ok(txt.includes('## 12. Política de honestidade'), nome + ' sem seção 12');
-    assert.ok(txt.includes('## 13. Base da APB'), nome + ' sem seção 13');
+    assert.ok(txt.includes('## Auditoria'), nome + ' sem Auditoria');
+    assert.ok(txt.includes('## Reparo: procedimento obrigatório e não obstrutivo'), nome + ' sem Reparo');
+    assert.ok(txt.includes('### Reconciliação quando o relatório não informa ID'), nome + ' sem reconciliação sem ID');
+    assert.ok(txt.includes('### Trava de integridade antes de entregar'), nome + ' sem trava de integridade');
+    assert.ok(txt.includes('### Entrega orientada à resolução'), nome + ' sem entrega orientada à resolução');
+    assert.ok(txt.includes('## Separação de responsabilidades'), nome + ' sem separação de responsabilidades');
+    assert.ok(txt.includes('## Base da APB'), nome + ' sem Base da APB');
   }
 });
 
 test('instruções: exemplo JSON de mathlab.repair/1 é válido e aceito pelo contrato', () => {
   for (const [nome, txt] of Object.entries(files)) {
-    const m = txt.match(/### mathlab\.repair\/1[\s\S]*?(\{[\s\S]*?"notes":\s*""\s*\})/);
+    const m = txt.match(/(\{"schema":"mathlab\.repair\/1"[^\n]+\})/);
     assert.ok(m, nome + ' sem exemplo JSON de mathlab.repair/1');
     const parsed = JSON.parse(m[1]);
     assert.equal(parsed.schema, C.REPAIR_SCHEMA);
-    assert.ok(Array.isArray(parsed.blocks));
+    assert.ok(Array.isArray(parsed.blocks) && parsed.blocks.length >= 1);
   }
 });
