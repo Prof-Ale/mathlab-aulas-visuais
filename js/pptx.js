@@ -123,7 +123,7 @@
       } else if (/^[-*•]\s+/.test(t)) {
         out.push({ kind: 'bullet', text: stripMdInline(t.replace(/^[-*•]\s+/, '')) });
       } else if (/^\d+[.)]\s+/.test(t)) {
-        out.push({ kind: 'bullet', text: stripMdInline(t) });
+        out.push({ kind: 'num', text: stripMdInline(t) });
       } else if (/^\|/.test(t)) {
         if (/^\|[\s-:|]+\|$/.test(t)) continue;
         const cells = t.split('|').map((c) => stripMdInline(c)).filter(Boolean);
@@ -135,6 +135,23 @@
     return out;
   }
 
+  /* Maior fonte (em centésimos de ponto) em que o texto cabe na caixa. Estimativa
+     conservadora para Calibri: largura média do caractere ≈ 0,52 em, entrelinha 1,2. */
+  function autoFontSize(lines, widthEmu, heightEmu) {
+    const wPt = (widthEmu - 228600) / 12700 - 27;
+    const hPt = (heightEmu - 182880) / 12700;
+    for (let sz = 2800; sz >= 1400; sz -= 100) {
+      const pt = sz / 100; let total = 0;
+      lines.forEach((ln) => {
+        const f = ln.kind === 'head' ? pt * 1.12 : pt;
+        const perLine = Math.max(8, Math.floor(wPt / (f * 0.52)));
+        total += Math.max(1, Math.ceil(String(ln.text).length / perLine)) * f * 1.2 + pt * 0.4;
+      });
+      if (total <= hPt) return sz;
+    }
+    return 1400;
+  }
+
   function makeParagraphsXml(lines, opts) {
     const o = opts || {};
     const sz = o.fontSize || 1800; // 18pt em centésimos de ponto
@@ -143,9 +160,12 @@
     return lines.map((ln) => {
       const isHead = ln.kind === 'head';
       const isBullet = ln.kind === 'bullet';
+      const gap = '<a:spcAft><a:spcPts val="' + Math.round(sz * 0.4) + '"/></a:spcAft>';
       const pPr = isBullet
-        ? '<a:pPr marL="285750" indent="-171450" spcAft="80000"><a:buFont typeface="Arial"/><a:buChar char="•"/></a:pPr>'
-        : '<a:pPr spcAft="90000"/>';
+        ? '<a:pPr marL="342900" indent="-228600">' + gap + '<a:buFont typeface="Arial"/><a:buChar char="•"/></a:pPr>'
+        : ln.kind === 'num'
+          ? '<a:pPr marL="342900" indent="-342900">' + gap + '<a:buNone/></a:pPr>'
+          : '<a:pPr>' + gap + '<a:buNone/></a:pPr>';
       const rSz = isHead ? Math.round(sz * 1.12) : sz;
       const rColor = isHead ? '0D2B5B' : color;
       const bAttr = isHead ? ' b="1"' : '';
@@ -220,7 +240,7 @@
       } else {
         lines = mdToLines(s.content || '');
       }
-      const fontSize = lines.length > 8 ? 1500 : lines.length > 5 ? 1700 : 1900;
+      const fontSize = autoFontSize(lines, bodyWidth, bodyHeight);
       if (lines.length) {
         shapes.push(textShape(nextId++, 'Body', 550000, bodyTop, bodyWidth, bodyHeight, makeParagraphsXml(lines, { fontSize }), { fillHex: 'FFFFFF', lineHex: 'D5DCE8' }));
       }
@@ -408,5 +428,5 @@
     return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   }
 
-  return { buildPptxBytes, toPptxBlob, buildZip };
+  return { autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip };
 });
