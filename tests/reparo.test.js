@@ -84,3 +84,29 @@ test('bloco do reparo sem conteúdo é ignorado', () => {
   const m = mat(); const r = C.applyRepair(m, resp({ blocks: [{ id: m.blocks[0].id, content: '  ' }, { id: m.blocks[1].id, content: 'ok' }] }));
   assert.ok(r.warnings.some((w) => /sem conteúdo/.test(w))); assert.deepStrictEqual(r.changed, [m.blocks[1].id]);
 });
+
+test('a palavra "todo" do português não é marcador de rascunho (falso positivo real)', () => {
+  const m = C.normalize(C.demo());
+  m.blocks[1].content += ' Todo número inteiro tem oposto. O todo é dividido em partes iguais.';
+  m.poster.goldTip = 'Todo cuidado é pouco.';
+  const msgs = C.audit(m).categories.flatMap((c) => c.findings).map((f) => f.msg).join('\n');
+  assert.ok(!/ainda não preenchid/.test(msgs), msgs);
+});
+
+test('marcadores reais seguem sendo achados e o achado diz onde estão', () => {
+  const m = C.normalize(C.demo());
+  m.blocks[1].content += ' [PREENCHER: exemplo]';
+  m.poster.goldTip = '[PREENCHER]';
+  const f = C.audit(m).categories.flatMap((c) => c.findings).map((x) => x.msg);
+  assert.ok(f.some((x) => x.includes('id "' + m.blocks[1].id + '"') && x.includes('[PREENCHER: exemplo]')));
+  assert.ok(f.some((x) => x.includes('poster.goldTip')));
+});
+
+test('pedido de reparo leva o texto atual dos blocos citados', () => {
+  const m = C.normalize(C.demo());
+  m.blocks[1].content += ' [PREENCHER: exemplo]';
+  const r = C.buildRepairPrompt(m);
+  assert.ok(r.texto.includes('CONTEÚDO ATUAL DOS BLOCOS CITADOS'));
+  assert.ok(r.texto.includes('Somando números inteiros'));
+  assert.ok(r.texto.includes('Não compare com outra exportação'));
+});

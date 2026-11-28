@@ -105,3 +105,12 @@ test('app expõe Apresentação e capítulo avulso sem exigir biblioteca', () =>
   assert.match(app, /bookaddmd/);
   assert.match(app, /apresppt/);
 });
+
+test('capa com arte anexada não recebe trilha (a capa tem de caber em uma folha A4)', () => {
+  const m = C.fromMarkdown(MD).material;
+  m.poster = Object.assign({}, m.poster, { coverArt: 'data:image/png;base64,iVBORw0KGgo=' });
+  const html = C.renderCleanCover(m);
+  if (/mlclean-art/.test(html)) assert.ok(!/<nav class="mlclean-trilha"/.test(html));
+  const sem = C.renderCleanCover(C.fromMarkdown(MD).material);
+  assert.ok(((sem.split('mlclean-trilha"')[1] || '').split('</ol>')[0].match(/<li>/g) || []).length <= 6);
+});

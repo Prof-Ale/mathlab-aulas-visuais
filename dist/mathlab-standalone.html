@@ -1786,7 +1786,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     '.mlclean-character img{display:block;width:154px;height:154px;object-fit:contain}',
     '.mlclean-obj-kicker{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.9px;color:#9a4600;margin:0 0 8px}',
     '.mlclean-obj-list{margin:0;padding-left:18px;font-size:14.5px;line-height:1.48;color:#1d2b44}.mlclean-obj-list li{margin:5px 0}',
-    '.mlclean-trilha{margin:0 0 22px}.mlclean-trilha h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a00}.mlclean-trilha ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;counter-reset:t}.mlclean-trilha li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:9px 12px;background:#fff;border:1px solid #d9e1ef;border-radius:10px;font-size:14px;color:#1b2a4a;line-height:1.3}.mlclean-trilha li:before{content:counter(t);flex:none;width:24px;height:24px;border-radius:50%;background:#1b2a6b;color:#ffd23f;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}',
+    '.mlclean-trilha{margin:0 0 22px}.mlclean-trilha h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a00}.mlclean-trilha ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;counter-reset:t}.mlclean-trilha li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:7px 12px;break-inside:avoid;background:#fff;border:1px solid #d9e1ef;border-radius:10px;font-size:13px;color:#1b2a4a;line-height:1.25}.mlclean-trilha li:before{content:counter(t);flex:none;width:24px;height:24px;border-radius:50%;background:#1b2a6b;color:#ffd23f;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}',
     '.mlclean-author-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:auto;padding-top:18px;border-top:2px solid #d9e1ef}',
     '.mlclean-author{font-family:"Fredoka","Nunito",sans-serif;font-size:21px;font-weight:700;color:var(--tt);line-height:1.15}',
     '.mlclean-role{font-size:12.5px;font-weight:700;color:#4d5d7e;letter-spacing:.2px;margin-top:2px}',
@@ -1895,8 +1895,9 @@ function montarFlipbook(d, cfg, opts = {}) {
     } else {
       coverVisual = '<div class="mlclean-stage"><div class="mlclean-emblem">' + emblemFor(m.epistemicType || 'geral', 148) + '</div>' + objHtml + '</div>';
     }
-    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 8);
-    const trilha = itens.length >= 2 ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
+    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 6);
+    // Com arte de capa anexada, a arte já ocupa o miolo: a trilha só entra nas capas sem arte (senão a capa vaza da folha A4).
+    const trilha = itens.length >= 2 && !coverArtOk(p.coverArt) ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
     return '<article class="mlclean" style="' + themeStyle(p.theme) + '">' +
@@ -2341,7 +2342,14 @@ function montarFlipbook(d, cfg, opts = {}) {
   }
 
   /* ---------- auditoria (10 categorias, Hard Fail / Soft Warning) ---------- */
-  const PLACEHOLDER = /\[PREENCHER|\bTODO\b|lorem ipsum|\[\.\.\.\]|\bXXX\b/i;
+  // "TODO" e "XXX" só valem em maiúsculas: "todo" é palavra comum do português ("todo número", "o todo").
+  const PLACEHOLDER = /\[PREENCHER|\bTODO\b|\[\.\.\.\]|\bXXX\b|lorem ipsum/;
+  const PLACEHOLDER_I = /\[preencher|lorem ipsum/i;
+  const temMarcador = (t) => PLACEHOLDER.test(t) || PLACEHOLDER_I.test(t);
+  function marcadorTrecho(t) {
+    t = String(t); const m = t.match(PLACEHOLDER) || t.match(PLACEHOLDER_I); if (!m) return '';
+    return '«' + t.slice(Math.max(0, m.index - 20), m.index + 50).replace(/\s+/g, ' ').trim() + '»';
+  }
   const FILLER = ['e muito importante', 'nos dias de hoje', 'desde os primordios', 'sem duvida', 'vale ressaltar', 'como todos sabemos'];
 
   function audit(m) {
@@ -2370,8 +2378,8 @@ function montarFlipbook(d, cfg, opts = {}) {
     });
 
     const c3 = cat('conceitual', 'Correção conceitual');
-    const ph = blocks.filter((b) => PLACEHOLDER.test(b.title + ' ' + b.content));
-    if (ph.length) add(c3, 'hard', 'Conteúdo ainda não preenchido (marcadores como [PREENCHER]) em ' + ph.length + ' bloco(s).');
+    const ph = blocks.filter((b) => temMarcador(b.title + ' ' + b.content));
+    if (ph.length) add(c3, 'hard', 'Conteúdo ainda não preenchido (marcadores como [PREENCHER]) em ' + ph.length + ' bloco(s): ' + ph.slice(0, 5).map((b) => 'id "' + b.id + '" ' + marcadorTrecho(b.title + ' ' + b.content)).join('; ') + '.');
     blocks.forEach((b) => { if (MATH_OPEN.test(b.content.replace(MATH_RE, '$1'))) add(c3, 'warn', 'Delimitador de fórmula "$" desbalanceado em "' + b.title + '".', 2); });
     add(c3, 'info', 'A verificação automática não confirma a correção científica. A revisão conceitual é do professor.', 0);
 
@@ -2419,7 +2427,12 @@ function montarFlipbook(d, cfg, opts = {}) {
       if (p.sections.length < 4) add(c7, 'warn', 'Apostila visual com menos de 4 seções.', 2);
       const long = p.sections.filter((s) => wc(s.text) > 45).length;
       if (long) add(c7, 'warn', long + ' seção(ões) do pôster com mais de 45 palavras: IA de imagem erra letras em textos longos.', 1);
-      if (PLACEHOLDER.test(JSON.stringify(p))) add(c7, 'hard', 'Apostila visual com campos ainda não preenchidos.');
+      const campos = []; (function varre(v, caminho) {
+        if (typeof v === 'string') { if (temMarcador(v)) campos.push('poster.' + caminho + ' ' + marcadorTrecho(v)); }
+        else if (Array.isArray(v)) v.forEach((x, i) => varre(x, caminho + '[' + i + ']'));
+        else if (v && typeof v === 'object') Object.keys(v).forEach((k) => varre(v[k], caminho ? caminho + '.' + k : k));
+      })(p, '');
+      if (campos.length) add(c7, 'hard', 'Apostila visual com campos ainda não preenchidos: ' + campos.slice(0, 5).join('; ') + '.');
     }
 
     const c8 = cat('acessibilidade', 'Acessibilidade');
@@ -2465,12 +2478,15 @@ function montarFlipbook(d, cfg, opts = {}) {
     const ps = Array.isArray(problemas) ? problemas : problemasParaReparo(m);
     if (!ps.length) return { ok: false, error: 'Não há problemas para corrigir.' };
     const indice = m.blocks.map((b) => '- id "' + b.id + '" | ' + b.type + ' | ' + b.title).join('\n');
+    const citados = []; ps.forEach((p) => { String(p.texto).replace(/id "([^"]+)"/g, (_, id) => { if (!citados.includes(id)) citados.push(id); return ''; }); });
+    const trechos = citados.map((id) => m.blocks.find((b) => b.id === id)).filter(Boolean).map((b) => JSON.stringify({ id: b.id, type: b.type, title: b.title, content: String(b.content).slice(0, 4000), callout: b.callout || null }, null, 1));
+    const conteudo = trechos.length ? ['', 'CONTEÚDO ATUAL DOS BLOCOS CITADOS (é este texto que foi conferido; trabalhe sobre ele, não sobre outra versão):', trechos.join('\n'), ''] : [];
     const lista = ps.map((p, i) => (i + 1) + '. [' + p.origem + (p.gravidade ? ', ' + p.gravidade : '') + '] ' + p.texto).join('\n');
     const texto = [
       'Você gerou o material "' + m.title + '" (' + m.discipline + ', ' + m.level + '). A conferência encontrou os pontos abaixo.',
       '',
       'PROBLEMAS:', lista, '',
-      'BLOCOS DO MATERIAL (use estes ids):', indice, '',
+      'BLOCOS DO MATERIAL (use estes ids):', indice, ''].concat(conteudo, [
       'O que fazer:',
       '1. Corrija SOMENTE o que os problemas apontam. Não reescreva blocos que não precisam de mudança.',
       '2. Responda com UM bloco de código JSON no formato ' + REPAIR_SCHEMA + ': {"schema":"' + REPAIR_SCHEMA + '","blocks":[{"id":"<id existente>","type":"...","title":"...","content":"...","callout":null}],"limitations":["..."],"notes":"o que mudou e por quê"}.',
@@ -2478,7 +2494,8 @@ function montarFlipbook(d, cfg, opts = {}) {
       '4. Não invente referências, números de página, DOI ou fontes. Se não puder sustentar uma afirmação, diga em "limitations" ou reescreva a afirmação de forma que o material possa sustentar.',
       '5. Não inclua "revisao", validação, aprovação nem estado editorial: isso é do professor, no site.',
       '6. Sem texto antes nem depois do JSON.',
-    ].join('\n');
+      '7. Os problemas valem para o texto deste pedido. Não compare com outra exportação: se um trecho citado acima já estiver correto, devolva o bloco com a correção mínima possível e explique em "notes".',
+    ]).join('\n');
     return { ok: true, texto, total: ps.length };
   }
 
