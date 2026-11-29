@@ -112,5 +112,31 @@ test('capa com arte anexada não recebe trilha (a capa tem de caber em uma folha
   const html = C.renderCleanCover(m);
   if (/mlclean-art/.test(html)) assert.ok(!/<nav class="mlclean-trilha"/.test(html));
   const sem = C.renderCleanCover(C.fromMarkdown(MD).material);
-  assert.ok(((sem.split('mlclean-trilha"')[1] || '').split('</ol>')[0].match(/<li>/g) || []).length <= 6);
+  assert.ok(((sem.split('mlclean-trilha"')[1] || '').split('</ol>')[0].match(/<li>/g) || []).length <= 8);
+});
+
+test('pedido para a IA muda com estilo, DUA e personagem', () => {
+  const base = { discipline: 'História', level: '8º ano', topic: 'Revolução Francesa' };
+  const lud = C.buildRequestText(Object.assign({ estilo: 'ludico', personagem: 'sim' }, base));
+  assert.match(lud, /Estilo da apostila \(Lúdico\)/);
+  assert.match(lud, /2 exemplos concretos/);
+  assert.match(lud, /avatar do Prof\. Alê/);
+  assert.match(lud, /Inclusão \(DUA\) nos exercícios/);
+  const aca = C.buildRequestText(Object.assign({ estilo: 'academico', personagem: 'nao', inclusivo: false }, base));
+  assert.match(aca, /Acadêmico e profissional/);
+  assert.match(aca, /não use personagem/i);
+  assert.doesNotMatch(aca, /Inclusão \(DUA\)/);
+  assert.match(C.buildRequestText(base), /Estilo da apostila \(Equilibrado\)/);
+});
+
+test('saídas ao aluno não trazem frases de marca nem estado de validação', () => {
+  const m = C.normalize(C.demo());
+  const capa = C.renderCleanCover(m);
+  assert.doesNotMatch(capa, /Autoria Docente|Ensino Visual|Material de Apoio Pedagógico|Rascunho|aguarda/i);
+  assert.doesNotMatch(C.toApostila(m), /validado e conferido|deve ser conferido e validado/i);
+});
+
+test('tela Criar tem estilo, DUA, personagem e personalizar recolhível', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  for (const k of ['estiloHtml', 'crinclusivo', 'details class="personalizar"', 'Gerar pedido para a IA', 'cr-steps']) assert.ok(app.includes(k), k);
 });

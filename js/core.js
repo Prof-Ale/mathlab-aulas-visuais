@@ -680,11 +680,16 @@
     '.mlclean-character img{display:block;width:154px;height:154px;object-fit:contain}',
     '.mlclean-obj-kicker{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.9px;color:#9a4600;margin:0 0 8px}',
     '.mlclean-obj-list{margin:0;padding-left:18px;font-size:14.5px;line-height:1.48;color:#1d2b44}.mlclean-obj-list li{margin:5px 0}',
-    '.mlclean-trilha{margin:0 0 22px}.mlclean-trilha h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a00}.mlclean-trilha ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;counter-reset:t}.mlclean-trilha li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:7px 12px;break-inside:avoid;background:#fff;border:1px solid #d9e1ef;border-radius:10px;font-size:13px;color:#1b2a4a;line-height:1.25}.mlclean-trilha li:before{content:counter(t);flex:none;width:24px;height:24px;border-radius:50%;background:#1b2a6b;color:#ffd23f;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}',
+    '.mlclean-trilha{margin:0 0 22px}.mlclean-trilha h2{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#9a4a00}.mlclean-trilha ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;counter-reset:t}.mlclean-trilha li{counter-increment:t;display:flex;align-items:center;gap:10px;padding:11px 14px;break-inside:avoid;background:#fff;border:1px solid #d9e1ef;border-radius:10px;font-size:14px;color:#1b2a4a;line-height:1.25}.mlclean-trilha li:before{content:counter(t);flex:none;width:24px;height:24px;border-radius:50%;background:#1b2a6b;color:#ffd23f;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}',
     '.mlclean-author-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:auto;padding-top:18px;border-top:2px solid #d9e1ef}',
     '.mlclean-author{font-family:"Fredoka","Nunito",sans-serif;font-size:21px;font-weight:700;color:var(--tt);line-height:1.15}',
     '.mlclean-role{font-size:12.5px;font-weight:700;color:#4d5d7e;letter-spacing:.2px;margin-top:2px}',
     '.mlclean-bot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 44px;background:#eef3fb;border-top:1.5px solid #cfd8e8;font-size:12.5px;color:#33486e;font-weight:700}',
+    '.mlclean-bot{padding:0;height:12px;background:linear-gradient(90deg,var(--tt) 0 62%,var(--ac) 62% 100%);border:0}',
+    '.mlclean-stage{grid-template-columns:230px 1fr;padding:34px 30px}.mlclean-emblem{width:200px;height:200px}.mlclean-emblem svg{width:100%;height:100%}.mlclean-obj-list{font-size:16px}',
+    '.mlclean-dur{font-size:14px;font-weight:700;color:#4d5d7e;white-space:nowrap}',
+    '.mlclean-title{font-size:46px;line-height:1.08;padding-left:18px;border-left:8px solid var(--ac)}',
+    '.mlclean-sub{padding-left:26px}',
     '@media print{.mlclean{width:210mm;min-height:296mm;border-radius:0;border:0;box-shadow:none}.mlclean-mid{padding:14mm 16mm 10mm}.mlclean-top,.mlclean-bot{padding-left:16mm;padding-right:16mm}}',
     '@media(max-width:620px){.mlclean{min-height:0}.mlclean-top,.mlclean-mid,.mlclean-bot{padding-left:18px;padding-right:18px}.mlclean-title{font-size:32px}.mlclean-sub{font-size:17px}.mlclean-stage{grid-template-columns:1fr;text-align:center}.mlclean-obj-list{text-align:left}}',
   ].join('\n');
@@ -777,7 +782,7 @@
     const lg = logoHtml(p.logoChoice, 'mlclean-logo');
     const objs = (m.objectives || []).slice(0, 3);
     const objHtml = objs.length
-      ? '<div><p class="mlclean-obj-kicker">Objetivos de aprendizagem</p><ul class="mlclean-obj-list">' + objs.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul></div>'
+      ? '<div><p class="mlclean-obj-kicker">O que você vai aprender</p><ul class="mlclean-obj-list">' + objs.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul></div>'
       : '<div><p class="mlclean-obj-kicker">Caderno Editorial</p><p style="margin:0;font-size:14.5px;line-height:1.5;color:#33486e">' + esc(EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label : 'Material didático estruturado') + '</p></div>';
     // A capa nunca leva foto pessoal do autor. Com arte anexada, exibe a ilustração; com personagem editorial ativado, exibe o Professor Alê cartoon; no padrão Clean, exibe o emblema editorial + objetivos.
     let coverVisual;
@@ -789,20 +794,20 @@
     } else {
       coverVisual = '<div class="mlclean-stage"><div class="mlclean-emblem">' + emblemFor(m.epistemicType || 'geral', 148) + '</div>' + objHtml + '</div>';
     }
-    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 6);
+    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 8);
     // Com arte de capa anexada, a arte já ocupa o miolo: a trilha só entra nas capas sem arte (senão a capa vaza da folha A4).
     const trilha = itens.length >= 2 && !coverArtOk(p.coverArt) ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
     return '<article class="mlclean" style="' + themeStyle(p.theme) + '">' +
-      '<header class="mlclean-top">' + (lg || '<div></div>') + '<div class="mlclean-brand">MathLab Educação<small>Autoria Docente · Ensino Visual</small></div></header>' +
-      '<section class="mlclean-mid"><div class="mlclean-pills">' + pills + '</div>' +
+      '<header class="mlclean-top">' + (lg || '<div></div>') + '<div class="mlclean-brand">' + esc(m.discipline || '') + (m.level ? '<small>' + esc(m.level) + '</small>' : '') + '</div></header>' +
+      '<section class="mlclean-mid">' +
       '<h1 class="mlclean-title">' + esc(title) + '</h1>' +
       '<p class="mlclean-sub">' + esc(sub) + '</p>' +
       '<div class="mlclean-visual">' + coverVisual + '</div>' +
       trilha +
-      '<div class="mlclean-author-bar"><div><div class="mlclean-author">' + esc(auth) + '</div><div class="mlclean-role">Autoria Docente · MathLab Educação</div></div></div></section>' +
-      '<footer class="mlclean-bot"><span>' + (m.duration ? '⏱️ ' + esc(m.duration) : 'Material de Apoio Pedagógico') + '</span><span>' + esc(estadoRevisao(m).texto) + '</span></footer>' +
+      '<div class="mlclean-author-bar"><div class="mlclean-author">' + esc(auth) + '</div>' + (m.duration ? '<div class="mlclean-dur">' + esc(m.duration) + '</div>' : '') + '</div></section>' +
+      '<footer class="mlclean-bot" aria-hidden="true"></footer>' +
       '</article>';
   }
 
@@ -888,12 +893,19 @@
   }
 
   /* ---------- Pedido para colar no Gem/Claude/ChatGPT (modo sem custo — alinhado à APB v2.0.0) ---------- */
+  const ESTILOS = {
+    ludico: ['Lúdico', 'Abra cada bloco com uma situação concreta do cotidiano do estudante. Use pelo menos 2 exemplos concretos por conceito (dinheiro, esporte, jogos, cozinha, redes sociais, trânsito), analogias e perguntas curiosas. Tom caloroso e próximo, frases curtas, caixas de destaque descontraídas. Mantenha o rigor da disciplina: lúdico não significa impreciso.'],
+    equilibrado: ['Equilibrado', 'Combine linguagem clara e acolhedora com definições corretas. Um exemplo concreto do cotidiano para cada conceito e, depois, a formalização.'],
+    academico: ['Acadêmico e profissional', 'Linguagem técnica e precisa, definições formais, notação correta e argumentação encadeada. Sem gírias, sem exclamações e sem enfeites. Exemplos objetivos, caixas de destaque sóbrias. Tom de material de curso.'],
+  };
+  const DUA_TEXTO = 'Inclusão (DUA) nos exercícios: em cada lista, ofereça mais de uma forma de representar e de responder (texto, esquema, tabela, resposta oral ou desenho); enunciados curtos com uma ação por frase; dicas graduadas opcionais; um item de apoio mais simples e um desafio opcional; descreva em texto o que as figuras mostram.';
   function buildRequestText(r) {
     r = r || {};
     const t = r.type && r.type !== 'auto' ? r.type : detectType(r.discipline);
     const prof = CONTENT_PROFILES[r.contentProfile] ? r.contentProfile : 'completo';
     const reg = REGISTROS[r.registro] ? r.registro : 'escolar';
     const dest = DESTINATARIOS[r.destinatario] ? r.destinatario : 'estudante';
+    const estilo = ESTILOS[r.estilo] ? r.estilo : 'equilibrado';
     const auth = String(r.author || DEFAULT_AUTHOR).trim();
     const cal = calibrateStage(r.level, r.stageOverride);
     const selSecs = Array.isArray(r.sections) && r.sections.length
@@ -917,6 +929,11 @@
       'Público e registro: ' + DESTINATARIOS[dest] + ' · Registro ' + REGISTROS[reg],
       'Tema: ' + (r.topic || '[informe]'),
       'Duração: ' + (r.duration || '1 aula de 50 minutos'),
+      'Estilo da apostila (' + ESTILOS[estilo][0] + '): ' + ESTILOS[estilo][1],
+      r.inclusivo === false ? '' : DUA_TEXTO,
+      r.personagem === 'sim'
+        ? 'Personagem: o material terá o avatar do Prof. Alê (o próprio autor). Escreva 1 ou 2 falas curtas dele, em primeira pessoa, nas caixas de destaque. Não descreva nem desenhe personagens e deixe "mascot" vazio: o site coloca o avatar.'
+        : 'Personagem: não use personagem nem fala de personagem. Deixe "mascot" vazio.',
       'Perfil de conteúdo desejado (' + prof + '): ' + CONTENT_PROFILES[prof],
       'Seções selecionadas (incluir): ' + selSecs.map((x) => x[1]).join(', ') + '.',
       exclSecs.length ? 'Seções NÃO selecionadas (não incluir): ' + exclSecs.map((x) => x[1]).join(', ') + '.' : '',
@@ -1817,9 +1834,8 @@
       '<div class="mlsynth-q">3. Uma dúvida ou exemplo próprio para discutir em aula:</div><div class="mlsynth-line"></div></div>';
     if (m.references.length) fin += card('📚', '', 'Referências', '<ul class="mlrefs">' + m.references.map((r) => '<li>' + esc(r.authors) + ' (' + esc(r.year) + '). <em>' + esc(r.title) + '</em>. ' + esc(r.venue) + (r.doi ? ' DOI: ' + esc(r.doi) : '') + ' <small>[acesso: ' + esc(r.accessLevel) + ']</small></li>').join('') + '</ul>', 3);
     if (m.limitations.length) fin += card('⚠️', '', 'Sobre este material', '<ul>' + m.limitations.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 4);
-    fin += '<div class="mlauthor-box mlmove">' + (m.poster && m.poster.avatarChoice !== 'svg' ? av : '') + '<div><strong>' + esc(m.author || DEFAULT_AUTHOR) + '</strong><br><small>MathLab Educação · Matemática em Investigação. Material didático fundamentado na Psicologia Histórico-Cultural. ' + esc(estadoRevisao(m).nota) + '</small></div></div>';
+    fin += '<div class="mlauthor-box mlmove">' + (m.poster && m.poster.avatarChoice !== 'svg' ? av : '') + '<div><strong>' + esc(m.author || DEFAULT_AUTHOR) + '</strong><br></div></div>';
     fin += '<div class="mlcolophon mlmove" id="ml-colophon"><div><b>Título:</b> ' + esc(m.title) + '</div><div><b>Autoria:</b> ' + esc(m.author || DEFAULT_AUTHOR) + '</div><div><b>Perfil:</b> ' + esc(profLabel) + '</div><div><b>Estilo do miolo:</b> ' + (isEd ? 'Editorial Clean' : 'Lúdico / HQ') + '</div><div><b>Tipografia:</b> Fredoka · Caveat · Nunito</div><div><b>Formato:</b> A4 · Versão ' + VERSION + '</div></div>';
-    fin += '<p class="mlnote mlmove">' + (estadoRevisao(m).validado ? 'Material revisado e validado pelo professor. ' + esc(estadoRevisao(m).nota) : 'Este material deve ser conferido e validado pelo professor antes do uso em aula.') + '</p>';
     pages.push({ kind: 'final', html: fin, title: 'Em resumo' });
 
     /* numeração das páginas: Capa Clean (1) + Folha de Rosto/Pôster (2) + [Infográfico de Abertura (3)] + Miolo */
@@ -1923,7 +1939,7 @@
     const rev = estadoRevisao(m);
     const slides = [];
     const rep = { slides: 0, blocosDivididos: 0, gabaritoOmitido: 0, densos: 0 };
-    slides.push({ kind: 'capa', title: m.title, meta: [m.discipline, m.level, m.duration, m.author].filter(Boolean), status: rev.texto, validado: rev.validado });
+    slides.push({ kind: 'capa', title: m.title, meta: [m.discipline, m.level, m.duration, m.author].filter(Boolean), status: '', validado: rev.validado });
     if (m.objectives.length) slides.push({ kind: 'lista', icon: '🎯', title: 'Objetivos de aprendizagem', items: m.objectives.slice() });
     if (m.prerequisites.length && o.prerequisitos !== false) slides.push({ kind: 'lista', icon: '🔑', title: 'Conhecimentos prévios', items: m.prerequisites.slice() });
     const listItemRe = /^\s*(?:\d+[.)]|[-*+])\s+/;
@@ -1967,7 +1983,7 @@
     });
     if (m.references.length) slides.push({ kind: 'refs', icon: '📚', title: 'Referências', items: m.references.map((r) => [r.authors, r.year ? '(' + r.year + ')' : '', r.title, r.venue].filter(Boolean).join(' ') + (r.doi ? ' DOI: ' + r.doi : '')) });
     if (m.limitations.length) slides.push({ kind: 'lista', icon: '⚠️', title: 'Limitações documentais', items: m.limitations.slice() });
-    slides.push({ kind: 'fim', title: 'Fim', meta: [m.title], status: rev.texto, validado: rev.validado });
+    slides.push({ kind: 'fim', title: 'Fim', meta: [m.title], status: '', validado: rev.validado });
     slides.forEach((s) => { if (s.words > maxW * 1.4) rep.densos++; });
     rep.slides = slides.length;
     return { slides, relatorio: rep, titulo: m.title, idioma: 'pt-BR' };
@@ -2044,7 +2060,7 @@
       const label = (idx + 1) + ' de ' + n + ': ' + s.title;
       const head = '<section class="slide ' + s.kind + '" id="' + id + '" data-title="' + esc(s.title) + '" role="group" aria-roledescription="slide" aria-label="' + esc(label) + '">';
       if (s.kind === 'capa' || s.kind === 'fim') {
-        return head + '<h1>' + esc(s.title) + '</h1><div class="meta">' + s.meta.map(esc).join(' · ') + '</div><div class="status">' + esc(s.status) + '</div>' + num + '</section>';
+        return head + '<h1>' + esc(s.title) + '</h1><div class="meta">' + s.meta.map(esc).join(' · ') + '</div>' + (s.status ? '<div class="status">' + esc(s.status) + '</div>' : '') + num + '</section>';
       }
       if (s.kind === 'lista' || s.kind === 'refs') {
         const tag = s.kind === 'refs' ? 'ul' : 'ul';
@@ -2218,5 +2234,5 @@
     return changes;
   }
 
-  return { BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
 });

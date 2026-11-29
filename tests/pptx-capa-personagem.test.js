@@ -38,7 +38,7 @@ test('Capa Clean editorial redesenhada + opção de personagem Professor Alê na
   const m = C.demo();
   // Padrão Clean: cabeçalho editorial, objetivos em destaque, emblema geométrico e sem foto pessoal
   const clean = C.renderCleanCover(m);
-  assert.ok(clean.includes('mlclean-stage') && clean.includes('Objetivos de aprendizagem'), 'Capa Clean traz composição editorial com objetivos');
+  assert.ok(clean.includes('mlclean-stage') && clean.includes('O que você vai aprender'), 'Capa Clean traz composição editorial com objetivos');
   assert.ok(clean.includes('mlclean-emblem') && !clean.includes('mlclean-character'), 'padrão não ativa personagem sem escolha');
 
   // Personagem Professor Alê ativado explicitamente pelo professor
