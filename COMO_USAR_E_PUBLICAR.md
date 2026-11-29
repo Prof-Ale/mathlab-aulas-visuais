@@ -58,3 +58,16 @@ O repositório já possui o workflow [`.github/workflows/pages.yml`](.github/wor
 3. A cada envio para `main`, o site será testado e publicado em `https://SEU_USUARIO.github.io/mathlab-aulas-visuais/`.
 
 Sem GitHub, basta abrir [`dist/mathlab-standalone.html`](dist/mathlab-standalone.html) diretamente no navegador (100% offline).
+
+---
+
+## 3. Como gerar Livro (PDF, EPUB e DOCX) na nuvem pelo GitHub Actions
+
+Sem precisar instalar Pandoc nem XeLaTeX no computador:
+
+1. No repositório do GitHub, garanta que os arquivos `.json` dos capítulos estejam commitados (para testar de imediato, use o padrão `tests/fixtures/capitulo-teste-livro.mathlab.json`).
+2. Abra a aba **Actions** → clique em **Gerar Livro (PDF, EPUB e DOCX)** → clique em **Run workflow**.
+3. Preencha `arquivos` (caminhos separados por espaço), `titulo`, `subtitulo`, `modelo` (`didatico` ou `narrativo`), `papel` (`a4` ou `a5`) e `formatos` (`pdf,epub,docx,md`).
+   - Marque `pdfa` se quiser converter o PDF editorial para PDF/A-2b via Ghostscript.
+   - Marque `verificar` se quiser gerar também o PDF marcado da apostila (`tools/gerar-pdf.mjs`) e rodar a conferência real com **veraPDF 1.28.2** (PDF/UA-1 e PDF/A-2b).
+4. Ao terminar a execução, role até **Artifacts** e baixe o pacote `livro-<titulo>-<data>` com os arquivos gerados (e os relatórios do veraPDF, se marcados).

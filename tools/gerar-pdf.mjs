@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 /**
- * Gera o PDF da apostila de forma reproduzível, sem depender de internet.
+ * Gera o PDF marcado (tagged) da apostila de forma reproduzível, sem depender de internet.
+ *
+ * Separação dos dois PDFs do MathLab:
+ * - Este script (Playwright/Chromium) gera o PDF marcado da apostila (estrutura de títulos,
+ *   idioma pt-BR, marcadores e texto alternativo). A conformidade formal PDF/UA-1 só deve ser
+ *   afirmada quando verificada pelo veraPDF (--flavour ua1).
+ * - O PDF editorial para impressão/gráfica de livros (não marcado) é gerado por tools/livro.mjs.
  *
  * Uso:
  *   node tools/gerar-pdf.mjs material.json [saida.pdf]

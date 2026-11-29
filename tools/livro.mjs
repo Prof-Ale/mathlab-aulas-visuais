@@ -1,17 +1,24 @@
 #!/usr/bin/env node
 /**
- * Livro de alta qualidade: junta materiais do MathLab e gera Markdown, PDF (XeLaTeX) e EPUB.
+ * Livro de alta qualidade: junta materiais do MathLab e gera Markdown, PDF (XeLaTeX), EPUB e DOCX.
+ *
+ * Separação dos dois PDFs do MathLab:
+ * - Este script (XeLaTeX) gera PDF para impressão e gráfica (não marcado para acessibilidade).
+ *   Para acessibilidade no livro, use o EPUB3.
+ * - Para PDF marcado (tagged) de apostila, use tools/gerar-pdf.mjs (npm run pdf, Playwright).
+ * - Conformidade PDF/A-2b (--pdfa) ou PDF/UA-1 só deve ser declarada após conferência com veraPDF.
  *
  * Uso:
  *   node tools/livro.mjs material1.json [material2.json ...] [--saida pasta] [--titulo "..."] [--subtitulo "..."]
- *        [--autor "..."] [--formato pdf,epub,md] [--papel a4|a5] [--modelo didatico|narrativo] [--sangria 3] [--pdfa]
+ *        [--autor "..."] [--formato pdf,epub,docx,md] [--papel a4|a5] [--modelo didatico|narrativo] [--sangria 3] [--pdfa]
  *        [--editora ".."] [--isbn 978..] [--edicao "1ª"] [--ano 2026] [--licenca ".."] [--contato ".."] [--sem-gabarito] [--indice] [--sem-glossario] [--sem-referencias]
  *   node tools/livro.mjs --demo
  *
- * Requer Pandoc 3 e XeLaTeX (TeX Live) instalados na sua máquina. Para PDF com hifenização correta em português,
- * instale também o pacote de idioma do TeX Live (texlive-lang-portuguese no Debian/Ubuntu).
+ * Requer Pandoc 3 para PDF, EPUB e DOCX; XeLaTeX (TeX Live) para PDF; e rsvg-convert (librsvg2-bin) para
+ * converter figuras SVG em PNG no DOCX e capa no EPUB. Para hifenização correta em português no PDF, instale
+ * texlive-lang-portuguese. Para gerar apenas o Markdown (--formato md), nenhuma ferramenta externa é exigida.
  * A ideia do fluxo Markdown + Pandoc + LaTeX vem do projeto romankurnovskii/markdown-to-pdf-book-converter (MIT).
- * Os arquivos desta pasta (caixas.lua, header.tex, epub.css) são originais do MathLab.
+ * Os arquivos desta pasta (caixas.lua, header.tex, header-narrativo.tex, epub.css, reference.docx) são originais do MathLab.
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -54,8 +61,8 @@ export function lerArgs(argv) {
   if (!['didatico', 'narrativo'].includes(a.modelo)) throw new Error('--modelo aceita didatico ou narrativo.');
   if (a.modelo === 'narrativo' && !a.papelDado) a.papel = 'a5';
   if (!['a4', 'a5'].includes(a.papel)) throw new Error('--papel aceita a4 ou a5.');
-  const ruim = a.formato.filter((f) => !['pdf', 'epub', 'md'].includes(f));
-  if (ruim.length) throw new Error('Formato desconhecido: ' + ruim.join(', ') + '. Use pdf, epub ou md.');
+  const ruim = a.formato.filter((f) => !['pdf', 'epub', 'docx', 'md'].includes(f));
+  if (ruim.length) throw new Error('Formato desconhecido: ' + ruim.join(', ') + '. Use pdf, epub, docx ou md.');
   return a;
 }
 
@@ -76,11 +83,14 @@ function pandoc(args, cwd) {
 }
 
 export function checarFerramentas(formatos) {
-  const p = spawnSync('pandoc', ['--version'], { encoding: 'utf8' });
-  if (p.error || p.status !== 0) throw new Error('Pandoc não encontrado. Instale o Pandoc 3 (https://pandoc.org/installing.html) e rode de novo. Para só gerar o Markdown, use --formato md.');
+  const precisaPandoc = formatos.some((f) => f !== 'md');
+  if (precisaPandoc) {
+    const p = spawnSync('pandoc', ['--version'], { encoding: 'utf8' });
+    if (p.error || p.status !== 0) throw new Error('Pandoc não encontrado. Instale o Pandoc 3 (https://pandoc.org/installing.html) e rode de novo. Para só gerar o Markdown, use --formato md.');
+  }
   if (formatos.includes('pdf')) {
     const x = spawnSync('xelatex', ['--version'], { encoding: 'utf8' });
-    if (x.error || x.status !== 0) throw new Error('XeLaTeX não encontrado. Instale o TeX Live (ou MacTeX no Mac) para gerar o PDF, ou use --formato epub,md.');
+    if (x.error || x.status !== 0) throw new Error('XeLaTeX não encontrado. Instale o TeX Live (ou MacTeX no Mac) para gerar o PDF, ou use --formato epub,docx,md.');
   }
 }
 
@@ -150,7 +160,7 @@ export function gerar(args) {
     if (res.status !== 0) throw new Error('O Pandoc/XeLaTeX falhou ao gerar o PDF:\n' + String(res.stderr).split('\n').slice(0, 25).join('\n'));
     if (/Missing character|Hyphenation patterns .* not found|No hyphenation patterns/i.test(res.stderr)) avisos.push('O LaTeX avisou sobre caracteres ou hifenização. Instale o pacote de idioma do TeX Live para português.');
     if (b > 0) avisos.push('PDF com sangria de ' + b + ' mm: o tamanho da página é o formato final + ' + (2 * b) + ' mm em cada eixo, sem marcas de corte. Informe à gráfica o formato final (' + TRIM[0] + ' x ' + TRIM[1] + ' mm) e a sangria.');
-    if (args.pdfa) { converterPdfA(pdf, r.title, r.author); avisos.push('PDF/A-2b gerado com Ghostscript (fontes embutidas, cores sRGB). Não foi validado com veraPDF e não é um PDF acessível (sem tags).'); }
+    if (args.pdfa) { converterPdfA(pdf, r.title, r.author); avisos.push('PDF/A-2b gerado com Ghostscript (fontes embutidas, cores sRGB). Não foi validado com veraPDF aqui e não é um PDF acessível (sem tags).'); }
     feitos.push(pdf);
   }
   if (args.formato.includes('epub')) {
@@ -167,7 +177,33 @@ export function gerar(args) {
     for (const f of ['capa-livro.svg', 'capa-livro.png']) fs.rmSync(path.join(saida, f), { force: true });
     feitos.push(epub);
   }
-  if (!args.formato.includes('md')) fs.rmSync(feitos[0], { force: true });
+  if (args.formato.includes('docx')) {
+    const docx = path.join(saida, base + '.docx');
+    const refDoc = path.join(DIR, 'reference.docx');
+    const pngsCriados = [];
+    const svgFiles = r.files.filter((f) => /\.svg$/i.test(f.path));
+    if (svgFiles.length) {
+      const rs = spawnSync('rsvg-convert', ['--version'], { encoding: 'utf8' });
+      if (!rs.error && rs.status === 0) {
+        for (const f of svgFiles) {
+          const svgPath = path.join(saida, f.path);
+          const pngPath = svgPath.replace(/\.svg$/i, '.png');
+          if (spawnSync('rsvg-convert', ['-w', '1400', '-o', pngPath, svgPath]).status === 0) pngsCriados.push(pngPath);
+        }
+      } else {
+        avisos.push('rsvg-convert não encontrado: figuras SVG podem não aparecer no DOCX (instale librsvg2-bin).');
+      }
+    }
+    const extraDocx = fs.existsSync(refDoc) ? ['--reference-doc', refDoc] : [];
+    const res = pandoc([path.basename(feitos[0]), '-o', docx, ...comuns, ...extraDocx], saida);
+    pngsCriados.forEach((p) => fs.rmSync(p, { force: true }));
+    if (res.status !== 0) throw new Error('O Pandoc falhou ao gerar o DOCX:\n' + String(res.stderr).split('\n').slice(0, 25).join('\n'));
+    feitos.push(docx);
+  }
+  if (!args.formato.includes('md')) {
+    fs.rmSync(feitos[0], { force: true });
+    feitos.shift();
+  }
   return { feitos, avisos, capitulos: r.chapters, figuras: r.figures, validados: r.validated };
 }
 
