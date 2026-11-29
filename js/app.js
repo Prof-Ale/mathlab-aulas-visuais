@@ -49,7 +49,7 @@
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
     apres: { fonte: 'md', md: '', gab: false, show: false },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
-    form: { author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
+    form: { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
   /* ---------- modelo: projetos > materiais > versões ---------- */
   const proj = (id) => lib.projects.find((p) => p.id === (id || S.pid));
@@ -278,6 +278,7 @@
   function render() {
     if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('has-draft', !!S.draft);
     const main = $('#main');
+    { const dp = document.querySelector('details.personalizar'); if (dp) S.persOpen = dp.open; }
     // Preservação sistemática de foco dentro de #main (F-03)
     const ae = document.activeElement;
     let focusSnap = null;
@@ -532,12 +533,28 @@
       '<div class="calib-cell"><b>Exemplos</b>' + esc(cal.exemplos) + '</div>' +
       '<div class="calib-cell"><b>Complexidade das atividades</b>' + esc(cal.atividades) + '</div></div>';
   }
+  function heroCriar() {
+    const st = S.flowStep || 1;
+    const passo = (n, t, sub) => '<li class="' + (st === n ? 'now' : st > n ? 'done' : '') + '"><span class="n">' + (st > n ? '✓' : n) + '</span><span><strong>' + t + '</strong><small>' + (st === n ? 'Você está aqui' : sub) + '</small></span></li>';
+    return '<ol class="cr-steps">' + passo(1, 'Descrever a aula', 'Quatro campos') + passo(2, 'Gerar na IA', 'ChatGPT, Gemini ou Claude') + passo(3, 'Importar e revisar', 'Depois do passo 2') + '</ol>';
+  }
+  function estiloHtml(f) {
+    const seg = (campo, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (val === x[0]) + '" class="' + (val === x[0] ? 'on' : '') + '" data-a="crset" data-c="' + campo + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    return '<div class="cr-estilo"><label>Estilo da apostila</label>' +
+      seg('estilo', f.estilo || 'equilibrado', [['ludico', 'Lúdico', 'Exemplos concretos do dia a dia'], ['equilibrado', 'Equilibrado', 'Claro e correto'], ['academico', 'Acadêmico', 'Técnico e profissional']]) +
+      '<div class="cr-estilo-linha"><label class="chk"><input type="checkbox" style="width:auto" data-a="crinclusivo"' + (f.inclusivo !== false ? ' checked' : '') + '> Inclusiva (DUA) nos exercícios</label>' +
+      '<div><label>Personagem Prof. Alê</label>' + seg('personagem', f.personagem || 'nao', [['sim', 'Usar avatar', 'Falas e capa com o personagem'], ['nao', 'Sem personagem', 'Visual limpo']]) + '</div></div></div>';
+  }
   function vCriar() {
     const f = S.form;
     const opt = (v, t, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>';
     const selSecs = Array.isArray(f.sections) ? f.sections : C.PROFILE_SECTIONS.completo;
-    return '<div class="card"><h2>Criar material</h2><p class="muted">Funciona para qualquer disciplina. A <b>epistemologia própria da área</b> orienta o rigor do conteúdo; a <b>Psicologia Histórico-Cultural</b> fundamenta a organização pedagógica.</p>' +
-      '<div class="row"><div><label for="cr-author">Autor</label><input id="cr-author" data-form="author" value="' + esc(f.author) + '" placeholder="Prof. Alê Barbosa"></div><div><label for="cr-disc">Disciplina</label><input id="cr-disc" data-form="discipline" value="' + esc(f.discipline) + '" placeholder="Ex.: História, Matemática, Biologia…"></div><div><label for="cr-level">Etapa de ensino</label><input id="cr-level" data-form="level" value="' + esc(f.level) + '" placeholder="Ex.: 8º ano EF, 2º ano EM, Graduação…"></div><div><label for="cr-topic">Tema</label><input id="cr-topic" data-form="topic" value="' + esc(f.topic) + '" placeholder="Ex.: Revolução Francesa"></div><div><label for="cr-dur">Duração</label><input id="cr-dur" data-form="duration" value="' + esc(f.duration) + '"></div></div>' +
+    return heroCriar() +
+      '<div class="card cr-main"><h2>Descreva sua aula</h2><p class="muted">Quatro campos bastam. O resto já vem preenchido e você ajusta se quiser.</p>' +
+      '<div class="row"><div><label for="cr-disc">Disciplina</label><input id="cr-disc" data-form="discipline" value="' + esc(f.discipline) + '" placeholder="Ex.: História, Matemática, Biologia…"></div><div><label for="cr-level">Etapa de ensino</label><input id="cr-level" data-form="level" value="' + esc(f.level) + '" placeholder="Ex.: 8º ano EF, 2º ano EM, Graduação…"></div><div><label for="cr-topic">Tema</label><input id="cr-topic" data-form="topic" value="' + esc(f.topic) + '" placeholder="Ex.: Revolução Francesa"></div><div><label for="cr-dur">Duração</label><input id="cr-dur" data-form="duration" value="' + esc(f.duration) + '"></div></div>' +
+      estiloHtml(f) +
+      '<details class="personalizar"' + (S.persOpen ? ' open' : '') + '><summary><b>Personalizar apostila</b> <span class="muted">(opcional) · ' + esc(C.ESTILOS[f.estilo || 'equilibrado'][0]) + ' · ' + selSecs.length + ' de ' + C.SECTION_CATALOG.length + ' seções</span></summary><div class="pers-body">' +
+      '<div class="row"><div><label for="cr-author">Autor</label><input id="cr-author" data-form="author" value="' + esc(f.author) + '" placeholder="Prof. Alê Barbosa"></div></div>' +
       '<div class="row"><div><label for="cr-type">Tipo de conhecimento (epistemologia)</label><select id="cr-type" data-form="type">' + opt('auto', 'Automático pela disciplina', f.type === 'auto') + Object.keys(C.EPISTEMIC).map((k) => opt(k, C.EPISTEMIC[k].label, f.type === k)).join('') + '</select></div>' +
       '<div><label for="cr-prof">Atalho de perfil (ajusta as seções abaixo)</label><select id="cr-prof" data-form="contentProfile">' + Object.keys(C.CONTENT_PROFILES).map((k) => opt(k, C.CONTENT_PROFILES[k], f.contentProfile === k)).join('') + '</select></div>' +
       '<div><label for="cr-reg">Registro de linguagem</label><select id="cr-reg" data-form="registro">' + Object.keys(C.REGISTROS).map((k) => opt(k, C.REGISTROS[k], f.registro === k)).join('') + '</select></div>' +
@@ -547,13 +564,15 @@
       '<div class="mod-wrap" id="modularSections"><div class="mod-head"><b>Seleção modular de seções (' + selSecs.length + ' de ' + C.SECTION_CATALOG.length + ' ativas)</b><span class="muted">Marque exatamente o que deseja incluir, sem modelo fechado</span></div>' +
       '<div class="mod-grid">' + C.SECTION_CATALOG.map((s) => '<label class="mod-item"><input type="checkbox" data-a="sectoggle" data-k="' + esc(s[0]) + '"' + (selSecs.includes(s[0]) ? ' checked' : '') + '> <span>' + esc(s[1]) + '</span></label>').join('') + '</div></div>' +
       '<div class="calib-box" id="stageCalibration"><div class="calib-head"><b>Calibração pedagógica automática por etapa</b><select id="cr-stage" data-form="stageOverride" aria-label="Calibração por etapa">' + opt('auto', 'Automático (' + C.calibrateStage(f.level, 'auto').label + ')', !f.stageOverride || f.stageOverride === 'auto') + Object.keys(C.STAGE_PROFILES).map((k) => opt(k, C.STAGE_PROFILES[k].label, f.stageOverride === k)).join('') + '</select></div><div id="stageCalibrationBody">' + calibBodyHtml(f) + '</div></div>' +
-      '<label for="cr-obj">Objetivos desejados (opcional)</label><textarea id="cr-obj" data-form="objectives" rows="2">' + esc(f.objectives) + '</textarea></div>' +
+      '<label for="cr-obj">Objetivos desejados (opcional)</label><textarea id="cr-obj" data-form="objectives" rows="2">' + esc(f.objectives) + '</textarea>' +
       cardDominio() +
       cardFontes() +
+      '</div></details>' +
+      '<div class="btns cr-cta"><button class="b gold lg" data-a="copyreq">📋 Gerar pedido para a IA</button><button class="b ghost lg" data-a="tab" data-t="plano">Planejar por unidades</button><span class="muted">Próximo passo: o pedido é copiado, cole no ChatGPT, Gemini ou Claude.</span></div></div>' +
       '<div class="card steps" id="card-fluxo-ia"><h3>Fluxo com IA externa (sem custo · 4 passos)</h3>' +
       '<div class="step' + (S.flowStep === 1 ? ' now' : S.flowStep > 1 ? ' done' : '') + '"><b>1. Gerar e copiar o pedido</b> — monta o texto completo com tema, regras do domínio e fontes marcadas.<div class="btns"><button class="b gold" data-a="copyreq">📋 Copiar pedido</button></div>' +
       (f.lastPedido ? '<details class="pedido-box"' + (S.flowStep === 2 ? ' open' : '') + '><summary>Rascunho do último pedido salvo (' + f.lastPedido.length + ' caracteres)</summary><pre>' + esc(f.lastPedido) + '</pre></details>' : '') + '</div>' +
-      '<div class="step' + (S.flowStep === 2 ? ' now' : S.flowStep > 2 ? ' done' : '') + '"><b>2. Executar na IA externa</b> — cole o pedido no seu Gem do Gemini ou no Claude (com a skill <code>mathlab-aulas-visuais</code>) e copie o JSON devolvido.<div class="ext-links"><a class="b ghost sm" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><a class="b ghost sm" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Abrir Claude ↗</a><button class="b sm" data-a="gotostep3">Já copiei o JSON, continuar ↓</button></div></div>' +
+      '<div class="step' + (S.flowStep === 2 ? ' now' : S.flowStep > 2 ? ' done' : '') + '"><b>2. Executar na IA externa</b> — cole o pedido no plugin do ChatGPT, no seu Gem do Gemini ou no Claude (com a skill <code>mathlab-aulas-visuais</code>) e copie o JSON devolvido.<div class="ext-links"><a class="b ghost sm" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><a class="b ghost sm" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Abrir Claude ↗</a><button class="b sm" data-a="gotostep3">Já copiei o JSON, continuar ↓</button></div></div>' +
       '<div class="step' + (S.flowStep === 3 ? ' now' : S.flowStep > 3 ? ' done' : '') + '"><b>3. Trazer o arquivo ou colar a resposta da IA</b>' +
       '<div class="dropzone" id="importDropzone"><p class="muted" style="margin:0 0 8px">Arraste um arquivo <code>.json</code> aqui ou selecione do seu dispositivo (mesma validação e avisos da colagem).</p><label class="b ghost sm" style="display:inline-flex;margin:0;cursor:pointer">📂 Escolher arquivo .json<input type="file" accept=".json,application/json" data-a="importfile" style="display:none"></label></div>' +
       '<textarea id="cr-pasted" data-form="pasted" rows="6" placeholder="Ou cole aqui a resposta completa devolvida pela IA…">' + esc(f.pasted) + '</textarea><div class="btns"><button class="b" data-a="importjson">Importar material</button></div></div>' +
@@ -979,6 +998,8 @@
         catch (e) { toast('Backup inválido: ' + e.message, true); }
       }; rd.readAsText(f);
     },
+    crset: (el) => { S.form[el.dataset.c] = el.dataset.v; S.persOpen = !!document.querySelector('details.personalizar[open]'); render(); },
+    crinclusivo: (el) => { S.form.inclusivo = el.checked; },
     copyreq: async () => {
       const t = C.buildRequestText(S.form) + (D && packDoForm(S.form) ? '\n\n' + D.regrasTexto(packDoForm(S.form)) : '') + (FT && fontesEscolhidas().length ? '\n\n' + FT.blocoDeFontes(fontesEscolhidas()).texto : '');
       S.form.lastPedido = t; S.flowStep = 2;
@@ -1098,7 +1119,7 @@
     gotovalidar: () => { S.tab = 'editor'; render(); setTimeout(() => { const c = $('#f_revisao_revisadoPor'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); } }, 60); },
     importjson: () => {
       const r = C.importFromText(S.form.pasted); if (!r.ok) { toast(r.error, true); return; }
-      const m = r.material; const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
+      const m = r.material; m.poster = Object.assign({}, m.poster, { showCharacter: S.form.personagem === 'sim' }); m.meta = Object.assign({}, m.meta, { estilo: S.form.estilo || 'equilibrado', inclusivo: S.form.inclusivo !== false }); const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
       const rec = addMaterial(p, m, 'Importado da skill'); toast('Material importado.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : '')); S.form.pasted = ''; S.flowStep = 4; S.dirty = false; openMat(p.id, rec.id); S.avisosImport = { mid: rec.id, list: r.warnings.filter((w) => !/^O JSON não declara/.test(w)) }; render();
     },
     scaffold: () => {

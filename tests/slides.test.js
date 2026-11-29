@@ -13,12 +13,11 @@ test('plano: capa, objetivos, blocos na ordem e fim', () => {
   assert.equal(p.relatorio.slides, 5);
 });
 
-test('rascunho: capa e fim declaram "aguarda revisão" e nunca "validado"', () => {
+test('slides ao aluno não trazem estado de validação (nem rascunho nem validado)', () => {
   const p = C.slidePlan(base([bloco('conceito', 'Ideia', 'x')]));
-  for (const s of [p.slides[0], p.slides[p.slides.length - 1]]) { assert.equal(s.validado, false); assert.match(s.status, /Rascunho/); }
+  for (const s of [p.slides[0], p.slides[p.slides.length - 1]]) { assert.equal(s.validado, false); assert.equal(s.status, ''); }
   const h = C.toSlides(base([bloco('conceito', 'Ideia', 'x')]));
-  assert.match(h, /Rascunho · aguarda revisão do professor/);
-  assert.doesNotMatch(h, /Validado pelo professor/);
+  assert.doesNotMatch(h, /Rascunho|aguarda revisão|Validado pelo professor/);
 });
 
 test('gabarito fica de fora por padrão e entra com { gabarito: true }', () => {
@@ -111,7 +110,7 @@ test('validação humana atualizada aparece como validado', () => {
   m.revisao = { aprovado: true, revisadoPor: 'Prof. Ana', data: '2026-11-01', hash: C.hashConteudo(m) };
   const p = C.slidePlan(m);
   assert.equal(p.slides[0].validado, true);
-  assert.match(p.slides[0].status, /Validado pelo professor · Prof\. Ana/);
+  assert.equal(p.slides[0].status, '', 'o estado não vai para o slide');
   m.blocks[0].content = 'mudou depois de validar';
   assert.equal(C.slidePlan(m).slides[0].validado, false);
 });

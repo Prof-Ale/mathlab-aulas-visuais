@@ -101,10 +101,7 @@
 
     const h = [];
     h.push('<div class="pg capa"><div class="sub">' + esc(subt) + '</div><h1>' + esc(titulo) + '</h1><div class="aut">' + esc(autor) + '</div><div class="meta">' + caps.length + (caps.length === 1 ? ' capítulo' : ' capítulos') + '</div></div>');
-    h.push('<div class="pg quebra"><h2>Sumário</h2><ol class="toc" style="list-style:none;padding:0">' + toc.map((t) => '<li><a href="' + t.href + '">' + esc(t.label) + '</a></li>').join('') + '</ol>' +
-      '<h2>Ficha de revisão</h2><p class="meta">Estado real de cada capítulo. A compilação não valida nada: só o professor valida, no Editor de cada material.</p><table><tr><th>Capítulo</th><th>Estado</th></tr>' +
-      caps.map((m, i) => '<tr><td>' + (i + 1) + '. ' + esc(m.title) + '</td><td><span class="estado' + (estados[i].validado ? ' ok' : '') + '">' + esc(estados[i].texto) + '</span></td></tr>').join('') + '</table>' +
-      '<p class="' + (validados === caps.length ? 'meta' : 'aviso') + '">' + (validados === caps.length ? 'Todos os capítulos têm validação do professor atualizada.' : 'Atenção: ' + validados + ' de ' + caps.length + ' capítulos têm validação do professor. Este livro ainda não é uma obra validada.') + '</p></div>');
+    h.push('<div class="pg quebra"><h2>Sumário</h2><ol class="toc" style="list-style:none;padding:0">' + toc.map((t) => '<li><a href="' + t.href + '">' + esc(t.label) + '</a></li>').join('') + '</ol>' + '</div>');
     caps.forEach((m, i) => {
       let s = '<div class="pg quebra" id="cap-' + (i + 1) + '"><h1 class="cap">Capítulo ' + (i + 1) + '. ' + esc(m.title) + '</h1><div class="meta">' + [m.discipline, m.level, m.duration].filter(Boolean).map(esc).join(' · ') + '</div>';
       if (m.objectives.length) s += '<div class="sec b-conceito"><h3>🎯 Objetivos de aprendizagem</h3><ul>' + m.objectives.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
@@ -189,15 +186,11 @@
       'lang: pt-BR',
       'toc-title: "Sumário"',
       'date: "' + mdAttr((opts.agora || new Date().toISOString()).slice(0, 10)) + '"',
-      'revisao: "' + validados + ' de ' + caps.length + (caps.length === 1 ? ' capítulo tem' : ' capítulos têm') + ' validação do professor"',
       '---', ''];
 
     const cr = opts.credits || {};
     if (String(cr.isbn || '').trim() && !isbnValido(cr.isbn)) base.warnings.push('O ISBN informado (' + cr.isbn + ') não tem dígito verificador válido de ISBN-13. Confira o número.');
     fichaTecnicaMd(cr).forEach((l) => o.push(l));
-    o.push('# Ficha de revisão {-}', '', 'Estado real de cada capítulo. A compilação não valida nada: só o professor valida, no Editor de cada material.', '',
-      '| Capítulo | Estado |', '|:---------|:-------|', ...caps.map((m, i) => '| ' + (i + 1) + '. ' + mdTitulo(m.title) + ' | ' + mdTitulo(estados[i].texto) + ' |'), '',
-      validados === caps.length ? 'Todos os capítulos têm validação do professor atualizada.' : '**Atenção:** ' + validados + ' de ' + caps.length + (caps.length === 1 ? ' capítulo tem' : ' capítulos têm') + ' validação do professor. Este livro ainda não é uma obra validada.', '');
 
     caps.forEach((m, ci) => {
       o.push('# ' + mdTitulo(m.title) + ' {#cap-' + (ci + 1) + '}', '',

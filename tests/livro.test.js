@@ -40,16 +40,16 @@ test('referências repetidas aparecem uma vez e a conferida vence', () => {
   const r = L.compileBook([a, b]);
   assert.equal(r.references.length, 1); assert.equal(r.references[0].verified, true);
 });
-test('honestidade: livro com capítulo não validado avisa e nunca diz validado', () => {
+test('saída do livro não menciona validação: o estado fica só no app', () => {
   const r = L.compileBook([mat('A')]);
-  assert.equal(r.validated, 0); assert.match(r.html, /ainda não é uma obra validada/); assert.ok(!/Todos os capítulos têm validação/.test(r.html));
+  assert.equal(r.validated, 0); assert.doesNotMatch(r.html, /validad|Ficha de revisão|aguarda/i);
 });
 test('honestidade: só afirma validação quando todos os capítulos têm validação atualizada', () => {
   const m = C.normalize(mat('A'));
   m.revisao = { aprovado: true, revisadoPor: 'Alê', data: '2026-11-23', hash: C.hashConteudo(m) };
-  const ok = L.compileBook([m]); assert.equal(ok.validated, 1); assert.match(ok.html, /Todos os capítulos têm validação/);
+  const ok = L.compileBook([m]); assert.equal(ok.validated, 1); assert.doesNotMatch(ok.html, /validad/i);
   m.blocks[0].content += ' alterado';
-  const velho = L.compileBook([m]); assert.equal(velho.validated, 0); assert.match(velho.html, /desatualizada/);
+  const velho = L.compileBook([m]); assert.equal(velho.validated, 0); assert.doesNotMatch(velho.html, /desatualizada/i);
 });
 test('avisos: título repetido, capítulo vazio, exercício sem gabarito', () => {
   const r = L.compileBook([mat('Igual'), mat('Igual'), mat('Vazio', { blocks: [] }), mat('Sem gab', { blocks: [{ type: 'exercicios', title: 'E', content: '1. a' }] })]);
@@ -87,7 +87,8 @@ const matMd = () => mat('Equações', {
 test('Markdown: front matter, capítulo ancorado, caixas e ficha de revisão honesta', () => {
   const r = L.compileBookMarkdown([matMd()], { title: 'Caderno', author: 'Prof. Teste' });
   assert.ok(r.ok);
-  for (const k of ['title: "Caderno"', 'lang: pt-BR', 'toc-title: "Sumário"', '# Equações {#cap-1}', '::: {.caixa tipo="conceito"', '# Ficha de revisão {-}', '# Glossário {-}', '# Referências {-}']) assert.ok(r.markdown.includes(k), k);
+  for (const k of ['title: "Caderno"', 'lang: pt-BR', 'toc-title: "Sumário"', '# Equações {#cap-1}', '::: {.caixa tipo="conceito"', '# Glossário {-}', '# Referências {-}']) assert.ok(r.markdown.includes(k), k);
+  assert.ok(!r.markdown.includes('Ficha de revisão') && !/^revisao:/m.test(r.markdown), 'sem ficha de revisão nem campo revisao');
   assert.equal(r.validated, 0);
   assert.ok(!/material validado|validado pelo professor\b(?!\))/i.test(r.markdown.split('# Equações')[0].replace(/não valida|0 de 1/gi, '')), 'a ficha não afirma validação');
 });
@@ -122,8 +123,7 @@ test('Markdown: figuras SVG como arquivos ou como data URI', () => {
 });
 test('Markdown: plural correto na ficha e compileBook intacto', () => {
   const um = L.compileBookMarkdown([matMd()]).markdown, dois = L.compileBookMarkdown([matMd(), mat('Outro')]).markdown;
-  assert.ok(/1 de 1 capítulo tem|0 de 1 capítulo tem/.test(um), 'singular');
-  assert.ok(/0 de 2 capítulos têm/.test(dois), 'plural');
+  assert.ok(!/validação do professor/.test(um + dois), 'sem texto de validação');
   assert.ok(L.compileBook([matMd()]).ok);
 });
 test('Markdown: sem materiais devolve erro claro', () => {
@@ -144,7 +144,6 @@ test('Ficha técnica: só aparece com dados informados; ISBN inválido gera avis
   assert.ok(!L.compileBookMarkdown([mat('A')]).markdown.includes('# Ficha técnica'));
   const r = L.compileBookMarkdown([mat('A')], { credits: { editora: 'Prof. Teste', isbn: '978-85-359-0277-8', ano: '2026' } });
   assert.ok(r.markdown.includes('# Ficha técnica {-}') && r.markdown.includes('**ISBN:** 978-85-359-0277-8') && r.markdown.includes('**Ano:** 2026'));
-  assert.ok(r.markdown.indexOf('# Ficha técnica') < r.markdown.indexOf('# Ficha de revisão'));
   assert.ok(!r.warnings.some((w) => /ISBN/.test(w)));
   const ruim = L.compileBookMarkdown([mat('A')], { credits: { isbn: '978-85-359-0277-5' } });
   assert.ok(ruim.warnings.some((w) => /ISBN/.test(w)));

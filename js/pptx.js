@@ -219,7 +219,7 @@
       shapes.push(textShape(nextId++, 'Title', 762000, 1780000, 10668000, 2100000, singleRunP(s.title, 4000, 'FFFFFF', true)));
       const metaTxt = (s.meta || []).join('  ·  ');
       if (metaTxt) shapes.push(textShape(nextId++, 'Meta', 762000, 3950000, 10668000, 620000, singleRunP(metaTxt, 2000, 'C3D0EE', false)));
-      shapes.push(textShape(nextId++, 'Status', 762000, 5600000, 9200000, 520000, singleRunP(s.status || '', 1300, '0D2B5B', true), { fillHex: 'F7B500', anchor: 'ctr' }));
+      if (s.status) shapes.push(textShape(nextId++, 'Status', 762000, 5600000, 9200000, 520000, singleRunP(s.status || '', 1300, '0D2B5B', true), { fillHex: 'F7B500', anchor: 'ctr' }));
       shapes.push(textShape(nextId++, 'Num', 10400000, 6280000, 1200000, 380000, singleRunP(footerNum, 1200, 'C3D0EE', true, 'r')));
     } else {
       shapes.push(rectShape(nextId++, 'BG', 0, 0, W, H, 'FBF8F1'));

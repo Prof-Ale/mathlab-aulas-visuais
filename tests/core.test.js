@@ -144,7 +144,7 @@ test('v1.1: apostila completa tem capa, "Antes de começar", um cartão por bloc
   assert.strictEqual((h.match(/class="mlc mlmove"/g) || []).filter(Boolean).length >= m.blocks.length, true);
   m.blocks.forEach((b) => assert.ok(h.includes(C.esc(b.title)), 'falta bloco ' + b.title));
   assert.match(h, /DICA DE OURO/); assert.match(h, /COBRANÇA EM PROVAS/); assert.match(h, /ATENÇÃO AOS DETALHES/);
-  assert.match(h, /validado pelo professor/);
+  assert.doesNotMatch(h, /validado pelo professor|aguarda a revisão|rascunho/i, 'a saída ao aluno não fala de validação');
 });
 
 test('v1.1: apostila sem pôster não tem capa, mas tem miolo', () => {
