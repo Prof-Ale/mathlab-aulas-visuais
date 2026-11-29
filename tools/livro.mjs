@@ -119,12 +119,12 @@ export function converterPdfA(pdf, titulo, autor) {
   }
   if (!icc) throw new Error('Não achei o perfil de cor sRGB do Ghostscript (default_rgb.icc). Reinstale o Ghostscript completo.');
   const ps = (t) => '(' + String(t).replace(/[\\()]/g, (c) => '\\' + c) + ')';
-  const def = path.join(path.dirname(pdf), '.pdfa_def.ps'), tmp = pdf + '.pdfa.tmp';
+  const def = path.join(path.dirname(pdf), '.pdfa_def.ps'), tmp = pdf.replace(/\.pdf$/i, '.pdfa.pdf');
   fs.writeFileSync(def, '%!\n[ /Title ' + ps(titulo) + ' /Author ' + ps(autor) + ' /DOCINFO pdfmark\n' +
     '[/_objdef {icc_PDFA} /type /stream /OBJ pdfmark\n[{icc_PDFA} <</N 3>> /PUT pdfmark\n[{icc_PDFA} ' + ps(icc) + ' (r) file /PUT pdfmark\n' +
     '[/_objdef {OutputIntent_PDFA} /type /dict /OBJ pdfmark\n[{OutputIntent_PDFA} <</Type /OutputIntent /S /GTS_PDFA1 /DestOutputProfile {icc_PDFA} /OutputConditionIdentifier (sRGB) /Info (sRGB)>> /PUT pdfmark\n' +
     '[{Catalog} <</OutputIntents [ {OutputIntent_PDFA} ]>> /PUT pdfmark\n');
-  const r = spawnSync('gs', ['-dPDFA=2', '-dBATCH', '-dNOPAUSE', '-dQUIET', '-dNOSAFER', '-dPDFACompatibilityPolicy=1', '-sColorConversionStrategy=RGB', '-sDEVICE=pdfwrite', '-sOutputFile=' + tmp, def, pdf], { encoding: 'utf8' });
+  const r = spawnSync('gs', ['-dPDFA=2', '-dBATCH', '-dNOPAUSE', '-dQUIET', '--permit-file-read=' + path.dirname(icc) + path.sep, '-dPDFACompatibilityPolicy=1', '-sColorConversionStrategy=RGB', '-sDEVICE=pdfwrite', '-sOutputFile=' + tmp, def, pdf], { encoding: 'utf8' });
   fs.rmSync(def, { force: true });
   if (r.status !== 0 || !fs.existsSync(tmp)) { fs.rmSync(tmp, { force: true }); throw new Error('O Ghostscript falhou ao converter para PDF/A:\n' + String(r.stderr || r.stdout).split('\n').slice(0, 15).join('\n')); }
   fs.renameSync(tmp, pdf);
