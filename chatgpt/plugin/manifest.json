@@ -1,0 +1,14 @@
+{
+  "manifest_version": "1.0",
+  "name": "mathlab-aulas-visuais",
+  "version": "2.5.1",
+  "description": "Cria, audita e repara materiais MathLab e apostilas visuais com APB, identidade visual oficial, capas editoriais identificáveis e personagem Professor Alê.",
+  "author": "Prof. Alê Barbosa",
+  "skills": [
+    {
+      "name": "mathlab-aulas-visuais",
+      "path": "skills/mathlab-aulas-visuais/SKILL.md",
+      "description": "Autoria, auditoria e reparo de materiais MathLab com Psicologia Histórico-Cultural, DUA, identidade visual oficial, capas com título e personagem Professor Alê."
+    }
+  ]
+}

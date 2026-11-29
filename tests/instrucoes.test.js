@@ -60,3 +60,23 @@ test('instruções: exemplo JSON de mathlab.repair/1 é válido e aceito pelo co
     assert.ok(Array.isArray(parsed.blocks) && parsed.blocks.length >= 1);
   }
 });
+
+test('plugin do ChatGPT: SKILL.md idêntico à skill, versão e pacote coerentes com manifest.json (v2.5.1)', () => {
+  const plug = path.join(root, 'chatgpt', 'plugin');
+  const sk = fs.readFileSync(path.join(plug, 'skills', 'mathlab-aulas-visuais', 'SKILL.md'), 'utf8');
+  assert.equal(sk, files.skill, 'SKILL.md do plugin difere de skill/SKILL.md');
+  const pm = JSON.parse(fs.readFileSync(path.join(plug, 'manifest.json'), 'utf8'));
+  const pj = JSON.parse(fs.readFileSync(path.join(plug, '.codex-plugin', 'plugin.json'), 'utf8'));
+  assert.equal(pm.version, instrVer); assert.equal(pj.version, instrVer);
+  assert.equal(pm.name, 'mathlab-aulas-visuais'); assert.equal(pj.name, pm.name);
+  assert.ok(pm.skills.every((s) => fs.existsSync(path.join(plug, s.path))), 'caminho de skill do manifesto do plugin existe');
+});
+
+test('instruções 2.5.1: identidade visual oficial, capa com título e pôster com conferência', () => {
+  for (const [nome, txt] of Object.entries(files)) {
+    assert.ok(txt.includes('## Identidade visual oficial MathLab e personagem Professor Alê'), nome);
+    assert.ok(txt.includes('## Capas editoriais de apostilas'), nome);
+    assert.ok(txt.includes('### Conferência de correspondência com a apostila'), nome);
+    assert.ok(txt.includes('### Diagnóstico sem busca literal'), nome);
+  }
+});

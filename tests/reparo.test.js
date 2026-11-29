@@ -108,5 +108,5 @@ test('pedido de reparo leva o texto atual dos blocos citados', () => {
   const r = C.buildRepairPrompt(m);
   assert.ok(r.texto.includes('CONTEÚDO ATUAL DOS BLOCOS CITADOS'));
   assert.ok(r.texto.includes('Somando números inteiros'));
-  assert.ok(r.texto.includes('Não compare com outra exportação'));
+  assert.ok(r.texto.includes('Não peça o JSON completo'));
 });

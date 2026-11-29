@@ -2543,7 +2543,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       '4. Não invente referências, números de página, DOI ou fontes. Se não puder sustentar uma afirmação, diga em "limitations" ou reescreva a afirmação de forma que o material possa sustentar.',
       '5. Não inclua "revisao", validação, aprovação nem estado editorial: isso é do professor, no site.',
       '6. Sem texto antes nem depois do JSON.',
-      '7. Os problemas valem para o texto deste pedido. Não compare com outra exportação: se um trecho citado acima já estiver correto, devolva o bloco com a correção mínima possível e explique em "notes".',
+      '7. Este pedido já traz o relatório, os ids e o texto atual dos blocos citados: é tudo de que você precisa. Não peça o JSON completo nem outra exportação, e não compare com outra versão: se um trecho citado acima já estiver correto, devolva o bloco com a correção mínima possível e explique em "notes".',
     ]).join('\n');
     return { ok: true, texto, total: ps.length };
   }
