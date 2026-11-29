@@ -1,0 +1,15 @@
+{
+  "author": {"email": "alessandro.barbosa.sp@gmail.com", "name": "Prof Alê Barbosa"},
+  "description": "Cria, audita e repara materiais MathLab com APB, identidade visual oficial, capas editoriais identificáveis e personagem Professor Alê.",
+  "interface": {
+    "capabilities": [],
+    "category": "Other",
+    "defaultPrompt": null,
+    "developerName": "Prof Alê Barbosa",
+    "displayName": "MathLab Aulas Visuais APB 2.5",
+    "longDescription": "Cria materiais didáticos e apostilas visuais e executa auditoria e reparo orientados por evidências. Incorpora identidade visual oficial MathLab, personagem Professor Alê consistente e capas editoriais com título, disciplina e etapa de ensino legíveis.",
+    "shortDescription": "Criação, auditoria e reparo de materiais MathLab com APB e identidade visual oficial."
+  },
+  "name": "mathlab-aulas-visuais",
+  "version": "2.5.1"
+}
