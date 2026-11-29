@@ -1,0 +1,283 @@
+name: Gerar Livro (PDF, EPUB e DOCX)
+
+on:
+  workflow_dispatch:
+    inputs:
+      arquivos:
+        description: 'JSONs dos capítulos no repositório (separados por espaço)'
+        required: true
+        default: 'tests/fixtures/capitulo-teste-livro.mathlab.json'
+        type: string
+      titulo:
+        description: 'Título do livro (opcional — usa o do 1º capítulo se vazio)'
+        required: false
+        default: ''
+        type: string
+      subtitulo:
+        description: 'Subtítulo do livro (opcional)'
+        required: false
+        default: ''
+        type: string
+      modelo:
+        description: 'Modelo visual do livro'
+        required: true
+        default: 'didatico'
+        type: choice
+        options:
+          - didatico
+          - narrativo
+      papel:
+        description: 'Tamanho do papel (PDF)'
+        required: true
+        default: 'a4'
+        type: choice
+        options:
+          - a4
+          - a5
+      formatos:
+        description: 'Formatos de saída separados por vírgula (ex.: pdf,epub,docx,md)'
+        required: true
+        default: 'pdf,epub,docx,md'
+        type: string
+      pdfa:
+        description: 'Converter PDF do livro para PDF/A-2b via Ghostscript (--pdfa)'
+        required: false
+        default: false
+        type: boolean
+      verificar:
+        description: 'Rodar conferência veraPDF (PDF/UA-1 na apostila marcada e PDF/A-2b se --pdfa ativo)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  PANDOC_VERSION: '3.6.4'
+  VERAPDF_VERSION: '1.28.2'
+  VERAPDF_SERIES: '1.28'
+  VERAPDF_SHA256: 'd1693a5f0bf0997180f6d97e8a5568b0cf39e27eee338d439c8adb58435c1e89'
+
+jobs:
+  gerar-livro:
+    name: Gerar livro na nuvem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Conferir arquivos de entrada e definir nome do artefato
+        id: prep
+        shell: bash
+        env:
+          IN_ARQUIVOS: ${{ inputs.arquivos }}
+          IN_TITULO: ${{ inputs.titulo }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IN_ARQUIVOS// }" ]; then
+            echo "::error::Faltou informar ao menos um JSON em 'arquivos'. Informe um caminho válido no repositório (ex.: tests/fixtures/capitulo-teste-livro.mathlab.json)."
+            exit 1
+          fi
+          PRIMEIRO=""
+          for f in $IN_ARQUIVOS; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Arquivo não encontrado no repositório: $f. Confira o caminho relativo e faça commit do JSON antes de rodar o workflow."
+              exit 1
+            fi
+            [ -n "$PRIMEIRO" ] || PRIMEIRO="$f"
+          done
+          DATA="$(date -u +%Y-%m-%d)"
+          RAW="${IN_TITULO:-livro-mathlab}"
+          SLUG="$(printf '%s' "$RAW" | iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null || printf '%s' "$RAW")"
+          SLUG="$(printf '%s' "$SLUG" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+          [ -n "$SLUG" ] || SLUG="livro-mathlab"
+          echo "artefato=livro-${SLUG}-${DATA}" >> "$GITHUB_OUTPUT"
+          echo "primeiro=${PRIMEIRO}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache de pacotes TeX Live / APT
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-livro-${{ runner.os }}-v1
+          restore-keys: |
+            apt-livro-${{ runner.os }}-
+
+      - name: Instalar Pandoc ${{ env.PANDOC_VERSION }} (versão fixa 3.x)
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB="pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          URL="https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/${DEB}"
+          if ! curl -fsSL "$URL" -o "/tmp/${DEB}"; then
+            echo "::error::Não foi possível baixar o Pandoc ${PANDOC_VERSION}. Verifique a versão fixa em .github/workflows/gerar-livro.yml e tente novamente."
+            exit 1
+          fi
+          sudo dpkg -i "/tmp/${DEB}" >/dev/null
+          rm -f "/tmp/${DEB}"
+          VER="$(pandoc --version | head -n 1)"
+          echo "Instalado: $VER"
+          if ! printf '%s' "$VER" | grep -qE '^pandoc 3\.'; then
+            echo "::error::Versão incompatível do Pandoc ($VER). Este fluxo exige Pandoc 3.x."
+            exit 1
+          fi
+
+      - name: Instalar TeX Live (XeLaTeX + pt-BR + fontes), librsvg2-bin e Ghostscript (opcional)
+        shell: bash
+        env:
+          IN_PDFA: ${{ inputs.pdfa }}
+        run: |
+          set -euo pipefail
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          sudo apt-get update -qq
+          PKGS=(texlive-xetex texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese fonts-texgyre librsvg2-bin)
+          if [ "$IN_PDFA" = "true" ]; then
+            PKGS+=(ghostscript)
+          fi
+          if ! sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${PKGS[@]}" >/dev/null 2>&1; then
+            echo "::error::Falha ao instalar TeX Live/librsvg2-bin via apt-get. Reexecute o workflow para tentar novamente."
+            exit 1
+          fi
+          if ! command -v xelatex >/dev/null 2>&1; then
+            echo "::error::XeLaTeX não encontrado após a instalação do TeX Live. Confira os pacotes instalados no workflow."
+            exit 1
+          fi
+          if ! command -v rsvg-convert >/dev/null 2>&1; then
+            echo "::error::rsvg-convert não encontrado. O pacote librsvg2-bin é necessário para figuras SVG no PDF/EPUB/DOCX."
+            exit 1
+          fi
+
+      - name: Gerar livro com tools/livro.mjs
+        shell: bash
+        env:
+          IN_ARQUIVOS: ${{ inputs.arquivos }}
+          IN_TITULO: ${{ inputs.titulo }}
+          IN_SUBTITULO: ${{ inputs.subtitulo }}
+          IN_MODELO: ${{ inputs.modelo }}
+          IN_PAPEL: ${{ inputs.papel }}
+          IN_FORMATOS: ${{ inputs.formatos }}
+          IN_PDFA: ${{ inputs.pdfa }}
+        run: |
+          set -euo pipefail
+          ARGS=()
+          for f in $IN_ARQUIVOS; do ARGS+=("$f"); done
+          ARGS+=(--saida livro-gerado --modelo "$IN_MODELO" --papel "$IN_PAPEL" --formato "$IN_FORMATOS")
+          if [ -n "${IN_TITULO// }" ]; then ARGS+=(--titulo "$IN_TITULO"); fi
+          if [ -n "${IN_SUBTITULO// }" ]; then ARGS+=(--subtitulo "$IN_SUBTITULO"); fi
+          if [ "$IN_PDFA" = "true" ]; then ARGS+=(--pdfa); fi
+          if ! node tools/livro.mjs "${ARGS[@]}" 2>livro-erro.log; then
+            MSG="$(grep -m1 '^Erro:' livro-erro.log || head -n 1 livro-erro.log || echo 'Falha desconhecida ao gerar o livro.')"
+            echo "::error::${MSG}"
+            exit 1
+          fi
+          ls -lh livro-gerado/
+
+      - name: Configurar Java 17 para veraPDF (opcional)
+        if: ${{ inputs.verificar }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar veraPDF ${{ env.VERAPDF_VERSION }} com conferência SHA-256 (opcional)
+        if: ${{ inputs.verificar }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="/tmp/verapdf-greenfield-${VERAPDF_VERSION}-installer.zip"
+          URL="https://software.verapdf.org/rel/${VERAPDF_SERIES}/verapdf-greenfield-${VERAPDF_VERSION}-installer.zip"
+          if ! curl -fsSL "$URL" -o "$ZIP"; then
+            echo "::error::Não foi possível baixar o instalador do veraPDF ${VERAPDF_VERSION}."
+            exit 1
+          fi
+          ACTUAL="$(sha256sum "$ZIP" | awk '{print $1}')"
+          if [ "$ACTUAL" != "$VERAPDF_SHA256" ]; then
+            echo "::error::Soma SHA-256 do veraPDF ${VERAPDF_VERSION} não confere (obtido: ${ACTUAL}). Instalação abortada."
+            exit 1
+          fi
+          unzip -q "$ZIP" -d /tmp/verapdf-src
+          INST_DIR="$(find /tmp/verapdf-src -maxdepth 1 -type d -name 'verapdf-greenfield-*' | head -n 1)"
+          cat > /tmp/verapdf-auto.xml <<'EOF'
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+              <installpath>/tmp/verapdf</installpath>
+            </com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="false"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Validation model" selected="true"/>
+              <pack index="3" name="veraPDF Documentation" selected="false"/>
+              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          EOF
+          java -jar "${INST_DIR}/verapdf-izpack-installer-${VERAPDF_VERSION}.jar" /tmp/verapdf-auto.xml >/dev/null
+          /tmp/verapdf/verapdf --version
+
+      - name: Gerar PDF marcado da apostila e validar com veraPDF (PDF/UA-1 e PDF/A-2b)
+        if: ${{ inputs.verificar }}
+        shell: bash
+        env:
+          PRIMEIRO_JSON: ${{ steps.prep.outputs.primeiro }}
+          IN_PDFA: ${{ inputs.pdfa }}
+        run: |
+          set -euo pipefail
+          npm install --no-save playwright >/dev/null
+          npx playwright install chromium >/dev/null
+          node tools/gerar-pdf.mjs "$PRIMEIRO_JSON" livro-gerado/apostila-marcada.pdf
+
+          VER="$(/tmp/verapdf/verapdf --version | head -n 1)"
+          /tmp/verapdf/verapdf --flavour ua1 --format xml livro-gerado/apostila-marcada.pdf > livro-gerado/verapdf-ua1.xml || true
+
+          PDF_LIVRO="$(find livro-gerado -maxdepth 1 -name '*.pdf' ! -name 'apostila-marcada.pdf' | head -n 1 || true)"
+          if [ "$IN_PDFA" = "true" ] && [ -n "$PDF_LIVRO" ]; then
+            /tmp/verapdf/verapdf --flavour 2b --format xml "$PDF_LIVRO" > livro-gerado/verapdf-2b.xml || true
+          fi
+
+          VERAPDF_OUT_VER="$VER" node -e '
+            const fs = require("node:fs");
+            const ver = process.env.VERAPDF_OUT_VER;
+            const resumo = ["veraPDF: " + ver];
+            const analisar = (rotulo, arq) => {
+              if (!fs.existsSync(arq)) return;
+              const xml = fs.readFileSync(arq, "utf8");
+              const compliant = /isCompliant="true"/.test(xml);
+              const mFailed = xml.match(/failedRules="(\d+)"/);
+              const failedCount = mFailed ? Number(mFailed[1]) : 0;
+              resumo.push(`${rotulo}: ${compliant ? "PASSOU" : "FALHOU"} (${failedCount} regra(s) reprovada(s))`);
+              if (!compliant) {
+                const regras = [];
+                const re = /<rule[^>]*clause="([^"]+)"[^>]*testNumber="([^"]+)"[^>]*>[\s\S]*?<description>([\s\S]*?)<\/description>/g;
+                let m;
+                while ((m = re.exec(xml)) !== null) {
+                  const desc = m[3].replace(/\s+/g, " ").trim();
+                  const key = `  - cláusula ${m[1]} (teste ${m[2]}): ${desc}`;
+                  if (!regras.includes(key)) regras.push(key);
+                }
+                if (regras.length) resumo.push(...regras);
+              }
+            };
+            analisar("PDF/UA-1 (apostila-marcada.pdf via tools/gerar-pdf.mjs)", "livro-gerado/verapdf-ua1.xml");
+            analisar("PDF/A-2b (livro PDF via --pdfa Ghostscript)", "livro-gerado/verapdf-2b.xml");
+            const txt = resumo.join("\n") + "\n";
+            fs.writeFileSync("livro-gerado/verapdf-resumo.txt", txt, "utf8");
+            console.log(txt);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Relatório veraPDF\n\n```\n" + txt + "```\n");
+            }
+          '
+
+      - name: Publicar artefato do livro (e relatórios veraPDF se gerados)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.prep.outputs.artefato }}
+          path: livro-gerado/
+          if-no-files-found: error

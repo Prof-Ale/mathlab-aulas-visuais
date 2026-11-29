@@ -118,44 +118,47 @@ A aba **Livro** (`js/livro.js`) reúne vários materiais da Biblioteca em uma ú
 - **Avisos prévios:** título repetido, capítulo sem blocos e exercícios sem gabarito.
 - **Limitação conhecida:** números de página não aparecem no sumário HTML (o navegador não calcula paginação no DOM); os links internos funcionam normalmente.
 
-### Livro de alta qualidade (PDF editorial + EPUB)
+### Livro de alta qualidade (PDF editorial, EPUB3 e DOCX)
 
-Além do HTML, o mesmo livro pode virar **Markdown** (dialeto do Pandoc) e, a partir dele, **PDF de qualidade gráfica** (XeLaTeX) e **EPUB3**. O JSON continua sendo a fonte de verdade (validado, com BNCC); o Markdown é só uma camada de saída, então o livro herda as mesmas regras de honestidade: a ficha de revisão mostra o estado real de cada capítulo e o livro nunca se declara validado.
+Além do HTML, o mesmo livro pode virar **Markdown** (dialeto do Pandoc) e, a partir dele, **PDF de qualidade gráfica** (XeLaTeX), **EPUB3** e **DOCX** (Word/LibreOffice com equações nativas OMML e estilos por tipo de bloco via `tools/livro/reference.docx`). O JSON continua sendo a fonte de verdade.
 
-- **Pelo app:** aba **Livro → 📚 Baixar Markdown (livro de alta qualidade)** (figuras SVG embutidas no próprio `.md`).
+- **Pelo app no navegador:** aba **Livro → 📚 Baixar Markdown (livro de alta qualidade)** (figuras SVG embutidas no próprio `.md`).
+- **Na nuvem pelo GitHub Actions (sem instalar Pandoc nem XeLaTeX):** abra a aba **Actions → Gerar Livro (PDF, EPUB e DOCX) → Run workflow** (`.github/workflows/gerar-livro.yml`), escolha os JSONs de capítulos, modelo (`didatico`/`narrativo`), papel (`a4`/`a5`), formatos (`pdf,epub,docx,md`) e, se quiser, marque `pdfa` e `verificar` (conferência real com veraPDF 1.28.2). Os arquivos e relatórios saem como artefato para download.
 - **Pela linha de comando (no seu computador):**
 
 ```bash
 node tools/livro.mjs cap1.mathlab.json cap2.mathlab.json --titulo "Caderno de Matemática" --subtitulo "7º e 8º anos" --saida livro/
-# opções: --formato pdf,epub,md   --papel a4|a5   --modelo didatico|narrativo   --sangria 3   --sem-gabarito   --sem-glossario   --sem-referencias
+# opções: --formato pdf,epub,docx,md   --papel a4|a5   --modelo didatico|narrativo   --sangria 3   --pdfa   --sem-gabarito   --indice   --sem-glossario   --sem-referencias
 node tools/livro.mjs --demo --saida /tmp/livro      # material de demonstração
 ```
 
-- **Requisitos (só para PDF/EPUB):** Pandoc 3, TeX Live com XeLaTeX e `texlive-lang-portuguese` (hifenização), fontes TeX Gyre (Pagella, Heros) e, de preferência, Fira Sans; `rsvg-convert` (librsvg) para figuras SVG no PDF e capa do EPUB. Em Debian/Ubuntu: `apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese librsvg2-bin`.
+- **Requisitos locais (para rodar no computador sem o workflow):** Pandoc 3 para PDF/EPUB/DOCX; TeX Live com XeLaTeX e `texlive-lang-portuguese` (hifenização) + fontes TeX Gyre para PDF; `rsvg-convert` (`librsvg2-bin`) para figuras SVG no PDF/DOCX e capa do EPUB; `--formato md` não exige Pandoc. Em Debian/Ubuntu: `apt install pandoc texlive-xetex texlive-latex-extra texlive-fonts-extra texlive-lang-portuguese fonts-texgyre librsvg2-bin`.
 - **Modelos:** `didatico` (padrão: capa azul, número de capítulo grande, caixas coloridas por tipo de bloco, A4) e `narrativo` (livro de leitura: serifada clássica, capa clara, blocos discretos com filete lateral, páginas espelhadas com margens de livro, A5 por padrão; `--papel a4` continua valendo).
 - **Ficha técnica (opcional):** `--editora "…" --isbn 978… --edicao "1ª edição" --ano 2026 --licenca "CC BY-NC-SA 4.0" --contato "…"`. A página só aparece com o que você informar; o ISBN é conferido pelo dígito verificador (aviso se estiver errado) e nunca é inventado. A ficha catalográfica (CIP) exige bibliotecário e não é gerada.
 - **Modo gráfica:** `--sangria 3` gera páginas do formato final + 2 × 3 mm (capa de fundo cheio sangra de verdade), com margens somadas à sangria. Não inclui marcas de corte: informe à gráfica o formato final (A4 210 × 297 mm ou A5 148 × 210 mm) e a sangria.
 - **Índice remissivo (opcional):** `--indice` lista cada termo do glossário com todos os capítulos em que ele aparece no texto (busca por palavra inteira, sem diferenciar acento). Só sai com glossário e pelo menos dois capítulos; os termos vêm do glossário, não de uma análise do texto inteiro.
-- **PDF/A:** `--pdfa` converte o PDF para PDF/A-2b com Ghostscript (fontes embutidas, cores em sRGB, metadados de título e autor) para arquivamento de longo prazo. Requer Ghostscript. A conversão não foi validada com veraPDF aqui, então valide antes de enviar a um repositório; PDF/A também não torna o PDF acessível (sem tags): para acessibilidade use o EPUB3.
-- **O que sai:** capa, sumário com páginas, ficha de revisão, capítulos com número grande, caixas coloridas por tipo de bloco (conceito, exemplo, atividade, exercícios…), fórmulas em LaTeX, tabelas, figuras com legenda, glossário, caderno de respostas e referências. No EPUB, fórmulas em MathML e as mesmas caixas via CSS.
-- **Limitações declaradas:** o PDF do LaTeX **não é marcado para acessibilidade** (use o EPUB3 ou o HTML como formatos acessíveis); sem ficha catalográfica nem marcas de corte; o PDF/EPUB só são gerados localmente (o app no navegador gera apenas o Markdown).
+- **PDF/A (`--pdfa`) e conferência com veraPDF:** `--pdfa` converte o PDF editorial para PDF/A-2b com Ghostscript (fontes embutidas, cores em sRGB, metadados de título e autor). A conformidade só deve ser declarada quando o **veraPDF** rodar sobre o arquivo gerado (opção `verificar` do workflow, que gera relatório XML e resumo com as regras aprovadas/reprovadas). PDF/A também não torna o PDF marcado para leitores de tela: para acessibilidade no livro, use o **EPUB3**.
+- **O que sai:** capa, sumário, capítulos com número grande, caixas por tipo de bloco (LaTeX no PDF, CSS no EPUB3, estilos nomeados via `reference.docx` no DOCX), fórmulas (LaTeX no PDF, MathML no EPUB3, equações nativas OMML no DOCX), tabelas, figuras com legenda, glossário, caderno de respostas e referências.
+- **Separação dos dois PDFs e limitações declaradas:** o PDF do LaTeX (`tools/livro.mjs`) serve para **impressão e gráfica** e **não é marcado para acessibilidade** (o formato acessível do livro é o **EPUB3**); o PDF marcado de apostila é gerado por `tools/gerar-pdf.mjs` (`npm run pdf`); sem ficha catalográfica nem marcas de corte; no navegador o livro gera Markdown e os demais formatos (PDF, EPUB3, DOCX) saem pelo workflow **Gerar Livro** ou localmente via CLI.
 - **Crédito:** a ideia de "Markdown + Pandoc + XeLaTeX" vem de [romankurnovskii/markdown-to-pdf-book-converter](https://github.com/romankurnovskii/markdown-to-pdf-book-converter) (MIT); os arquivos de `tools/livro/` são originais deste projeto.
 
 ---
 
-## Geração de PDF
+## Geração de PDF (dois caminhos distintos)
 
-O projeto oferece dois caminhos para PDF:
+O projeto separa explicitamente dois tipos de PDF:
 
-1. **Pelo navegador:** abra a aba **Apostila completa** (ou o HTML exportado de Apostila/Livro) e use *Imprimir → Salvar como PDF*.
-2. **PDF reproduzível e acessível via CLI (`tools/gerar-pdf.mjs`):**
+1. **PDF de apostila marcado (Playwright / `tools/gerar-pdf.mjs`):**
    ```bash
    npm run pdf -- material.json saida.pdf     # a partir de um JSON do site ou do App
    npm run pdf -- --demo apostila-demo.pdf    # material de demonstração
    ```
-   - Requer `playwright` com Chromium instalado (`npx playwright install chromium`).
+   - Requer `playwright` com Chromium instalado (`npx playwright install chromium`) ou a opção `verificar` do workflow **Gerar Livro**.
    - Embute localmente as fontes OFL de `assets/fontes/` (Fredoka, Caveat, Nunito, Patrick Hand e Noto Sans Math), bloqueia requisições de rede, valida que cada folha gerou uma página sem cortes e normaliza metadados de data/ID (saída reproduzível byte a byte).
-   - Gera **PDF marcado (tagged)** em `pt-BR` com estrutura de títulos, listas, figuras com `alt` e marcadores, verificado no próprio arquivo PDF. *Nota: a conformidade formal PDF/UA não foi certificada externamente.*
+   - Gera **PDF marcado (tagged)** em `pt-BR` com estrutura de títulos, listas, figuras com `alt` e marcadores. A conformidade formal **PDF/UA-1** é conferida apenas quando o **veraPDF** (`--flavour ua1`) roda sobre o arquivo gerado (opção `verificar` do workflow).
+2. **PDF editorial de livro para impressão e gráfica (XeLaTeX / `tools/livro.mjs` e workflow *Gerar Livro*):**
+   - Produzido por Pandoc 3 + XeLaTeX (com modelos `didatico`/`narrativo`, A4/A5, sangria e `--pdfa` opcional). **Não é marcado para acessibilidade** — use o **EPUB3** como formato acessível do livro.
+3. **Impressão rápida pelo navegador:** abra a aba **Apostila completa** (ou o HTML exportado) e use *Imprimir → Salvar como PDF*.
 
 ---
 
@@ -177,8 +180,9 @@ O projeto oferece dois caminhos para PDF:
 | Renderização matemática **KaTeX 100% offline** (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`, protegendo `R$`) | **Implementado** | `assets/vendor/katex/` (MIT, zero dependência npm) + `js/core.js` + `js/livro.js` + `dist/mathlab-standalone.html` |
 | **Capa Clean sem foto do autor**, **arte de capa opcional** (prompt só da ilustração, sem texto e sem pessoas, para o Gemini/Nano Banana; o arquivo PNG, JPEG ou WebP até 3 MB volta pelo site, com texto alternativo) e proteção de `R$` e de `$$...$$` na renderização | **Implementado** | `js/core.js` (`renderCleanCover`, `buildCoverPrompt`, `coverArtOk`), `js/app.js` (aba Apostila visual), `tests/capa-formulas.test.js`. O site não gera a imagem: o professor leva o prompt à ferramenta de imagem e traz o arquivo |
 | **Infográfico de Abertura** (sequência editorial 4 camadas) e **Seletor contextual do Professor Alê** (13 áreas) | **Implementado** | `js/core.js` (`renderOpeningInfographic`, `getProfessorAleContext`) + `js/app.js` |
-| Exportação **PPTX** (slides a partir de qualquer material ou de um roteiro em Markdown, com figuras e fonte ajustada ao texto) | **Implementado** | `js/pptx.js` e aba Apresentação, sem apostila e sem biblioteca |
-| Exportação **DOCX** (com OMML nativo) e exportação Direção AB | **Outro projeto** | Implementadas nos repositórios irmãos [`mathlab-aulas-visuais-app`](https://github.com/Prof-Ale/mathlab-aulas-visuais-app) e [`MathLab-Editorial-System`](https://github.com/Prof-Ale/MathLab-Editorial-System): **não** estão neste repositório estático |
+| Exportação **PPTX** (slides a partir de qualquer material ou de um roteiro em Markdown, com figuras e fonte ajustada ao texto) | **Implementado** | `js/pptx.js` e aba Apresentação, direto no navegador (sem apostila e sem biblioteca) |
+| **Livro na nuvem e CLI** (PDF editorial XeLaTeX, EPUB3, Word `.docx` via `reference.docx` e conferência opcional veraPDF `1.28.2`) | **Implementado** | `.github/workflows/gerar-livro.yml`, `tools/livro.mjs`, `tools/livro/reference.docx`, `tools/livro/caixas.lua` |
+| Exportação **DOCX** de aulas individuais (App Node) e exportação Direção AB | **Outro projeto** | Implementadas nos repositórios irmãos [`mathlab-aulas-visuais-app`](https://github.com/Prof-Ale/mathlab-aulas-visuais-app) e [`MathLab-Editorial-System`](https://github.com/Prof-Ale/MathLab-Editorial-System) |
 | Auditoria ABNT / revisão editorial assistida e consulta CrossRef/OpenAlex | **Outro projeto** | Implementados no repositório irmão [`ScriptaLab`](https://github.com/Prof-Ale/ScriptaLab) e no App Node |
 | Integração direta com APIs de IA a partir do site | **Planejado / Fora do escopo do site estático** | O site permanece intencionalmente sem backend e sem chave de API |
 
@@ -237,7 +241,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 - **Suíte automatizada:** `npm test` executa 24 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
-  - Não exporta `.docx` neste repositório (disponível no App Node `mathlab-aulas-visuais-app`; apresentações `.pptx` 16:9 agora podem ser exportadas diretamente no navegador pela aba Exportar).
+  - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
   - No `npm run pdf`, emojis e alguns subscritos Unicode podem recorrer à fonte do sistema operacional.
   - A auditoria automática não substitui a revisão pedagógica e científica do professor.

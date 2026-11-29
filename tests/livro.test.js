@@ -178,3 +178,37 @@ test('CLI: --indice liga o índice remissivo', async () => {
   assert.equal(lerArgs(['a.json', '--indice']).opts.index, true);
   assert.equal(lerArgs(['a.json']).opts.index, undefined);
 });
+
+test('CLI: --formato docx é aceito, erro claro se faltar Pandoc, e --formato md não exige Pandoc', async () => {
+  const { lerArgs, checarFerramentas } = await import('../tools/livro.mjs');
+  const { spawnSync } = require('node:child_process');
+  assert.deepEqual(lerArgs(['a.json', '--formato', 'docx']).formato, ['docx']);
+  assert.deepEqual(lerArgs(['a.json', '--formato', 'pdf,epub,docx,md']).formato, ['pdf', 'epub', 'docx', 'md']);
+  assert.throws(() => lerArgs(['a.json', '--formato', 'rtf']), /Use pdf, epub, docx ou md/);
+  assert.doesNotThrow(() => checarFerramentas(['md']));
+  const temPandoc = spawnSync('pandoc', ['--version'], { encoding: 'utf8' }).status === 0;
+  if (!temPandoc) {
+    assert.throws(() => checarFerramentas(['docx']), /Pandoc não encontrado/);
+  }
+});
+
+test('DOCX: reference.docx é OOXML válido com estilos de caixa e caixas.lua suporta docx', () => {
+  const path = require('node:path');
+  const ref = fs.readFileSync(path.join(__dirname, '..', 'tools', 'livro', 'reference.docx'));
+  assert.equal(ref[0], 0x50); // P
+  assert.equal(ref[1], 0x4b); // K
+  const txt = ref.toString('utf8');
+  for (const s of ['word/styles.xml', 'CaixaConceito', 'CaixaExemplo', 'CaixaAtividade', 'CaixaRotulo', 'CaixaTitulo', 'ImageCaption']) {
+    assert.ok(txt.includes(s), 'reference.docx sem ' + s);
+  }
+  const lua = fs.readFileSync(path.join(__dirname, '..', 'tools', 'livro', 'caixas.lua'), 'utf8');
+  assert.ok(lua.includes("FORMAT:match('docx')") && lua.includes("custom-style"), 'caixas.lua trata formato docx');
+});
+
+test('Workflow Gerar Livro: Pandoc fixo 3.x, formatos pdf/epub/docx/md e etapa opcional veraPDF (ua1 e 2b) com SHA-256', () => {
+  const path = require('node:path');
+  const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'gerar-livro.yml'), 'utf8');
+  for (const k of ['workflow_dispatch:', 'PANDOC_VERSION:', 'VERAPDF_VERSION:', 'VERAPDF_SHA256:', 'sha256sum', '--flavour ua1', '--flavour 2b', 'pdf,epub,docx,md', 'tools/gerar-pdf.mjs']) {
+    assert.ok(wf.includes(k), 'gerar-livro.yml sem ' + k);
+  }
+});
