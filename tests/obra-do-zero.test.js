@@ -140,3 +140,11 @@ test('tela Criar tem estilo, DUA, personagem e personalizar recolhível', () => 
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   for (const k of ['estiloHtml', 'crinclusivo', 'details class="personalizar"', 'Gerar pedido para a IA', 'cr-steps']) assert.ok(app.includes(k), k);
 });
+
+test('fromMarkdown gera ids de bloco estáveis entre chamadas', () => {
+  const md = '# T\n## Conceito\nTexto um.\n## Exemplo\nTexto dois.';
+  const a = C.fromMarkdown(md).material.blocks.map((b) => b.id);
+  const b = C.fromMarkdown(md).material.blocks.map((b) => b.id);
+  assert.deepStrictEqual(a, b);
+  assert.strictEqual(new Set(a).size, a.length);
+});

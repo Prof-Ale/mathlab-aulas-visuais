@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prof-ale.github.io/mathlab-aulas-visuais/schema/video.v1.schema.json",
+  "title": "mathlab.video/1",
+  "description": "Roteiro de vídeo curto gerado a partir de um material MathLab, para o Estúdio Animação 2D.",
+  "type": "object",
+  "required": [
+    "schema",
+    "frases"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "mathlab.video/1"
+    },
+    "origem": {
+      "type": "object",
+      "properties": {
+        "titulo": {
+          "type": "string"
+        },
+        "disciplina": {
+          "type": "string"
+        },
+        "etapa": {
+          "type": "string"
+        },
+        "hash": {
+          "type": "string"
+        }
+      }
+    },
+    "frases": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 30,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^—–0-9%=+×÷^²³√/]*$"
+      }
+    },
+    "legendas": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "poses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "frase",
+          "pose"
+        ],
+        "properties": {
+          "frase": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pose": {
+            "enum": [
+              "explicar",
+              "dialogar",
+              "investigar",
+              "concluir",
+              "surpresa",
+              "reflexao"
+            ]
+          }
+        }
+      }
+    },
+    "afirmacoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "frase",
+          "bloco"
+        ],
+        "properties": {
+          "frase": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bloco": {
+            "type": "string"
+          },
+          "trecho": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}
