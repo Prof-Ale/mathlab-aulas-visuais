@@ -47,7 +47,7 @@
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
-    apres: { fonte: 'md', md: '', gab: false, show: false },
+    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', res: null } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
     form: { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
@@ -380,6 +380,26 @@
     if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
     return C.fromMarkdown(S.apres.md, {});
   }
+  function videoCardHtml(a) {
+    const v = a.vid; const res = v.res;
+    const seg = (c, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    let h = '<div class="card"><h2>Vídeo curto para o Estúdio Animação 2D</h2><p class="muted">O material vira um roteiro de 30 a 45 segundos para Shorts e Reels. Você copia o pedido, cola na IA, traz o JSON de volta e o site confere a narração (tamanho, números por extenso, fatos que existem no material) antes de gerar o pacote do estúdio.</p>' +
+      '<label>Duração</label>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']]) +
+      '<label>Personagem Prof. Alê</label>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']]) +
+      '<div class="btns"><button class="b gold" data-a="vidpedido">1. Copiar pedido para a IA</button></div>' +
+      '<label for="vid-txt">2. Cole aqui o JSON que a IA devolveu</label><textarea id="vid-txt" data-vid="txt" rows="8" placeholder="{&quot;schema&quot;:&quot;mathlab.video/1&quot;, ...}">' + esc(v.txt) + '</textarea>' +
+      '<div class="btns"><button class="b" data-a="vidconferir">3. Conferir roteiro</button>' + (res && res.ok ? '<button class="b gold" data-a="vidbaixar">4. Baixar pacote do estúdio (.zip)</button>' : '') + '</div>';
+    if (res) {
+      if (res.leitura) h += '<div class="find err">' + esc(res.leitura) + '</div>';
+      else {
+        h += '<p class="muted">' + res.stats.frases + ' frases, ' + res.stats.palavras + ' palavras, cerca de ' + res.stats.duracaoSeg + ' segundos.</p>';
+        if (res.erros.length) h += '<div class="find err"><b>Corrija antes de seguir:</b><br>' + res.erros.map((x) => '• ' + esc(x)).join('<br>') + '<br><br>Peça à IA: "Corrija só estes pontos e reenvie o JSON inteiro."</div>';
+        if (res.avisos.length) h += '<div class="find warn"><b>Atenção:</b><br>' + res.avisos.map((x) => '• ' + esc(x)).join('<br>') + '</div>';
+        if (res.ok) h += '<div class="find ok">Roteiro conferido. Descompacte o .zip na raiz do estúdio e rode o render (na máquina ou em Actions, "Render Video"). As cenas de <code>web/shots.js</code> ainda precisam ser escritas.</div>';
+      }
+    }
+    return h + '</div>';
+  }
   function vApres() {
     if (!S._apLoaded) { S._apLoaded = true; apresLoad(); }
     const a = S.apres;
@@ -397,6 +417,7 @@
       h += '<div class="btns"><button class="b gold" data-a="apresprev">👁️ Ver prévia</button><button class="b" data-a="apresabrir">▶️ Abrir em tela cheia</button><button class="b" data-a="apresppt">⬇️ Baixar PowerPoint (.pptx)</button><button class="b ghost" data-a="apreshtml">⬇️ Baixar slides HTML</button></div>';
     } else h += '<p class="muted">' + esc(r.error) + '</p>';
     h += '</div>';
+    if (r.ok) h += videoCardHtml(a);
     if (a.show && r.ok) h += '<div class="card"><h3>Prévia</h3><iframe title="Prévia dos slides" style="width:100%;height:70vh;border:0;border-radius:10px;background:#0b1220" srcdoc="' + esc(C.toSlides(r.material, { gabarito: a.gab })) + '"></iframe></div>';
     return h;
   }
@@ -1021,7 +1042,27 @@
     bookedit: (el) => { const x = S.book.extra.find((y) => y.id === el.dataset.id); if (x) { S.book.draftMd = x.md; S.book.editId = x.id; render(); } },
     bookcancel: () => { S.book.draftMd = ''; S.book.editId = null; render(); },
     bookdel: (el) => { const id = el.dataset.id; S.book.extra = S.book.extra.filter((y) => y.id !== id); S.book.sel = S.book.sel.filter((k) => k !== 'x:' + id); if (S.book.editId === id) { S.book.editId = null; S.book.draftMd = ''; } S.book.show = false; avulsosPersist(); render(); },
-    apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; apresPersist(); render(); },
+    vidset: (el) => { S.apres.vid[el.dataset.c] = el.dataset.v; S.apres.vid.res = null; render(); },
+    vidpedido: async () => {
+      const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
+      const ok = await copy(window.MathLabVideo.buildVideoRequest(r.material, { palavras: S.apres.vid.palavras, avatar: S.apres.vid.avatar }));
+      toast(ok ? 'Pedido de roteiro copiado. Cole no ChatGPT, Gemini ou Claude.' : 'Não consegui copiar. Tente de novo.', !ok);
+    },
+    vidconferir: () => {
+      const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
+      const V = window.MathLabVideo; const p = V.parseVideo(S.apres.vid.txt);
+      if (!p.ok) { S.apres.vid.res = { leitura: p.error }; render(); return; }
+      S.apres.vid.res = Object.assign({ data: p.data }, V.validateVideo(p.data, r.material)); render();
+    },
+    vidbaixar: async () => {
+      const r = apresMaterial(); const res = S.apres.vid.res; if (!r.ok || !res || !res.ok) { toast('Confira o roteiro antes de baixar.', true); return; }
+      const pk = window.MathLabVideo.videoPacote(res.data, r.material, { avatar: S.apres.vid.avatar === 'sim' });
+      if (!pk.ok) { toast(pk.erros[0], true); return; }
+      const bytes = window.MathLabPptx.buildZip(pk.files);
+      const u = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })); const a = document.createElement('a'); a.href = u; a.download = pk.slug + '-video.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+      toast('Pacote baixado. Descompacte na raiz do estúdio.');
+    },
+    apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; S.apres.vid.res = null; apresPersist(); render(); },
     apresopt: (el) => { S.apres.gab = el.checked; S.apres.show = false; apresPersist(); },
     apresprev: () => { S.apres.show = true; render(); },
     apresexemplo: () => { S.apres.md = APRES_EXEMPLO; S.apres.fonte = 'md'; S.apres.show = false; apresPersist(); render(); },
@@ -1276,6 +1317,7 @@
     }
     if (el.dataset.src) { S.form.srcDraft[el.dataset.src] = el.value; return; }
     if (el.dataset.book) { S.book[el.dataset.book] = el.value; return; }
+    if (el.dataset.vid) { S.apres.vid[el.dataset.vid] = el.value; S.apres.vid.res = null; return; }
     if (el.dataset.apres) { S.apres[el.dataset.apres] = el.value; S.apres.show = false; apresPersist(); return; }
     if (el.dataset.form) {
       S.form[el.dataset.form] = el.value;

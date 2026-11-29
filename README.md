@@ -169,6 +169,7 @@ O projeto oferece dois caminhos para PDF:
 | Plano por unidades, memória acumulada, reparo localizado, pacotes de domínio e fontes do autor | **Implementado** | `js/core.js`, `js/dominios.js`, `js/fontes.js` |
 | Auditoria automática v1/v2, validação humana por hash e verificação de acessibilidade (`tools/audit-a11y.js`) | **Implementado** | `js/core.js`, `js/auditar-v2.js`, `tools/audit-a11y.js` |
 | **Tela Criar redesenhada**: quatro campos, estilo da apostila (lúdico, equilibrado ou acadêmico), DUA nos exercícios, uso ou não do avatar e personalização recolhível; saídas ao aluno sem estado de validação e sem frases de marca | **Implementado** | `js/app.js` (`estiloHtml`), `C.ESTILOS`, `tests/obra-do-zero.test.js` |
+| **Vídeo curto para o Estúdio Animação 2D** (contrato `mathlab.video/1`): pedido de roteiro para a IA a partir de qualquer material, conferência da narração (tamanho, números por extenso, sem travessão longo, fatos rastreados aos blocos) e pacote `script.json`, `captions.json`, `brief.md` para o estúdio | **Implementado** | `js/video.js`, `schema/video.v1.schema.json`, `schema/exemplos/exemplo-video.json`, aba Apresentação, `tests/video.test.js`. O render e as cenas ficam no repositório `studio-animacao-2d` |
 | **Obra do zero** (sem biblioteca e sem apostila): aba Apresentação gera slides HTML e .pptx a partir de Markdown, de material aberto ou da biblioteca; aba Livro aceita capítulos escritos ali mesmo; PowerPoint com fonte que se ajusta ao texto, lista numerada correta e figuras; capa editorial com trilha do material | **Implementado** | `C.fromMarkdown`, `js/pptx.js` (`autoFontSize`), `js/app.js` (`vApres`, `capituloAvulsoHtml`), `tests/obra-do-zero.test.js` |
 | **Central de revisão** (barra nas abas Revisar): próximo passo, auditar de novo, pedir correção à IA, colar o JSON de correção (reparo ou material inteiro), antes e depois com notas e pontos resolvidos, desfazer, revisar português, ortografia e apresentação | **Implementado** | `js/app.js` (`acoesRevisaoHtml`), `tests/central-revisao.test.js` com Chromium |
 | Flipbook do portfólio com **StPageFlip** (MIT, 44 KB, embutida) | **Implementado** | `assets/vendor/page-flip/` com a licença; sem rede, sem CDN |
@@ -216,7 +217,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 23 suítes em tests/
+npm test                                  # executa todas as 24 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -234,7 +235,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 23 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 24 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - Não exporta `.docx` neste repositório (disponível no App Node `mathlab-aulas-visuais-app`; apresentações `.pptx` 16:9 agora podem ser exportadas diretamente no navegador pela aba Exportar).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).

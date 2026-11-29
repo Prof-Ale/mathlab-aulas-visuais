@@ -2377,7 +2377,8 @@ function montarFlipbook(d, cfg, opts = {}) {
       if (mm) { svg = mm[0]; corpo = corpo.replace(mm[0], '').trim(); }
       if (!corpo && !svg) { avisos.push('A seção "' + (s.titulo || 'sem título') + '" está vazia e foi ignorada.'); return; }
       const tipo = svg && !corpo ? 'visual' : tipoPorTitulo(s.titulo || '');
-      blocks.push({ type: tipo, title: s.titulo || BLOCK_TYPES[tipo][0], content: corpo, svg });
+      // id estável: o pedido de vídeo cita o bloco e a conferência precisa achar o mesmo id depois
+      blocks.push({ id: 'b_md' + (blocks.length + 1), type: tipo, title: s.titulo || BLOCK_TYPES[tipo][0], content: corpo, svg });
     });
     if (!blocks.length) return { ok: false, error: 'Não encontrei conteúdo. Use "# Título" e seções com "## Nome da seção".' };
     if (!title) title = String(info.titulo || info['título'] || meta.title || '').trim();
@@ -4140,6 +4141,197 @@ function montarFlipbook(d, cfg, opts = {}) {
     s = s.replace(MD_MATH_BLOCO, (_, a, b) => g('\n\n$' + String(a || b).trim() + '$\n\n'));
     s = s.replace(MD_MATH_PAREN, (_, c) => g('
 <script>
+/* MathLab Aulas Visuais: ponte com o Estúdio Animação 2D (contrato mathlab.video/1).
+   Do material nasce o pedido de roteiro para a IA (copiar e colar, sem API). A resposta volta como
+   JSON, é conferida aqui e vira o pacote que o estúdio entende: script.json, captions.json e brief.md.
+   Lógica pura: sem DOM e sem rede. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
+  else root.MathLabVideo = factory(root.MathLabCore);
+})(typeof self !== 'undefined' ? self : this, function (C) {
+  'use strict';
+  const SCHEMA = 'mathlab.video/1';
+  // Os seis sprites do Prof. Alê que existem em assets/prof_ale no estúdio.
+  const POSES = ['explicar', 'dialogar', 'investigar', 'concluir', 'surpresa', 'reflexao'];
+  const POSE_POR_BLOCO = { problematizacao: 'surpresa', contexto: 'dialogar', conceito: 'explicar', exemplo: 'investigar', visual: 'explicar', atividade: 'dialogar', exercicios: 'investigar', gabarito: 'concluir', avaliacao: 'reflexao', nota: 'reflexao', acessibilidade: 'dialogar' };
+  const META = { minPalavras: 90, idealPalavras: 115, maxPalavras: 140, limitePalavras: 170, pisoPalavras: 50, palavrasPorSegundo: 3.0, maxPalavrasFrase: 22, avisoPalavrasFrase: 25 };
+
+  const strip = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const palavras = (s) => (String(s).trim().match(/\S+/g) || []).length;
+  const plano = (md) => String(md || '').replace(/```[\s\S]*?```/g, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ').replace(/[#>*_`|]/g, ' ').replace(/\s+/g, ' ').trim();
+  function slugify(t) {
+    const s = strip(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+    return s || 'video';
+  }
+
+  /* ---------- pedido para a IA ---------- */
+  function buildVideoRequest(m, opts) {
+    opts = opts || {};
+    const alvo = Math.max(60, Math.min(META.maxPalavras, Number(opts.palavras) || META.idealPalavras));
+    const avatar = opts.avatar === 'sim';
+    const estilo = (m.meta && m.meta.estilo) || opts.estilo || 'equilibrado';
+    const tom = { ludico: 'lúdico, caloroso, com exemplos do dia a dia, sem perder o rigor', academico: 'sóbrio e preciso, sem gírias e sem exclamações', equilibrado: 'claro e acolhedor, direto ao ponto' }[estilo] || 'claro e acolhedor, direto ao ponto';
+    const blocos = (m.blocks || []).filter((b) => b.type !== 'acessibilidade');
+    let usado = 0;
+    const lista = blocos.map((b) => {
+      const txt = plano(b.content).slice(0, 1400);
+      usado += txt.length;
+      return usado > 14000 ? '' : '- id "' + b.id + '" | ' + b.type + ' | ' + b.title + '\n  ' + txt;
+    }).filter(Boolean).join('\n');
+    return [
+      'Você vai escrever o ROTEIRO de um vídeo curto vertical (Shorts e Reels, de 30 a 45 segundos) a partir do material "' + m.title + '" (' + (m.discipline || 'disciplina') + (m.level ? ', ' + m.level : '') + '). Use SOMENTE o que o material abaixo sustenta. Não invente fatos, números, datas, nomes nem fontes.',
+      '',
+      'ESTRUTURA, uma ideia por frase:',
+      '1. Gancho: uma pergunta ou um paradoxo que o estudante já sentiu.',
+      '2. A crença comum ou o erro típico (o material traz erros comuns).',
+      '3. A virada, começando por "Só que" ou "Mas".',
+      '4. Um exemplo concreto, construído passo a passo.',
+      '5. Uma frase que mostre o mecanismo por trás do exemplo.',
+      '6. Fechamento que responde ao gancho.',
+      '',
+      'REGRAS DA NARRAÇÃO (a voz é sintetizada, então o texto precisa soar bem):',
+      '- Cerca de ' + alvo + ' palavras no total, de 8 a 16 frases, no máximo ' + META.maxPalavrasFrase + ' palavras por frase.',
+      '- Escreva por extenso tudo o que é falado: "um terço", "três quartos", "quarenta e cinco graus", "dois mais três". Nada de dígitos, %, /, =, +, ×, ÷, potências ou fórmulas dentro das frases.',
+      '- Sem travessão longo, sem aspas decorativas, sem emojis e sem frases de efeito prontas. Português do Brasil, voz ativa.',
+      '- Tom: ' + tom + '.',
+      '',
+      'LEGENDAS: o campo "legendas" troca o que a voz diz pelo que aparece escrito na tela, por exemplo {"um terço":"1/3"}. Use só para números e símbolos.',
+      avatar
+        ? 'PERSONAGEM: o vídeo usa o Prof. Alê. Em "poses" escolha, para cada frase, uma destas poses: ' + POSES.join(', ') + '. Não descreva nem desenhe o personagem.'
+        : 'PERSONAGEM: não use personagem. Deixe "poses" como lista vazia.',
+      'RASTREIO: em "afirmacoes", para cada frase que afirma um fato, um conceito, um número ou uma regra, informe "frase" (índice a partir de 0), "bloco" (o id do material) e "trecho" (copie até 15 palavras do bloco que sustentam a frase). Gancho e fechamento podem ficar de fora se só retomam a ideia.',
+      '',
+      'BLOCOS DO MATERIAL (use estes ids):',
+      lista,
+      '',
+      'Responda com UM bloco de código JSON, sem texto antes nem depois, neste formato:',
+      '{"schema":"' + SCHEMA + '","origem":{"titulo":"' + String(m.title).replace(/"/g, '\\"') + '"},"frases":["..."],"legendas":{},"poses":[{"frase":0,"pose":"surpresa"}],"afirmacoes":[{"frase":2,"bloco":"ID_REAL","trecho":"..."}],"notes":"o que ficou de fora e por quê"}',
+    ].join('\n');
+  }
+
+  /* ---------- leitura e conferência ---------- */
+  function parseVideo(text) {
+    const r = C.parseModelJson(text);
+    if (!r.ok) return r;
+    if (!r.data || typeof r.data !== 'object' || Array.isArray(r.data)) return { ok: false, error: 'O JSON não é um objeto mathlab.video/1.' };
+    return { ok: true, data: r.data };
+  }
+
+  function validateVideo(v, material) {
+    const erros = [], avisos = [];
+    const E = (t) => erros.push(t), A = (t) => avisos.push(t);
+    if (!v || typeof v !== 'object') return { ok: false, erros: ['Roteiro vazio.'], avisos, stats: { frases: 0, palavras: 0, duracaoSeg: 0 } };
+    if (v.schema !== SCHEMA) E('O campo "schema" deve ser "' + SCHEMA + '".');
+    const frases = Array.isArray(v.frases) ? v.frases : [];
+    if (!frases.length || frases.some((f) => typeof f !== 'string' || !f.trim())) E('"frases" precisa ser uma lista de textos, sem itens vazios.');
+    const fr = frases.filter((f) => typeof f === 'string');
+    const total = fr.reduce((n, f) => n + palavras(f), 0);
+    const stats = { frases: fr.length, palavras: total, duracaoSeg: Math.round(total / META.palavrasPorSegundo) };
+    if (fr.length && fr.length < 4) E('Poucas frases (' + fr.length + '). Use de 8 a 16.');
+    else if (fr.length > 30) E('Frases demais (' + fr.length + '). Use de 8 a 16.');
+    else if (fr.length && (fr.length < 8 || fr.length > 16)) A('São ' + fr.length + ' frases; o ideal fica entre 8 e 16.');
+    if (fr.length) {
+      if (total > META.limitePalavras) E('A narração tem ' + total + ' palavras (cerca de ' + stats.duracaoSeg + ' s). O limite é ' + META.limitePalavras + '. Corte.');
+      else if (total < META.pisoPalavras) E('A narração tem só ' + total + ' palavras. Falta conteúdo para um vídeo.');
+      else if (total < META.minPalavras || total > META.maxPalavras) A('A narração tem ' + total + ' palavras (cerca de ' + stats.duracaoSeg + ' s). O ideal fica entre ' + META.minPalavras + ' e ' + META.maxPalavras + '.');
+    }
+    fr.forEach((f, i) => {
+      const n = i + 1;
+      if (/[—–]/.test(f)) E('Frase ' + n + ': tem travessão longo. Use vírgula ou ponto.');
+      if (/[0-9%=+×÷^²³√\/]/.test(f)) E('Frase ' + n + ': tem dígito ou símbolo ("' + (f.match(/[0-9%=+×÷^²³√\/]+/) || [''])[0] + '"). A voz lê mal; escreva por extenso e use "legendas" para a tela.');
+      if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(f)) A('Frase ' + n + ': tem emoji.');
+      if (palavras(f) > META.avisoPalavrasFrase) A('Frase ' + n + ': tem ' + palavras(f) + ' palavras. Frases longas atropelam as cenas.');
+    });
+    // legendas
+    if (v.legendas != null) {
+      if (typeof v.legendas !== 'object' || Array.isArray(v.legendas) || Object.values(v.legendas).some((x) => typeof x !== 'string')) E('"legendas" deve ser um objeto de textos, como {"um terço":"1/3"}.');
+      else {
+        const corpo = strip(fr.join(' '));
+        Object.keys(v.legendas).forEach((k) => { if (!corpo.includes(strip(k))) A('Legenda "' + k + '" não aparece na narração.'); });
+      }
+    }
+    // poses
+    if (v.poses != null) {
+      if (!Array.isArray(v.poses)) E('"poses" deve ser uma lista.');
+      else v.poses.forEach((p, i) => {
+        if (!p || !POSES.includes(p.pose)) E('Pose ' + (i + 1) + ': "' + (p && p.pose) + '" não existe. Use: ' + POSES.join(', ') + '.');
+        if (!p || !Number.isInteger(p.frase) || p.frase < 0 || p.frase >= fr.length) E('Pose ' + (i + 1) + ': a frase indicada não existe.');
+      });
+    }
+    // rastreio
+    const afs = Array.isArray(v.afirmacoes) ? v.afirmacoes : [];
+    if (v.afirmacoes != null && !Array.isArray(v.afirmacoes)) E('"afirmacoes" deve ser uma lista.');
+    if (!afs.length && fr.length) A('Sem "afirmacoes": não dá para conferir de onde vem cada fato do vídeo.');
+    afs.forEach((a, i) => {
+      const n = i + 1;
+      if (!a || !Number.isInteger(a.frase) || a.frase < 0 || a.frase >= fr.length) { E('Afirmação ' + n + ': a frase indicada não existe.'); return; }
+      if (!material) return;
+      const b = (material.blocks || []).find((x) => x.id === a.bloco);
+      if (!b) { E('Afirmação ' + n + ': o bloco "' + a.bloco + '" não existe neste material.'); return; }
+      const t = strip(a.trecho).replace(/\s+/g, ' ').trim();
+      if (t && !strip(plano(b.title + ' ' + b.content)).replace(/\s+/g, ' ').includes(t)) A('Afirmação ' + n + ': o trecho não foi achado literalmente no bloco "' + b.title + '". Confira se não é invenção da IA.');
+    });
+    if (material && v.origem && v.origem.hash && v.origem.hash !== C.hashConteudo(material)) A('O material mudou depois que este roteiro foi gerado. Confira se ainda vale.');
+    return { ok: !erros.length, erros, avisos, stats };
+  }
+
+  /* ---------- pacote para o estúdio ---------- */
+  function posesFinais(v, material) {
+    const n = (v.frases || []).length;
+    const dadas = new Map((v.poses || []).map((p) => [p.frase, p.pose]));
+    const porBloco = new Map();
+    (v.afirmacoes || []).forEach((a) => { const b = material && (material.blocks || []).find((x) => x.id === a.bloco); if (b && !porBloco.has(a.frase)) porBloco.set(a.frase, POSE_POR_BLOCO[b.type]); });
+    const out = [];
+    for (let i = 0; i < n; i++) out.push(dadas.get(i) || porBloco.get(i) || (i === 0 ? 'surpresa' : i === n - 1 ? 'concluir' : 'explicar'));
+    return out;
+  }
+
+  function briefMd(v, material, slug, st, opts) {
+    const poses = posesFinais(v, material);
+    const o = [];
+    o.push('# Roteiro de vídeo: ' + ((v.origem && v.origem.titulo) || (material && material.title) || slug), '');
+    if (material) o.push('Material de origem: ' + material.title + (material.discipline ? ' (' + material.discipline + (material.level ? ', ' + material.level : '') + ')' : ''), '');
+    o.push('Narração: ' + st.palavras + ' palavras em ' + st.frases + ' frases, cerca de ' + st.duracaoSeg + ' segundos.', '', '## Frases', '');
+    (v.frases || []).forEach((f, i) => o.push((i + 1) + '. ' + f + (opts.avatar ? '  [pose: ' + poses[i] + ']' : '')));
+    const leg = Object.entries(v.legendas || {});
+    if (leg.length) { o.push('', '## Legendas (voz, tela)', ''); leg.forEach(([k, x]) => o.push('- ' + k + ' → ' + x)); }
+    const afs = v.afirmacoes || [];
+    if (afs.length) {
+      o.push('', '## De onde vem cada fato', '');
+      afs.forEach((a) => { const b = material && (material.blocks || []).find((x) => x.id === a.bloco); o.push('- Frase ' + (a.frase + 1) + ': ' + (b ? b.title : a.bloco) + (a.trecho ? ' ("' + String(a.trecho).replace(/\s+/g, ' ').trim() + '")' : '')); });
+    }
+    const vis = material ? (material.blocks || []).filter((b) => b.type === 'visual' || b.svg) : [];
+    if (vis.length) { o.push('', '## Visuais do material que dão boas cenas', ''); vis.forEach((b) => o.push('- ' + b.title)); }
+    if (v.notes) o.push('', '## Notas da IA', '', String(v.notes));
+    o.push('', '## Como renderizar', '',
+      'Na máquina: `bash skills/skill-stick-figure/engine/make_pt.sh projetos/' + slug + ' edge:antonio 1.05`',
+      'Na nuvem: Actions, "Render Video", projeto `projetos/' + slug + '`.',
+      'As cenas (`web/shots.js`) ainda precisam ser escritas para este roteiro.', '');
+    return o.join('\n');
+  }
+
+  function videoPacote(v, material, opts) {
+    opts = opts || {};
+    const res = validateVideo(v, material);
+    if (!res.ok) return { ok: false, erros: res.erros, avisos: res.avisos, stats: res.stats };
+    const slug = opts.slug || slugify((v.origem && v.origem.titulo) || (material && material.title) || 'video');
+    const base = 'projetos/' + slug + '/';
+    const origem = Object.assign({}, v.origem || {}, material ? { titulo: material.title, disciplina: material.discipline || '', etapa: material.level || '', hash: C.hashConteudo(material) } : {});
+    const contrato = Object.assign({}, v, { origem, poses: opts.avatar ? posesFinais(v, material).map((pose, frase) => ({ frase, pose })) : [] });
+    const files = [
+      { name: base + 'script.json', data: JSON.stringify(v.frases, null, 2) + '\n' },
+      { name: base + 'captions.json', data: JSON.stringify(v.legendas || {}, null, 2) + '\n' },
+      { name: base + 'brief.md', data: briefMd(v, material, slug, res.stats, opts) },
+      { name: base + 'mathlab-video.json', data: JSON.stringify(contrato, null, 2) + '\n' },
+    ];
+    return { ok: true, slug, files, avisos: res.avisos, stats: res.stats };
+  }
+
+  return { SCHEMA, POSES, META, buildVideoRequest, parseVideo, validateVideo, videoPacote, posesFinais, slugify };
+});
+
+</script>
+<script>
 /* MathLab Aulas Visuais: pasta de fontes do autor (RAG manual, sem API).
    O professor cola trechos de livros, normas ou anotações. As fontes escolhidas entram no pedido como
    "base obrigatória", com marcadores [F1], [F2]. Depois da resposta, a auditoria confere o uso:
@@ -4271,7 +4463,7 @@ function montarFlipbook(d, cfg, opts = {}) {
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
-    apres: { fonte: 'md', md: '', gab: false, show: false },
+    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', res: null } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
     form: { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
@@ -4604,6 +4796,26 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
     return C.fromMarkdown(S.apres.md, {});
   }
+  function videoCardHtml(a) {
+    const v = a.vid; const res = v.res;
+    const seg = (c, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    let h = '<div class="card"><h2>Vídeo curto para o Estúdio Animação 2D</h2><p class="muted">O material vira um roteiro de 30 a 45 segundos para Shorts e Reels. Você copia o pedido, cola na IA, traz o JSON de volta e o site confere a narração (tamanho, números por extenso, fatos que existem no material) antes de gerar o pacote do estúdio.</p>' +
+      '<label>Duração</label>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']]) +
+      '<label>Personagem Prof. Alê</label>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']]) +
+      '<div class="btns"><button class="b gold" data-a="vidpedido">1. Copiar pedido para a IA</button></div>' +
+      '<label for="vid-txt">2. Cole aqui o JSON que a IA devolveu</label><textarea id="vid-txt" data-vid="txt" rows="8" placeholder="{&quot;schema&quot;:&quot;mathlab.video/1&quot;, ...}">' + esc(v.txt) + '</textarea>' +
+      '<div class="btns"><button class="b" data-a="vidconferir">3. Conferir roteiro</button>' + (res && res.ok ? '<button class="b gold" data-a="vidbaixar">4. Baixar pacote do estúdio (.zip)</button>' : '') + '</div>';
+    if (res) {
+      if (res.leitura) h += '<div class="find err">' + esc(res.leitura) + '</div>';
+      else {
+        h += '<p class="muted">' + res.stats.frases + ' frases, ' + res.stats.palavras + ' palavras, cerca de ' + res.stats.duracaoSeg + ' segundos.</p>';
+        if (res.erros.length) h += '<div class="find err"><b>Corrija antes de seguir:</b><br>' + res.erros.map((x) => '• ' + esc(x)).join('<br>') + '<br><br>Peça à IA: "Corrija só estes pontos e reenvie o JSON inteiro."</div>';
+        if (res.avisos.length) h += '<div class="find warn"><b>Atenção:</b><br>' + res.avisos.map((x) => '• ' + esc(x)).join('<br>') + '</div>';
+        if (res.ok) h += '<div class="find ok">Roteiro conferido. Descompacte o .zip na raiz do estúdio e rode o render (na máquina ou em Actions, "Render Video"). As cenas de <code>web/shots.js</code> ainda precisam ser escritas.</div>';
+      }
+    }
+    return h + '</div>';
+  }
   function vApres() {
     if (!S._apLoaded) { S._apLoaded = true; apresLoad(); }
     const a = S.apres;
@@ -4621,6 +4833,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       h += '<div class="btns"><button class="b gold" data-a="apresprev">👁️ Ver prévia</button><button class="b" data-a="apresabrir">▶️ Abrir em tela cheia</button><button class="b" data-a="apresppt">⬇️ Baixar PowerPoint (.pptx)</button><button class="b ghost" data-a="apreshtml">⬇️ Baixar slides HTML</button></div>';
     } else h += '<p class="muted">' + esc(r.error) + '</p>';
     h += '</div>';
+    if (r.ok) h += videoCardHtml(a);
     if (a.show && r.ok) h += '<div class="card"><h3>Prévia</h3><iframe title="Prévia dos slides" style="width:100%;height:70vh;border:0;border-radius:10px;background:#0b1220" srcdoc="' + esc(C.toSlides(r.material, { gabarito: a.gab })) + '"></iframe></div>';
     return h;
   }
@@ -5245,7 +5458,27 @@ function montarFlipbook(d, cfg, opts = {}) {
     bookedit: (el) => { const x = S.book.extra.find((y) => y.id === el.dataset.id); if (x) { S.book.draftMd = x.md; S.book.editId = x.id; render(); } },
     bookcancel: () => { S.book.draftMd = ''; S.book.editId = null; render(); },
     bookdel: (el) => { const id = el.dataset.id; S.book.extra = S.book.extra.filter((y) => y.id !== id); S.book.sel = S.book.sel.filter((k) => k !== 'x:' + id); if (S.book.editId === id) { S.book.editId = null; S.book.draftMd = ''; } S.book.show = false; avulsosPersist(); render(); },
-    apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; apresPersist(); render(); },
+    vidset: (el) => { S.apres.vid[el.dataset.c] = el.dataset.v; S.apres.vid.res = null; render(); },
+    vidpedido: async () => {
+      const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
+      const ok = await copy(window.MathLabVideo.buildVideoRequest(r.material, { palavras: S.apres.vid.palavras, avatar: S.apres.vid.avatar }));
+      toast(ok ? 'Pedido de roteiro copiado. Cole no ChatGPT, Gemini ou Claude.' : 'Não consegui copiar. Tente de novo.', !ok);
+    },
+    vidconferir: () => {
+      const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
+      const V = window.MathLabVideo; const p = V.parseVideo(S.apres.vid.txt);
+      if (!p.ok) { S.apres.vid.res = { leitura: p.error }; render(); return; }
+      S.apres.vid.res = Object.assign({ data: p.data }, V.validateVideo(p.data, r.material)); render();
+    },
+    vidbaixar: async () => {
+      const r = apresMaterial(); const res = S.apres.vid.res; if (!r.ok || !res || !res.ok) { toast('Confira o roteiro antes de baixar.', true); return; }
+      const pk = window.MathLabVideo.videoPacote(res.data, r.material, { avatar: S.apres.vid.avatar === 'sim' });
+      if (!pk.ok) { toast(pk.erros[0], true); return; }
+      const bytes = window.MathLabPptx.buildZip(pk.files);
+      const u = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })); const a = document.createElement('a'); a.href = u; a.download = pk.slug + '-video.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+      toast('Pacote baixado. Descompacte na raiz do estúdio.');
+    },
+    apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; S.apres.vid.res = null; apresPersist(); render(); },
     apresopt: (el) => { S.apres.gab = el.checked; S.apres.show = false; apresPersist(); },
     apresprev: () => { S.apres.show = true; render(); },
     apresexemplo: () => { S.apres.md = APRES_EXEMPLO; S.apres.fonte = 'md'; S.apres.show = false; apresPersist(); render(); },
@@ -5500,6 +5733,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     }
     if (el.dataset.src) { S.form.srcDraft[el.dataset.src] = el.value; return; }
     if (el.dataset.book) { S.book[el.dataset.book] = el.value; return; }
+    if (el.dataset.vid) { S.apres.vid[el.dataset.vid] = el.value; S.apres.vid.res = null; return; }
     if (el.dataset.apres) { S.apres[el.dataset.apres] = el.value; S.apres.show = false; apresPersist(); return; }
     if (el.dataset.form) {
       S.form[el.dataset.form] = el.value;
@@ -5620,6 +5854,7 @@ function montarFlipbook(d, cfg, opts = {}) {
 </body>
 </html>
  + String(c).trim() + '
+<script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
 <script src="js/app.js"></script>
 </body>
@@ -5627,17 +5862,20 @@ function montarFlipbook(d, cfg, opts = {}) {
 ));
     s = s.replace(/\$(-?)R\$\s?(\d[\d.,]*)\$/g, (_, sg, v) => g(sg + 'R\\$ ' + v));
     s = s.replace(MD_MATH_LINHA, (_, pre, c) => pre + g('
+<script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
  + c + '
+<script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
 ));
     s = s.replace(/\$/g, '\\
+<script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
 <script src="js/app.js"></script>
 </body>
@@ -5744,6 +5982,7 @@ function montarFlipbook(d, cfg, opts = {}) {
 });
 
 </script>
+<script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
 <script src="js/app.js"></script>
 </body>

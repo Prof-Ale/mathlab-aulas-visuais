@@ -1,0 +1,53 @@
+{
+  "schema": "mathlab.video/1",
+  "origem": {
+    "titulo": "Frações no dia a dia",
+    "disciplina": "Matemática",
+    "etapa": "6º ano"
+  },
+  "frases": [
+    "Se quatro é maior que três, por que um terço de pizza é maior que um quarto?",
+    "Você olha para o número de baixo e pensa: quatro é maior, então a fatia deve ser maior.",
+    "Só que na pizza acontece exatamente o contrário.",
+    "Imagina duas pizzas do mesmo tamanho em cima da mesa.",
+    "Na primeira, você divide igualmente entre três amigos.",
+    "Na segunda, chegam quatro pessoas com fome para dividir a mesma pizza.",
+    "Quando entra mais gente na mesa, o que acontece com o seu pedaço?",
+    "Ele encolhe!",
+    "O número de baixo, o denominador, não mede o tamanho da fatia.",
+    "Ele mostra em quantas partes iguais o inteiro foi dividido.",
+    "Quanto maior o denominador, menor fica cada pedaço.",
+    "Então, na próxima vez que alguém oferecer um oitavo de pizza achando que é muito, já sabe: peça um terço!"
+  ],
+  "legendas": {
+    "um terço": "1/3",
+    "um quarto": "1/4",
+    "um oitavo": "1/8"
+  },
+  "poses": [
+    {
+      "frase": 0,
+      "pose": "surpresa"
+    },
+    {
+      "frase": 2,
+      "pose": "investigar"
+    },
+    {
+      "frase": 8,
+      "pose": "explicar"
+    },
+    {
+      "frase": 11,
+      "pose": "concluir"
+    }
+  ],
+  "afirmacoes": [
+    {
+      "frase": 8,
+      "bloco": "ID_DO_BLOCO_CONCEITO",
+      "trecho": "O número de baixo diz em quantas partes iguais o todo foi dividido"
+    }
+  ],
+  "notes": "Exemplo baseado no vídeo 01 do estúdio."
+}

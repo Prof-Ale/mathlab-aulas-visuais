@@ -1239,7 +1239,8 @@
       if (mm) { svg = mm[0]; corpo = corpo.replace(mm[0], '').trim(); }
       if (!corpo && !svg) { avisos.push('A seção "' + (s.titulo || 'sem título') + '" está vazia e foi ignorada.'); return; }
       const tipo = svg && !corpo ? 'visual' : tipoPorTitulo(s.titulo || '');
-      blocks.push({ type: tipo, title: s.titulo || BLOCK_TYPES[tipo][0], content: corpo, svg });
+      // id estável: o pedido de vídeo cita o bloco e a conferência precisa achar o mesmo id depois
+      blocks.push({ id: 'b_md' + (blocks.length + 1), type: tipo, title: s.titulo || BLOCK_TYPES[tipo][0], content: corpo, svg });
     });
     if (!blocks.length) return { ok: false, error: 'Não encontrei conteúdo. Use "# Título" e seções com "## Nome da seção".' };
     if (!title) title = String(info.titulo || info['título'] || meta.title || '').trim();
