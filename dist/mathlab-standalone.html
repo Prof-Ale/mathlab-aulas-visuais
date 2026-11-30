@@ -4943,7 +4943,8 @@ function montarFlipbook(d, cfg, opts = {}) {
         '<button class="b sm" type="button" data-a="gotoorto">🔤 Ortografia</button>' +
         '<button class="b sm" type="button" data-a="copyrepair"' + (probs.length ? '' : ' disabled title="Sem pontos pendentes"') + '>🛠️ Pedir correção à IA</button>' +
         '<button class="b sm" type="button" data-a="togglerepair" aria-expanded="' + (S.revOpen ? 'true' : 'false') + '">📥 Colar JSON de correção</button>' +
-        '<button class="b sm" type="button" data-a="openslides">▶️ Apresentação</button>' +
+        '<button class="b sm" type="button" data-a="openslides">▶️ Abrir slides</button>' +
+        '<button class="b sm" type="button" data-a="vidabrir">🎬 Vídeo curto</button>' +
         '<button class="b sm" type="button" data-a="tab" data-t="apostila">📘 Apostila</button>' +
         '<button class="b sm" type="button" data-a="tab" data-t="exportar">📤 Exportar</button></div>' +
       (S.revOpen ? '<div class="ra-paste"><label for="rp-resp">Cole aqui o JSON que a IA devolveu (formato ' + C.REPAIR_SCHEMA + ', ou o material inteiro revisado no formato de sempre)</label><textarea id="rp-resp" data-form="reparo" rows="5" placeholder="Cole o JSON de correção…">' + esc(S.form.reparo || '') + '</textarea>' +
@@ -5061,7 +5062,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   function videoCardHtml(a) {
     const v = a.vid; const res = v.res;
     const seg = (c, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
-    let h = '<div class="card"><h2>Gerar pacote de roteiro para o estúdio de vídeo</h2><p class="muted">O MathLab gera e confere o roteiro (30 a 45 s) e empacota os arquivos em <code>.zip</code>. <b>O vídeo (MP4) não é renderizado aqui:</b> ele é montado no <a href="https://github.com/Prof-Ale/studio-animacao-2d" target="_blank" rel="noopener noreferrer">Estúdio Animação 2D</a>.</p>' +
+    let h = '<div class="card" id="vid-card" tabindex="-1"><h2>Gerar pacote de roteiro para o estúdio de vídeo</h2><p class="muted">O MathLab gera e confere o roteiro (30 a 45 s) e empacota os arquivos em <code>.zip</code>. <b>O vídeo (MP4) não é renderizado aqui:</b> ele é montado no <a href="https://github.com/Prof-Ale/studio-animacao-2d" target="_blank" rel="noopener noreferrer">Estúdio Animação 2D</a>.</p>' +
       '<ol class="muted" style="margin:6px 0 12px 18px;padding:0"><li>Copie o pedido e cole na sua IA (ChatGPT, Gemini ou Claude) para gerar o JSON do roteiro.</li><li>Cole o JSON abaixo para o MathLab conferir narração e rastreio dos fatos no material.</li><li>Baixe o pacote <code>.zip</code> (com <code>LEIA-ME.txt</code>) e descompacte no Estúdio Animação 2D para criar as cenas e renderizar o vídeo.</li></ol>' +
       '<label>Duração</label>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']]) +
       '<label>Personagem Prof. Alê</label>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']]) +
@@ -5606,6 +5607,13 @@ function montarFlipbook(d, cfg, opts = {}) {
   const A = {
     group: (el) => { const g = GROUPS[el.dataset.g]; if (!g) return; if (!g.tabs.some((t) => t[0] === S.tab)) S.tab = g.tabs[0][0]; render(); },
     tab: (el) => { S.tab = el.dataset.t; render(); },
+    // atalho da tela Revisar: abre a aba Apresentação já com o material aberto e leva até o cartão de vídeo
+    vidabrir: () => {
+      if (S.draft) S.apres.fonte = 'aberto';
+      S.apres.vid.res = null; apresPersist(); S.tab = 'apresentacao'; render();
+      const c = document.getElementById('vid-card');
+      if (c) { c.scrollIntoView({ block: 'start' }); try { c.focus({ preventScroll: true }); } catch (e) { /* ignora */ } }
+    },
     restoreautosave: () => {
       const pending = readPendingAutosave();
       if (!pending || !pending.draft) { clearAutosave(); render(); return; }
