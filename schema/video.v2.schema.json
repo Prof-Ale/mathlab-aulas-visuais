@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prof-ale.github.io/mathlab-aulas-visuais/schema/video.v2.schema.json",
+  "title": "mathlab.video/2",
+  "description": "Roteiro de vídeo curto (v2) com rótulos calculados, CTA e plano de cenas, retrocompatível com mathlab.video/1.",
+  "type": "object",
+  "required": [
+    "schema",
+    "frases"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema": {
+      "const": "mathlab.video/2"
+    },
+    "origem": {
+      "type": "object",
+      "properties": {
+        "titulo": { "type": "string" },
+        "disciplina": { "type": "string" },
+        "etapa": { "type": "string" },
+        "hash": { "type": "string" }
+      }
+    },
+    "frases": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 30,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^—–0-9%=+×÷^²³√/]*$"
+      }
+    },
+    "legendas": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "poses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frase", "pose"],
+        "properties": {
+          "frase": { "type": "integer", "minimum": 0 },
+          "pose": {
+            "enum": ["explicar", "dialogar", "investigar", "concluir", "surpresa", "reflexao"]
+          }
+        }
+      }
+    },
+    "afirmacoes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frase", "bloco", "trecho"],
+        "properties": {
+          "frase": { "type": "integer", "minimum": 0 },
+          "bloco": { "type": "string", "minLength": 1 },
+          "trecho": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rotulos": {
+      "type": "array",
+      "description": "Rótulos de tela calculados pelo código a partir de valores numéricos.",
+      "items": {
+        "type": "object",
+        "required": ["frase", "tipo", "valores"],
+        "properties": {
+          "frase": { "type": "integer", "minimum": 0 },
+          "tipo": { "enum": ["fracao", "angulo", "razao", "numero", "texto"] },
+          "valores": { "type": "object" },
+          "texto": { "type": "string" }
+        }
+      }
+    },
+    "cta": {
+      "type": "object",
+      "required": ["falado", "escrito"],
+      "properties": {
+        "falado": { "type": "string", "minLength": 1 },
+        "escrito": { "type": "string", "minLength": 1 },
+        "quando": { "type": "string" }
+      }
+    },
+    "cenas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frase", "visual"],
+        "properties": {
+          "frase": { "type": "integer", "minimum": 0 },
+          "visual": { "type": "string", "minLength": 1 },
+          "evento": { "type": "string" }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

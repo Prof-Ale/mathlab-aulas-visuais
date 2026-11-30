@@ -13,10 +13,21 @@ function inlineKatexCss() {
   return css;
 }
 
+function inlineExportFonts() {
+  const dir = path.join(root, 'assets', 'fontes');
+  const files = ['nunito-latin-400-normal.woff2', 'nunito-latin-700-normal.woff2', 'fredoka-latin-700-normal.woff2', 'caveat-latin-700-normal.woff2', 'patrick-hand-latin-400-normal.woff2'];
+  const map = {};
+  for (const f of files) {
+    const p = path.join(dir, f);
+    if (fs.existsSync(p)) map[f] = fs.readFileSync(p).toString('base64');
+  }
+  return '<script>window.MATHLAB_INLINE_FONTS=' + JSON.stringify(map) + ';</script>';
+}
+
 let html = rd('index.html');
 const katexCss = inlineKatexCss();
 html = html.replace('<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">', '<style id="katex-inline-css">\n' + katexCss + '\n</style>');
-html = html.replace('<link rel="stylesheet" href="css/styles.css">', '<style>\n' + rd('css/styles.css') + '\n</style>');
+html = html.replace('<link rel="stylesheet" href="css/styles.css">', '<style>\n' + rd('css/styles.css') + '\n</style>\n' + inlineExportFonts());
 html = html.replace(
   '<script src="assets/vendor/katex/katex.min.js"></script>',
   '<script>\n' + rd('assets/vendor/katex/katex.min.js').replace(/<\/script/gi, '<\\/script') + '\n</script>'

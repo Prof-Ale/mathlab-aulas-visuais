@@ -78,7 +78,8 @@
         "type": "object",
         "required": [
           "frase",
-          "bloco"
+          "bloco",
+          "trecho"
         ],
         "properties": {
           "frase": {
@@ -86,10 +87,12 @@
             "minimum": 0
           },
           "bloco": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "trecho": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }

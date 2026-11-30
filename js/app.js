@@ -47,7 +47,7 @@
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
-    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', res: null } },
+    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
     form: { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
@@ -140,6 +140,11 @@
     for (const p of matches) {
       const uri = await fetchDataUri(p);
       if (uri) out = out.split('src="' + p + '"').join('src="' + uri + '"');
+    }
+    const fontMatches = Array.from(new Set((out.match(/url\((assets\/fontes\/[^)]+\.woff2)\)/g) || []).map((s) => s.slice(4, -1))));
+    for (const f of fontMatches) {
+      const uri = await fetchDataUri(f);
+      if (uri) out = out.split('url(' + f + ')').join('url(' + uri + ')');
     }
     return out;
   }
@@ -383,11 +388,13 @@
   function videoCardHtml(a) {
     const v = a.vid; const res = v.res;
     const seg = (c, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
-    let h = '<div class="card"><h2>Vídeo curto para o Estúdio Animação 2D</h2><p class="muted">O material vira um roteiro de 30 a 45 segundos para Shorts e Reels. Você copia o pedido, cola na IA, traz o JSON de volta e o site confere a narração (tamanho, números por extenso, fatos que existem no material) antes de gerar o pacote do estúdio.</p>' +
+    let h = '<div class="card"><h2>Gerar pacote de roteiro para o estúdio de vídeo</h2><p class="muted">O MathLab gera e confere o roteiro (30 a 45 s) e empacota os arquivos em <code>.zip</code>. <b>O vídeo (MP4) não é renderizado aqui:</b> ele é montado no <a href="https://github.com/Prof-Ale/studio-animacao-2d" target="_blank" rel="noopener noreferrer">Estúdio Animação 2D</a>.</p>' +
+      '<ol class="muted" style="margin:6px 0 12px 18px;padding:0"><li>Copie o pedido e cole na sua IA (ChatGPT, Gemini ou Claude) para gerar o JSON do roteiro.</li><li>Cole o JSON abaixo para o MathLab conferir narração e rastreio dos fatos no material.</li><li>Baixe o pacote <code>.zip</code> (com <code>LEIA-ME.txt</code>) e descompacte no Estúdio Animação 2D para criar as cenas e renderizar o vídeo.</li></ol>' +
       '<label>Duração</label>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']]) +
       '<label>Personagem Prof. Alê</label>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']]) +
       '<div class="btns"><button class="b gold" data-a="vidpedido">1. Copiar pedido para a IA</button></div>' +
-      '<label for="vid-txt">2. Cole aqui o JSON que a IA devolveu</label><textarea id="vid-txt" data-vid="txt" rows="8" placeholder="{&quot;schema&quot;:&quot;mathlab.video/1&quot;, ...}">' + esc(v.txt) + '</textarea>' +
+      '<label for="vid-txt">2. Cole aqui o JSON que a IA devolveu</label><textarea id="vid-txt" data-vid="txt" rows="8" placeholder="{&quot;schema&quot;:&quot;mathlab.video/2&quot;, ...}">' + esc(v.txt) + '</textarea>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto" data-a="vidlivre"' + (v.livre ? ' checked' : '') + '> Permitir roteiro sem rastreio (não recomendado)</label>' +
       '<div class="btns"><button class="b" data-a="vidconferir">3. Conferir roteiro</button>' + (res && res.ok ? '<button class="b gold" data-a="vidbaixar">4. Baixar pacote do estúdio (.zip)</button>' : '') + '</div>';
     if (res) {
       if (res.leitura) h += '<div class="find err">' + esc(res.leitura) + '</div>';
@@ -672,7 +679,7 @@
       '<p class="muted" style="margin-top:4px;font-size:.82rem">Sugestão automática para “' + esc(d.discipline || 'Matemática') + '”: <b>' + esc(C.getProfessorAleContext(d.discipline).label) + '</b> (' + esc(C.getProfessorAleContext(d.discipline).visual) + ').</p>' +
       '<label for="ps-logo">Logo MathLab</label><select id="ps-logo" data-f="poster.logoChoice">' + Object.keys(C.LOGO_OPTIONS).map((k) => '<option value="' + k + '"' + ((p.logoChoice || 'logo-mathlab-clean.jpg') === k ? ' selected' : '') + '>' + esc(C.LOGO_OPTIONS[k]) + '</option>').join('') + '</select>' +
       '<label for="ps-theme">Tema de cores</label><select id="ps-theme" data-f="poster.theme">' + Object.keys(C.POSTER_THEMES).map((k) => '<option value="' + k + '"' + (p.theme === k ? ' selected' : '') + '>' + esc(C.POSTER_THEMES[k].nome) + '</option>').join('') + '</select>' +
-      inp('poster.title', 'Título do pôster') + inp('poster.subtitle', 'Subtítulo') + inp('poster.author', 'Autor na capa', C.DEFAULT_AUTHOR) + inp('poster.videoTitle', 'Videoaula complementar (título opcional)', 'Ex.: Aula em vídeo — Prof. Alê') + inp('poster.videoUrl', 'Link da videoaula (opcional)', 'https://youtube.com/...') + inp('poster.mascot', 'Elemento visual (descrição opcional para a IA de imagem)', 'Ex.: emblema geométrico ou diagrama próprio da disciplina') +
+      inp('poster.title', 'Título do pôster') + inp('poster.subtitle', 'Subtítulo') + inp('poster.author', 'Autor na capa', C.DEFAULT_AUTHOR) + inp('poster.videoTitle', 'Link de videoaula já publicada (título opcional)', 'Ex.: Aula em vídeo — Prof. Alê') + inp('poster.videoUrl', 'Endereço da videoaula já publicada (YouTube, Drive… — o MathLab não cria o vídeo)', 'https://youtube.com/...') + inp('poster.mascot', 'Elemento visual (descrição opcional para a IA de imagem)', 'Ex.: emblema geométrico ou diagrama próprio da disciplina') +
       '<h3>Caixas numeradas</h3>' + p.sections.map((s, i) => '<div class="blk"><div class="row"><div>' + inp('poster.sections.' + i + '.label', 'Rótulo ' + (i + 1), L[i] || '') + '</div><div>' + inp('poster.sections.' + i + '.title', 'Subtítulo (opcional)') + '</div></div>' + area('poster.sections.' + i + '.text', 'Texto', 3) + '<button class="b danger sm" data-a="delsec" data-i="' + i + '">Remover caixa</button></div>').join('') +
       (p.sections.length < 6 ? '<div class="btns"><button class="b ghost" data-a="addsec">+ Caixa numerada</button></div>' : '') +
       '<h3>Caixas extras</h3>' + inp('poster.goldTip', '💡 Dica de ouro') + inp('poster.didYouKnow', 'Você sabia?') + inp('poster.attention', '⚠️ Atenção aos detalhes') +
@@ -1043,6 +1050,7 @@
     bookcancel: () => { S.book.draftMd = ''; S.book.editId = null; render(); },
     bookdel: (el) => { const id = el.dataset.id; S.book.extra = S.book.extra.filter((y) => y.id !== id); S.book.sel = S.book.sel.filter((k) => k !== 'x:' + id); if (S.book.editId === id) { S.book.editId = null; S.book.draftMd = ''; } S.book.show = false; avulsosPersist(); render(); },
     vidset: (el) => { S.apres.vid[el.dataset.c] = el.dataset.v; S.apres.vid.res = null; render(); },
+    vidlivre: (el) => { S.apres.vid.livre = !!el.checked; S.apres.vid.res = null; render(); },
     vidpedido: async () => {
       const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
       const ok = await copy(window.MathLabVideo.buildVideoRequest(r.material, { palavras: S.apres.vid.palavras, avatar: S.apres.vid.avatar }));
@@ -1052,11 +1060,11 @@
       const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
       const V = window.MathLabVideo; const p = V.parseVideo(S.apres.vid.txt);
       if (!p.ok) { S.apres.vid.res = { leitura: p.error }; render(); return; }
-      S.apres.vid.res = Object.assign({ data: p.data }, V.validateVideo(p.data, r.material)); render();
+      S.apres.vid.res = Object.assign({ data: p.data }, V.validateVideo(p.data, r.material, { rigoroso: !S.apres.vid.livre })); render();
     },
     vidbaixar: async () => {
       const r = apresMaterial(); const res = S.apres.vid.res; if (!r.ok || !res || !res.ok) { toast('Confira o roteiro antes de baixar.', true); return; }
-      const pk = window.MathLabVideo.videoPacote(res.data, r.material, { avatar: S.apres.vid.avatar === 'sim' });
+      const pk = window.MathLabVideo.videoPacote(res.data, r.material, { avatar: S.apres.vid.avatar === 'sim', rigoroso: !S.apres.vid.livre });
       if (!pk.ok) { toast(pk.erros[0], true); return; }
       const bytes = window.MathLabPptx.buildZip(pk.files);
       const u = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' })); const a = document.createElement('a'); a.href = u; a.download = pk.slug + '-video.zip'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);

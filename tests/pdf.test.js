@@ -26,10 +26,10 @@ test('as fontes do PDF estão no repositório, com a licença de cada uma', asyn
   }
 });
 
-test('o HTML do PDF não pede nada à internet: troca Google Fonts por fontes embutidas', async () => {
+test('o HTML do PDF não pede nada à internet: fontes OFL locais embutidas', async () => {
   const { htmlComFontesLocais } = await ferramenta();
   const bruto = C.toApostila(C.normalize(C.demo()), {});
-  assert.match(bruto, /fonts\.googleapis\.com/);
+  assert.doesNotMatch(bruto, /fonts\.(googleapis|gstatic)\.com/);
   const html = htmlComFontesLocais(bruto);
   assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/);
   assert.match(html, /@font-face\{font-family:"Fredoka"/);

@@ -53,3 +53,17 @@ test('integração: carregado antes do app, no standalone, e a tela usa as fonte
   const app = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
   for (const k of ['cardFontes', 'fonteAud', 'addsource', 'blocoDeFontes']) assert.ok(app.includes(k), k);
 });
+
+test('HTML exportado (material e apostila): zero googleapis/gstatic e @font-face OFL embutido em data:font/woff2', () => {
+  const C = require('../js/core.js');
+  const d = C.demo();
+  const matSemPoster = C.toHTML(d, { poster: false });
+  const matComPoster = C.toHTML(d);
+  const apostila = C.toApostila(d);
+  for (const [nome, html] of [['toHTML(sem poster)', matSemPoster], ['toHTML(com poster)', matComPoster], ['toApostila', apostila]]) {
+    assert.ok(!/googleapis|gstatic/i.test(html), nome + ' ainda referencia Google Fonts');
+    assert.ok(html.includes('@font-face') && html.includes('data:font/woff2;base64,'), nome + ' sem @font-face data:font/woff2');
+  }
+  assert.ok(!matSemPoster.includes('@font-face{font-family:"Caveat"') && matComPoster.includes('@font-face{font-family:"Caveat"'), 'Caveat só é embutida em @font-face quando há pôster');
+  assert.ok(matSemPoster.length < matComPoster.length, 'material sem pôster é mais leve');
+});

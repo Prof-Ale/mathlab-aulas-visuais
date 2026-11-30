@@ -44,9 +44,39 @@
   ],
   "afirmacoes": [
     {
+      "frase": 1,
+      "bloco": "ID_DO_BLOCO_PERGUNTA",
+      "trecho": "quatro é maior, então a fatia deve ser maior"
+    },
+    {
+      "frase": 3,
+      "bloco": "ID_DO_BLOCO_EXEMPLO",
+      "trecho": "duas pizzas do mesmo tamanho"
+    },
+    {
+      "frase": 4,
+      "bloco": "ID_DO_BLOCO_EXEMPLO",
+      "trecho": "divide igualmente entre três amigos"
+    },
+    {
+      "frase": 5,
+      "bloco": "ID_DO_BLOCO_EXEMPLO",
+      "trecho": "quatro pessoas para dividir a mesma pizza"
+    },
+    {
       "frase": 8,
       "bloco": "ID_DO_BLOCO_CONCEITO",
       "trecho": "O número de baixo diz em quantas partes iguais o todo foi dividido"
+    },
+    {
+      "frase": 9,
+      "bloco": "ID_DO_BLOCO_CONCEITO",
+      "trecho": "em quantas partes iguais o todo foi dividido"
+    },
+    {
+      "frase": 10,
+      "bloco": "ID_DO_BLOCO_CONCEITO",
+      "trecho": "Quanto maior o denominador, menor fica cada pedaço"
     }
   ],
   "notes": "Exemplo baseado no vídeo 01 do estúdio."

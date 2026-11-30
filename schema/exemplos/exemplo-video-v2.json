@@ -1,0 +1,66 @@
+{
+  "schema": "mathlab.video/2",
+  "origem": {
+    "titulo": "Frações e ângulos no dia a dia",
+    "disciplina": "Matemática",
+    "etapa": "6º ano"
+  },
+  "frases": [
+    "Se quatro é maior que três, por que um terço de pizza é maior que um quarto?",
+    "Muita gente olha o número de baixo e acha que quatro dá uma fatia maior.",
+    "Só que na pizza acontece exatamente o contrário.",
+    "Imagine duas pizzas do mesmo tamanho em cima da mesa.",
+    "Na primeira, você divide igualmente entre três amigos e fica com um terço.",
+    "Na segunda, quatro pessoas dividem a mesma pizza e cada uma fica com um quarto.",
+    "O denominador mostra em quantas partes iguais o todo foi dividido.",
+    "Quanto maior o denominador, menor fica cada pedaço.",
+    "A mesma atenção vale nos ângulos: de um ângulo reto de noventa graus, se você usa sessenta graus, sobram trinta graus.",
+    "Na hora de conferir um desenho, sempre faça a conta em vez de chutar no olho!"
+  ],
+  "legendas": {
+    "um terço": "1/3",
+    "um quarto": "1/4",
+    "noventa graus": "90°",
+    "sessenta graus": "60°",
+    "trinta graus": "30°"
+  },
+  "poses": [
+    { "frase": 0, "pose": "surpresa" },
+    { "frase": 2, "pose": "investigar" },
+    { "frase": 6, "pose": "explicar" },
+    { "frase": 8, "pose": "investigar" },
+    { "frase": 9, "pose": "concluir" }
+  ],
+  "afirmacoes": [
+    { "frase": 1, "bloco": "ID_DO_BLOCO_PERGUNTA", "trecho": "quatro é maior, então a fatia deve ser maior" },
+    { "frase": 3, "bloco": "ID_DO_BLOCO_EXEMPLO", "trecho": "duas pizzas do mesmo tamanho" },
+    { "frase": 4, "bloco": "ID_DO_BLOCO_EXEMPLO", "trecho": "divide igualmente entre três amigos" },
+    { "frase": 5, "bloco": "ID_DO_BLOCO_EXEMPLO", "trecho": "quatro pessoas para dividir a mesma pizza" },
+    { "frase": 6, "bloco": "ID_DO_BLOCO_CONCEITO", "trecho": "O número de baixo diz em quantas partes iguais o todo foi dividido" },
+    { "frase": 7, "bloco": "ID_DO_BLOCO_CONCEITO", "trecho": "Quanto maior o denominador, menor fica cada pedaço" },
+    { "frase": 8, "bloco": "ID_DO_BLOCO_ANGULO", "trecho": "de noventa graus, usando sessenta graus, sobram trinta graus" }
+  ],
+  "rotulos": [
+    { "frase": 4, "tipo": "fracao", "valores": { "numerador": 1, "denominador": 3 } },
+    { "frase": 5, "tipo": "fracao", "valores": { "numerador": 1, "denominador": 4 } },
+    { "frase": 8, "tipo": "angulo", "valores": { "total": 90, "usado": 60 }, "texto": "sobra 30°" }
+  ],
+  "cta": {
+    "falado": "Salve para revisar antes da prova",
+    "escrito": "Salve este resumo (1/3 > 1/4)",
+    "quando": "final"
+  },
+  "cenas": [
+    { "frase": 0, "visual": "Duas pizzas lado a lado com ponto de interrogação", "evento": "Destaque piscando nas duas fatias" },
+    { "frase": 1, "visual": "Números 3 e 4 destacados no denominador", "evento": "Seta aponta para o número 4" },
+    { "frase": 2, "visual": "Comparação direta das duas fatias", "evento": "Fatia de 1/3 sobrepõe a de 1/4" },
+    { "frase": 3, "visual": "Duas pizzas inteiras sobre a mesa", "evento": "Aparecem os dois círculos iguais" },
+    { "frase": 4, "visual": "Primeira pizza dividida em 3 partes", "evento": "Linhas cortam em 3 e entra o rótulo 1/3" },
+    { "frase": 5, "visual": "Segunda pizza dividida em 4 partes", "evento": "Linhas cortam em 4 e entra o rótulo 1/4" },
+    { "frase": 6, "visual": "Fração com seta no denominador", "evento": "Denominador aumenta e brilha" },
+    { "frase": 7, "visual": "Escala de fatias diminuindo", "evento": "Animação de 1/3 para 1/4 e 1/8" },
+    { "frase": 8, "visual": "Esquadro de 90 graus dividido em 60 e 30", "evento": "Setor de 60° pinta e entra o rótulo sobra 30°" },
+    { "frase": 9, "visual": "Cartão final com resumo e CTA", "evento": "Entra o texto do CTA na base" }
+  ],
+  "notes": "Exemplo mathlab.video/2 com frações 1/3 e 1/4 e ângulo de 60° com sobra de 30°."
+}

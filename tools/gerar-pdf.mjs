@@ -53,11 +53,11 @@ export function cssFontesEmbutidas(root = ROOT) {
   return faces.join('\n');
 }
 
-/** Troca os links do Google Fonts pelas fontes locais embutidas. */
+/** Garante que todas as fontes OFL locais estejam embutidas para o PDF reproduzível. */
 export function htmlComFontesLocais(html, root = ROOT) {
-  const semLinks = html.replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
+  const semLocais = html.replace(/<style id="mathlab-local-fonts">[\s\S]*?<\/style>/g, '')
     .replace(/"(Nunito|Fredoka|Caveat|Patrick Hand)"/g, `"$1","${FAMILIA_SIMBOLOS}"`);
-  return semLinks.replace('</head>', `<base href="${pathToFileURL(root + path.sep).href}"><style id="fontes-locais">${cssFontesEmbutidas(root)}\n${CSS_FONTES_PADRAO}</style></head>`);
+  return semLocais.replace('</head>', `<base href="${pathToFileURL(root + path.sep).href}"><style id="fontes-locais">${cssFontesEmbutidas(root)}\n${CSS_FONTES_PADRAO}</style></head>`);
 }
 
 /** Zera datas e identificador do PDF para que duas execuções com o mesmo material saiam idênticas. */

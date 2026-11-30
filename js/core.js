@@ -640,7 +640,45 @@
     '<text x="45" y="42" text-anchor="middle" font-family="Fredoka,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff">ML</text>' +
     '<text x="45" y="58" text-anchor="middle" font-family="Nunito,Segoe UI,Arial,sans-serif" font-size="7.5" font-weight="800" letter-spacing="1" fill="var(--ac,#f2b705)">EDITORIAL</text></svg>';
 
-  const FONTS_LINK = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fredoka:wght@600;700&family=Nunito:wght@400;600;700;800&family=Patrick+Hand&display=swap" rel="stylesheet">';
+  /* Fontes OFL locais embutidas em base64 no HTML exportado (zero requisição externa, 100% offline). */
+  const EXPORT_FONTS = {
+    nunito400: { family: 'Nunito', weight: 400, file: 'nunito-latin-400-normal.woff2' },
+    nunito700: { family: 'Nunito', weight: 700, file: 'nunito-latin-700-normal.woff2' },
+    fredoka700: { family: 'Fredoka', weight: 700, file: 'fredoka-latin-700-normal.woff2' },
+    caveat700: { family: 'Caveat', weight: 700, file: 'caveat-latin-700-normal.woff2' },
+    patrick400: { family: 'Patrick Hand', weight: 400, file: 'patrick-hand-latin-400-normal.woff2' },
+  };
+  const _fontB64Cache = {};
+  function readLocalFontB64(file) {
+    if (_fontB64Cache[file]) return _fontB64Cache[file];
+    if (typeof window !== 'undefined' && window.MATHLAB_INLINE_FONTS && window.MATHLAB_INLINE_FONTS[file]) {
+      _fontB64Cache[file] = window.MATHLAB_INLINE_FONTS[file];
+      return _fontB64Cache[file];
+    }
+    if (typeof module === 'object' && module.exports) {
+      try {
+        const fs = require('node:fs'), path = require('node:path');
+        const p = path.join(__dirname, '..', 'assets', 'fontes', file);
+        if (fs.existsSync(p)) {
+          _fontB64Cache[file] = fs.readFileSync(p).toString('base64');
+          return _fontB64Cache[file];
+        }
+      } catch (_) { /* ignora */ }
+    }
+    return '';
+  }
+  function getLocalFontsStyleTag(opts) {
+    const o = opts || {};
+    const keys = ['nunito400', 'nunito700'];
+    if (o.poster || o.apostila) keys.push('fredoka700', 'caveat700', 'patrick400');
+    const faces = keys.map((k) => {
+      const f = EXPORT_FONTS[k];
+      const b64 = readLocalFontB64(f.file);
+      const src = b64 ? 'url(data:font/woff2;base64,' + b64 + ') format("woff2")' : 'url(assets/fontes/' + f.file + ') format("woff2")';
+      return '@font-face{font-family:"' + f.family + '";font-style:normal;font-weight:' + f.weight + ';font-display:swap;src:' + src + '}';
+    });
+    return '<style id="mathlab-local-fonts">\n' + faces.join('\n') + '\n</style>';
+  }
 
   /* Personagens expressivos oficiais do Professor Alê (ilustração cartoon editorial — opcional no material) */
   const CHARACTER_POSES = {
@@ -1650,7 +1688,7 @@
       if (m.limitations.length) body.push('<div class="sec b-nota"><h2>⚠️ Limitações documentais</h2><ul class="lims">' + m.limitations.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul></div>');
       body.push('</div>');
     }
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + '</title>' + FONTS_LINK + getKatexStyleTag() + '<style>' + DOC_CSS + '\n' + POSTER_CSS + '</style></head><body>' + body.join('\n') + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + '</title>' + getLocalFontsStyleTag({ poster: !!(m.poster && o.poster !== false) }) + getKatexStyleTag() + '<style>' + DOC_CSS + '\n' + POSTER_CSS + '</style></head><body>' + body.join('\n') + '</body></html>';
   }
 
   /* ---------- Apostila completa (capa + miolo em páginas A4) ---------- */
@@ -1857,7 +1895,7 @@
       const nav = isEd ? '<span class="mlnav"><a href="#ml-toc" title="Sumário">📑</a><a href="#ml-top" title="Início">🏠</a></span>' : '';
       out.push('<div class="mlpage" data-kind="' + p.kind + '">' + p.html.replace('@@HEAD@@', head(p.pn)).replace('@@TOC@@', tocHtml) + '<div class="mlpf">' + nav + '<span>MathLab Educação · ' + esc(m.title) + (m.author ? ' · ' + esc(m.author) : '') + '</span><span>' + p.pn + ' / ' + total + '</span></div></div>');
     });
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + FONTS_LINK + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
   }
 
   /* ---------- esqueleto offline (honesto: não finge conteúdo) ---------- */
