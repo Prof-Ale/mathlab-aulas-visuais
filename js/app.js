@@ -402,7 +402,7 @@
         h += '<p class="muted">' + res.stats.frases + ' frases, ' + res.stats.palavras + ' palavras, cerca de ' + res.stats.duracaoSeg + ' segundos.</p>';
         if (res.erros.length) h += '<div class="find err"><b>Corrija antes de seguir:</b><br>' + res.erros.map((x) => '• ' + esc(x)).join('<br>') + '<br><br>Peça à IA: "Corrija só estes pontos e reenvie o JSON inteiro."</div>';
         if (res.avisos.length) h += '<div class="find warn"><b>Atenção:</b><br>' + res.avisos.map((x) => '• ' + esc(x)).join('<br>') + '</div>';
-        if (res.ok) h += '<div class="find ok">Roteiro conferido. Descompacte o .zip na raiz do estúdio e rode o render (na máquina ou em Actions, "Render Video"). As cenas de <code>web/shots.js</code> ainda precisam ser escritas.</div>';
+        if (res.ok) h += '<div class="find ok">Roteiro conferido. No estúdio, rode <code>node kit/importar-roteiro.mjs arquivo.zip</code> para criar o projeto com cenas automáticas e depois o render (na máquina ou em Actions, "Render Video"). Para cenas feitas à mão, edite <code>web/shots.js</code>.</div>';
       }
     }
     return h + '</div>';

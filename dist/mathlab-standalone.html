@@ -4520,7 +4520,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     o.push('', '## Como renderizar', '',
       'Na máquina: `bash skills/skill-stick-figure/engine/make_pt.sh projetos/' + slug + ' edge:antonio 1.05`',
       'Na nuvem: Actions, "Render Video", projeto `projetos/' + slug + '`.',
-      'As cenas (`web/shots.js`) ainda precisam ser escritas para este roteiro.', '');
+      'No estúdio: `node kit/importar-roteiro.mjs <pacote.zip>` cria o projeto com cenas automáticas (`web/shots.js`). Para cenas feitas à mão, edite esse arquivo usando este brief e o `cenas.json`.', '');
     return o.join('\n');
   }
 
@@ -4539,8 +4539,9 @@ function montarFlipbook(d, cfg, opts = {}) {
     }
     o.push(
       'COMO USAR EM 3 PASSOS:',
-      '1. Descompacte este .zip na raiz do repositorio studio-animacao-2d (isso cria a pasta projetos/' + slug + '/).',
-      '2. Escreva ou ajuste as cenas visuais em projetos/' + slug + '/web/shots.js usando o brief.md como guia.',
+      '1. No repositorio studio-animacao-2d, rode: node kit/importar-roteiro.mjs caminho/deste-pacote.zip (isso cria projetos/' + slug + '/ com cenas automaticas).',
+      '   Se preferir, descompacte o .zip na raiz do estudio (cria a pasta projetos/' + slug + '/).',
+      '2. Se quiser cenas feitas a mao, ajuste projetos/' + slug + '/web/shots.js usando o brief.md e o cenas.json como guia.',
       '3. Renderize o video no estudio:',
       '   - No computador: bash skills/skill-stick-figure/engine/make_pt.sh projetos/' + slug + ' edge:antonio 1.05',
       '   - Na nuvem (GitHub): aba Actions -> "Render Video" -> projeto projetos/' + slug,
@@ -5074,7 +5075,7 @@ function montarFlipbook(d, cfg, opts = {}) {
         h += '<p class="muted">' + res.stats.frases + ' frases, ' + res.stats.palavras + ' palavras, cerca de ' + res.stats.duracaoSeg + ' segundos.</p>';
         if (res.erros.length) h += '<div class="find err"><b>Corrija antes de seguir:</b><br>' + res.erros.map((x) => '• ' + esc(x)).join('<br>') + '<br><br>Peça à IA: "Corrija só estes pontos e reenvie o JSON inteiro."</div>';
         if (res.avisos.length) h += '<div class="find warn"><b>Atenção:</b><br>' + res.avisos.map((x) => '• ' + esc(x)).join('<br>') + '</div>';
-        if (res.ok) h += '<div class="find ok">Roteiro conferido. Descompacte o .zip na raiz do estúdio e rode o render (na máquina ou em Actions, "Render Video"). As cenas de <code>web/shots.js</code> ainda precisam ser escritas.</div>';
+        if (res.ok) h += '<div class="find ok">Roteiro conferido. No estúdio, rode <code>node kit/importar-roteiro.mjs arquivo.zip</code> para criar o projeto com cenas automáticas e depois o render (na máquina ou em Actions, "Render Video"). Para cenas feitas à mão, edite <code>web/shots.js</code>.</div>';
       }
     }
     return h + '</div>';
