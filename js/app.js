@@ -169,8 +169,8 @@
     },
     organizar: {
       label: 'Organizar',
-      desc: '<strong>Organizar</strong> — sua biblioteca de projetos, compilação de livros e diário docente.',
-      tabs: [['biblioteca', '📚 Biblioteca'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Apresentação'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
+      desc: '<strong>Organizar</strong> — sua biblioteca, livros, slides e vídeo curto, e diário docente.',
+      tabs: [['biblioteca', '📚 Biblioteca'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
     }
   };
   const NEED = ['editor', 'poster', 'apostila', 'auditoria', 'exportar'];
@@ -411,10 +411,12 @@
   function vApres() {
     if (!S._apLoaded) { S._apLoaded = true; apresLoad(); }
     const a = S.apres;
+    // com material aberto e nenhum texto próprio, a aba já nasce usando o material aberto (senão o cartão de vídeo some)
+    if (!S._apAuto && S.draft && a.fonte === 'md' && !String(a.md || '').trim()) { a.fonte = 'aberto'; S._apAuto = true; }
     const opts = '<option value="md"' + (a.fonte === 'md' ? ' selected' : '') + '>Texto que escrevo ou colo aqui (Markdown)</option>' +
       (S.draft ? '<option value="aberto"' + (a.fonte === 'aberto' ? ' selected' : '') + '>Material aberto no editor: ' + esc(S.draft.title) + '</option>' : '') +
       matsDaBiblioteca().map((x) => '<option value="lib:' + esc(x.key) + '"' + (a.fonte === 'lib:' + x.key ? ' selected' : '') + '>Biblioteca: ' + esc(x.data.title) + '</option>').join('');
-    let h = '<div class="card"><h2>Apresentação de slides</h2><p class="muted">Crie slides direto de um texto, sem precisar de apostila. Também funciona a partir de um material aberto ou da biblioteca. Saídas: slides HTML interativos para a sala e arquivo PowerPoint (.pptx).</p>' +
+    let h = '<div class="card"><h2>Slides (aula em sala)</h2><div class="btns"><button class="b gold sm" type="button" data-a="vidabrir">🎬 Ir para o vídeo curto</button></div><p class="muted">O vídeo curto (Reels, Shorts) fica no cartão logo abaixo, "Gerar pacote de roteiro para o estúdio de vídeo". Aqui você cria slides direto de um texto, sem precisar de apostila. Também funciona a partir de um material aberto ou da biblioteca. Saídas: slides HTML interativos para a sala e arquivo PowerPoint (.pptx).</p>' +
       '<label for="ap-f">De onde vêm os slides</label><select id="ap-f" data-a="apresfonte">' + opts + '</select>';
     if (a.fonte === 'md') h += '<label for="ap-md">Roteiro em Markdown</label><textarea id="ap-md" data-apres="md" rows="12" placeholder="# Título da aula&#10;## Pergunta inicial&#10;...&#10;## Exercícios&#10;...">' + esc(a.md) + '</textarea><div class="btns"><button class="b ghost sm" data-a="apresexemplo">Carregar um exemplo</button></div>';
     const r = apresMaterial();
@@ -672,7 +674,7 @@
     const L = C.EPISTEMIC[d.epistemicType].labels;
     return '<div class="two"><div class="card"><h2>Capa Clean & Folha de Rosto</h2><p class="muted">A Capa Clean abre a apostila (título, subtítulo, logo, ilustração e autor; nunca leva foto do autor); a Folha de Rosto traz o mapa visual com caixas curtas (até 25 palavras).</p>' +
       '<label><input type="checkbox" style="width:auto" data-f="poster.coverClean"' + (p.coverClean !== false ? ' checked' : '') + '> Incluir Capa Editorial Clean (Página 1) antes da Folha de Rosto</label>' +
-      '<label><input type="checkbox" style="width:auto" data-f="poster.showCharacter"' + (p.showCharacter ? ' checked' : '') + '> Usar personagem Professor Alê no material (capa editorial, caixas de destaque e prompt da capa)</label>' +
+      '<label><input type="checkbox" style="width:auto" data-f="poster.showCharacter"' + (p.showCharacter ? ' checked' : '') + '> Usar personagem Professor Alê no material (capa com balão de fala, infográfico, caixas de destaque e prompts de arte)</label>' +
       (p.showCharacter ? '<label for="ps-charpose">Pose do personagem Professor Alê na capa</label><select id="ps-charpose" data-f="poster.characterPose">' + Object.keys(C.CHARACTER_POSES).map((k) => '<option value="' + k + '"' + ((p.characterPose || 'avatars/prof-ale_confiante.png') === k ? ' selected' : '') + '>' + esc(C.CHARACTER_POSES[k]) + '</option>').join('') + '</select>' : '') +
       '<label><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (p.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (sequência editorial em 4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' +
       '<label for="ps-avatar">Foto do autor em “Sobre o Autor” (a capa nunca leva foto)</label><select id="ps-avatar" data-f="poster.avatarChoice">' + Object.keys(C.AVATAR_OPTIONS).map((k) => '<option value="' + k + '"' + ((p.avatarChoice || 'none') === k ? ' selected' : '') + '>' + esc(C.AVATAR_OPTIONS[k]) + '</option>').join('') + '</select>' +
@@ -687,8 +689,8 @@
       '<h3>Faixa “Em resumo”</h3>' + p.summary.map((s, i) => '<div class="row"><div>' + inp('poster.summary.' + i + '.icon', 'Ícone (emoji)') + '</div><div>' + inp('poster.summary.' + i + '.label', 'Rótulo') + '</div><div>' + inp('poster.summary.' + i + '.text', 'Texto') + '</div><div><span class="muted" style="display:block;font-size:.82rem;margin:8px 0 3px">&nbsp;</span><button class="b danger sm" data-a="delsum" data-i="' + i + '" aria-label="Remover item ' + (i + 1) + ' do resumo">✕</button></div></div>').join('') +
       (p.summary.length < 5 ? '<div class="btns"><button class="b ghost" data-a="addsum">+ Item</button></div>' : '') + '</div>' +
       '<div><div class="card"><h3>Prévia (Capa Clean + Folha de Rosto)</h3><div id="posterPreview" class="preview">' + (p.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(d) + '</div>' : '') + C.renderPoster(p, d.author, d.epistemicType) + '</div></div>' +
-      '<div class="card"><h3>Arte da capa (sem texto e sem pessoas)</h3><p class="muted">A capa é montada pelo site, com título, subtítulo e autor em HTML, sem erro de letra. A IA desenha só a ilustração. Copie o prompt, gere no Gemini (Nano Banana) e traga o arquivo (PNG, JPEG ou WebP, até 3 MB).</p><div class="btns"><button class="b gold" data-a="copycover">Copiar prompt da arte da capa</button>' + (C.coverArtOk(p.coverArt) ? '<button class="b ghost" data-a="rmcoverart">Remover arte</button>' : '') + '</div><label class="b ghost" style="display:inline-block;margin:8px 0 0;cursor:pointer">Anexar arte da capa<input type="file" accept="image/png,image/jpeg,image/webp" data-a="setcoverart" style="display:none"></label>' + inp('poster.coverArtAlt', 'Texto alternativo da arte (descreva o que aparece)') + '<details><summary>Ver o prompt</summary><pre class="code">' + esc(C.buildCoverPrompt(d)) + '</pre></details></div>' +
-      '<div class="card"><h3>Versão ilustrada com IA</h3><p class="muted">Copie o prompt, abra o Gemini (Nano Banana) e cole. O formato da imagem você escolhe no próprio app. IA de imagem às vezes erra letras: confira o texto na imagem. O pôster em HTML ao lado é sempre a versão exata.</p><div class="btns"><button class="b gold" data-a="copyimg">Copiar prompt da imagem</button><button class="b ghost" data-a="dlposter">Baixar pôster (HTML)</button><button class="b ghost" data-a="printposter">Imprimir / PDF</button></div><details><summary>Ver o prompt</summary><pre class="code">' + esc(C.buildImagePrompt(d)) + '</pre></details></div></div></div>';
+      '<div class="card"><h3>' + (p.showCharacter ? 'Arte da capa com o Professor Alê (sem texto)' : 'Arte da capa (sem texto e sem pessoas)') + '</h3><p class="muted">A capa é montada pelo site, com título, subtítulo e autor em HTML, sem erro de letra. A IA desenha só a ilustração. Copie o prompt, gere no Gemini (Nano Banana) e traga o arquivo (PNG, JPEG ou WebP, até 3 MB).</p>' + (p.showCharacter ? '<div class="find ok" style="margin:8px 0">O personagem entra em uma pose e situação nova, seguindo a <a href="assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg" target="_blank" rel="noopener">ficha oficial</a>. <b>Anexe a ficha no Gemini junto com o prompt.</b> O balão de fala é desenhado pelo site, no canto superior direito, com o texto exato que você escolher abaixo.</div>' + inp('poster.balloons.capa', 'Fala do personagem na capa (balão)', C.balaoCapa(d)) : '') + '<div class="btns"><button class="b gold" data-a="copycover">Copiar prompt da arte da capa</button>' + (C.coverArtOk(p.coverArt) ? '<button class="b ghost" data-a="rmcoverart">Remover arte</button>' : '') + '</div><label class="b ghost" style="display:inline-block;margin:8px 0 0;cursor:pointer">Anexar arte da capa<input type="file" accept="image/png,image/jpeg,image/webp" data-a="setcoverart" style="display:none"></label>' + inp('poster.coverArtAlt', 'Texto alternativo da arte (descreva o que aparece)') + '<details><summary>Ver o prompt</summary><pre class="code">' + esc(C.buildCoverPrompt(d)) + '</pre></details></div>' +
+      '<div class="card"><h3>Infográfico ilustrado com IA</h3><p class="muted">Copie o prompt, abra o Gemini (Nano Banana) e cole' + (p.showCharacter ? ', junto com a <a href="assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg" target="_blank" rel="noopener">ficha oficial do personagem</a>' : '') + '. O formato da imagem você escolhe no próprio app. IA de imagem às vezes erra letras: confira o texto na imagem. Depois anexe a imagem aqui para ela entrar na apostila, na página do Infográfico de Abertura. O pôster em HTML ao lado é sempre a versão exata.</p>' + (p.showCharacter ? inp('poster.balloons.infografico', 'Fala do personagem no infográfico (balão)', C.balaoInfo(d)) : '') + '<div class="btns"><button class="b gold" data-a="copyimg">Copiar prompt da imagem</button>' + (C.coverArtOk(p.infographicArt) ? '<button class="b ghost" data-a="rminfoart">Remover arte do infográfico</button>' : '') + '</div><label class="b ghost" style="display:inline-block;margin:8px 0 0;cursor:pointer">Anexar arte do infográfico<input type="file" accept="image/png,image/jpeg,image/webp" data-a="setinfoart" style="display:none"></label>' + (C.coverArtOk(p.infographicArt) ? inp('poster.infographicArtAlt', 'Texto alternativo do infográfico (descreva o que aparece)') + '<p class="muted">Arte anexada: ela aparece na apostila no lugar das caixas do Infográfico de Abertura. O texto das caixas continua disponível para leitor de tela.</p>' : '') + '<div class="btns"><button class="b ghost" data-a="dlposter">Baixar pôster (HTML)</button><button class="b ghost" data-a="printposter">Imprimir / PDF</button></div><details><summary>Ver o prompt</summary><pre class="code">' + esc(C.buildImagePrompt(d)) + '</pre></details></div></div></div>';
   }
 
   /* ---------- Auditoria ---------- */
@@ -781,8 +783,8 @@
     const pg = (C.toApostila(d).match(/class="mlpage/g) || []).length;
     return '<div class="card"><h2>Apostila completa</h2><p class="muted">Capa Clean + Folha de Rosto + miolo em páginas A4 (' + pg + ' páginas neste material). O arquivo HTML baixado embute as imagens para funcionar offline. Para PDF, use “Imprimir / salvar PDF”.</p>' +
       '<div class="style-grid">' +
-      '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Cabeçalho com pílula de página, guia com emblema da área, caixas suaves e colofão.</small></button>' +
-      '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Caixas coloridas numeradas estilo pôster em todo o miolo.</small></button></div>' +
+      '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
+      '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button></div>' +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
       '<div class="btns"><button class="b gold" data-a="dlbook">📘 Baixar apostila (HTML autocontido)</button><button class="b" data-a="printbook">🖨️ Imprimir / salvar PDF</button></div></div>' +
       '<div class="card"><iframe id="bookFrame" title="Prévia da apostila completa" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d)) + '"></iframe></div>';
@@ -906,7 +908,26 @@
     S.draft.meta = S.draft.meta || {};
     S.draft.meta.lastExportedAt = new Date().toISOString();
   }
-  function resizeCoverIfLarge(dataUrl, rawSize, cb) {
+    function anexarArte(el, campo, campoAlt, prefixoAlt) {
+    const f = el.files && el.files[0]; if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('Use PNG, JPEG ou WebP.'); el.value = ''; return; }
+    if (f.size > 3 * 1024 * 1024) { toast('A imagem passa de 3 MB. Exporte de novo em JPEG ou reduza a largura.'); el.value = ''; return; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      if (!C.coverArtOk(fr.result)) { toast('Não consegui ler essa imagem.'); return; }
+      resizeCoverIfLarge(fr.result, f.size, (finalUrl, pct, resized) => {
+        S.draft.poster[campo] = finalUrl;
+        if (!S.draft.poster[campoAlt]) S.draft.poster[campoAlt] = prefixoAlt + (S.draft.topic || S.draft.title);
+        if (campo === 'infographicArt') S.draft.poster.openingInfographic = true;
+        S.dirty = true; scheduleAutosave(); render();
+        if (resized) toast('Imagem grande (~' + pct + '% da cota de 5 MB) otimizada automaticamente para caber no navegador. Confira o texto alternativo.');
+        else if (pct > 10) toast('Arte anexada (~' + pct + '% da cota de 5 MB do navegador). Faça backup periódico.', false);
+        else toast('Arte anexada' + (campo === 'infographicArt' ? ' e Infográfico de Abertura ligado' : '') + '. Confira o texto alternativo.');
+      });
+    };
+    fr.readAsDataURL(f);
+  }
+function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     const pct = Math.round((rawSize / (5 * 1024 * 1024)) * 100);
     if (pct <= 10 || typeof Image !== 'function' || typeof document === 'undefined') {
       cb(dataUrl, pct, false);
@@ -1206,24 +1227,9 @@
     addsum: () => { S.draft.poster.summary.push({ icon: '⭐', label: '', text: '' }); S.dirty = true; render(); },
     delsum: (el) => { S.draft.poster.summary.splice(+el.dataset.i, 1); S.dirty = true; render(); },
     copycover: async () => { toast((await copy(C.buildCoverPrompt(S.draft))) ? 'Prompt da capa copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
-    setcoverart: (el) => {
-      const f = el.files && el.files[0]; if (!f) return;
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('Use PNG, JPEG ou WebP.'); el.value = ''; return; }
-      if (f.size > 3 * 1024 * 1024) { toast('A imagem passa de 3 MB. Exporte de novo em JPEG ou reduza a largura.'); el.value = ''; return; }
-      const fr = new FileReader();
-      fr.onload = () => {
-        if (!C.coverArtOk(fr.result)) { toast('Não consegui ler essa imagem.'); return; }
-        resizeCoverIfLarge(fr.result, f.size, (finalUrl, pct, resized) => {
-          S.draft.poster.coverArt = finalUrl;
-          if (!S.draft.poster.coverArtAlt) S.draft.poster.coverArtAlt = 'Ilustração da capa sobre ' + (S.draft.topic || S.draft.title);
-          S.dirty = true; scheduleAutosave(); render();
-          if (resized) toast('Imagem grande (~' + pct + '% da cota de 5 MB) otimizada automaticamente para caber no navegador. Confira o texto alternativo.');
-          else if (pct > 10) toast('Arte anexada (~' + pct + '% da cota de 5 MB do navegador). Faça backup periódico.', false);
-          else toast('Arte anexada. Confira o texto alternativo.');
-        });
-      };
-      fr.readAsDataURL(f);
-    },
+    setcoverart: (el) => anexarArte(el, 'coverArt', 'coverArtAlt', 'Ilustração da capa sobre '),
+    setinfoart: (el) => anexarArte(el, 'infographicArt', 'infographicArtAlt', 'Infográfico ilustrado sobre '),
+    rminfoart: () => { S.draft.poster.infographicArt = ''; S.draft.poster.infographicArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },

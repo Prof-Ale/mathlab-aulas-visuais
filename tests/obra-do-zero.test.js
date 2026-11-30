@@ -101,7 +101,7 @@ test('capa editorial preenche o miolo com a trilha do material', () => {
 
 test('app expõe Apresentação e capítulo avulso sem exigir biblioteca', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-  assert.match(app, /\['apresentacao', '🎞️ Apresentação'\]/);
+  assert.match(app, /\['apresentacao', '🎞️ Slides e vídeo'\]/);
   assert.match(app, /bookaddmd/);
   assert.match(app, /apresppt/);
 });

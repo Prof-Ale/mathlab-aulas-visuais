@@ -59,7 +59,7 @@ test('Prompt da capa editorial e pedido de conteúdo (APB v2.0.0) são substanti
 
   m.poster.showCharacter = true;
   const pChar = C.buildCoverPrompt(m);
-  assert.ok(pChar.includes('PERSONAGEM OPCIONAL ATIVADO') && pChar.includes('Professor Alê'), 'prompt da capa inclui Professor Alê quando ativado');
+  assert.ok(pChar.includes('PERSONAGEM EM CENA') && pChar.includes('FICHA OFICIAL DO PERSONAGEM') && pChar.includes('Professor Alê'), 'prompt da capa inclui Professor Alê e a ficha oficial quando ativado');
 
   const req = C.buildRequestText({ discipline: 'Matemática', level: '7º ano', topic: 'Números Inteiros' });
   assert.ok(req.includes('Arquitetura Pedagógica Brasileira (v2.0.0)') && req.includes('Padrão obrigatório de qualidade do conteúdo:'), 'pedido de conteúdo cobra profundidade e APB v2.0.0');
