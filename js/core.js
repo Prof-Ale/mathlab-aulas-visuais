@@ -728,6 +728,19 @@
     '.mlclean-dur{font-size:14px;font-weight:700;color:#4d5d7e;white-space:nowrap}',
     '.mlclean-title{font-size:46px;line-height:1.08;padding-left:18px;border-left:8px solid var(--ac)}',
     '.mlclean-sub{padding-left:26px}',
+    '.mlclean-art{position:relative}',
+    '.mlclean-balao{position:relative;background:#fff;color:var(--tt);border:3px solid var(--tt);border-radius:22px;padding:12px 16px;font-family:"Fredoka","Nunito",sans-serif;font-weight:700;font-size:17px;line-height:1.25;box-shadow:3px 4px 0 rgba(13,43,91,.25);max-width:100%}',
+    '.mlclean-balao::after{content:"";position:absolute;left:30px;bottom:-14px;width:22px;height:22px;background:#fff;border-right:3px solid var(--tt);border-bottom:3px solid var(--tt);transform:rotate(45deg) skew(8deg,8deg)}',
+    '.mlclean-art .mlclean-balao{position:absolute;top:14px;right:14px;max-width:42%;font-size:16px}',
+    '.mlclean-stage .mlclean-balao{margin:0 0 16px}',
+    '.mlclean-balao--lado::after{left:-13px;bottom:auto;top:18px;transform:rotate(135deg)}',
+    '.mlclean--ludico{--bg:#fff8e6;border:4px solid var(--tt);box-shadow:6px 8px 0 rgba(13,43,91,.22)}',
+    '.mlclean--ludico .mlclean-top{border-bottom:8px solid var(--c4)}',
+    '.mlclean--ludico .mlclean-title{font-size:52px;color:var(--ac);-webkit-text-stroke:2.5px var(--tt);paint-order:stroke fill;text-shadow:4px 4px 0 var(--tt);border-left:0;padding-left:0;letter-spacing:.4px}',
+    '.mlclean--ludico .mlclean-sub{padding-left:0;font-weight:800;color:var(--tt);background:#fff;border:2.5px solid var(--tt);border-radius:999px;display:inline-block;padding:6px 18px}',
+    '.mlclean--ludico .mlclean-stage,.mlclean--ludico .mlclean-trilha{border:3px solid var(--tt);border-top-width:8px;border-top-color:var(--c3);box-shadow:5px 6px 0 rgba(13,43,91,.2)}',
+    '.mlclean--ludico .mlclean-art img{border:3px solid var(--tt);box-shadow:5px 6px 0 rgba(13,43,91,.25)}',
+    '.mlclean--ludico .mlclean-bot{height:16px;background:linear-gradient(90deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80% 100%)}',
     '@media print{.mlclean{width:210mm;min-height:296mm;border-radius:0;border:0;box-shadow:none}.mlclean-mid{padding:14mm 16mm 10mm}.mlclean-top,.mlclean-bot{padding-left:16mm;padding-right:16mm}}',
     '@media(max-width:620px){.mlclean{min-height:0}.mlclean-top,.mlclean-mid,.mlclean-bot{padding-left:18px;padding-right:18px}.mlclean-title{font-size:32px}.mlclean-sub{font-size:17px}.mlclean-stage{grid-template-columns:1fr;text-align:center}.mlclean-obj-list{text-align:left}}',
   ].join('\n');
@@ -824,11 +837,12 @@
       : '<div><p class="mlclean-obj-kicker">Caderno Editorial</p><p style="margin:0;font-size:14.5px;line-height:1.5;color:#33486e">' + esc(EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label : 'Material didático estruturado') + '</p></div>';
     // A capa nunca leva foto pessoal do autor. Com arte anexada, exibe a ilustração; com personagem editorial ativado, exibe o Professor Alê cartoon; no padrão Clean, exibe o emblema editorial + objetivos.
     let coverVisual;
+    const balao = p.showCharacter === true ? '<div class="mlclean-balao" role="note">' + esc(balaoCapa(m)) + '</div>' : '';
     if (coverArtOk(p.coverArt)) {
-      coverVisual = '<figure class="mlclean-art"><img src="' + esc(p.coverArt) + '" alt="' + esc(p.coverArtAlt || 'Ilustração da capa: ' + title) + '"></figure>';
+      coverVisual = '<figure class="mlclean-art"><img src="' + esc(p.coverArt) + '" alt="' + esc(p.coverArtAlt || 'Ilustração da capa: ' + title) + '">' + balao + '</figure>';
     } else if (p.showCharacter === true) {
       const pose = CHARACTER_POSES[p.characterPose] ? p.characterPose : 'avatars/prof-ale_confiante.png';
-      coverVisual = '<div class="mlclean-stage"><figure class="mlclean-character"><img src="' + assetSrc(pose) + '" alt="Personagem editorial Professor Alê"></figure>' + objHtml + '</div>';
+      coverVisual = '<div class="mlclean-stage"><figure class="mlclean-character"><img src="' + assetSrc(pose) + '" alt="Personagem editorial Professor Alê"></figure><div>' + balao + objHtml + '</div></div>';
     } else {
       coverVisual = '<div class="mlclean-stage"><div class="mlclean-emblem">' + emblemFor(m.epistemicType || 'geral', 148) + '</div>' + objHtml + '</div>';
     }
@@ -837,7 +851,7 @@
     const trilha = itens.length >= 2 && !coverArtOk(p.coverArt) ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
-    return '<article class="mlclean" style="' + themeStyle(p.theme) + '">' +
+    return '<article class="mlclean' + (p.interiorStyle === 'ludico' ? ' mlclean--ludico' : '') + '" style="' + themeStyle(p.theme) + '">' +
       '<header class="mlclean-top">' + (lg || '<div></div>') + '<div class="mlclean-brand">' + esc(m.discipline || '') + (m.level ? '<small>' + esc(m.level) + '</small>' : '') + '</div></header>' +
       '<section class="mlclean-mid">' +
       '<h1 class="mlclean-title">' + esc(title) + '</h1>' +
@@ -869,6 +883,51 @@
       (sum ? '<footer class="mlp-summary"><span class="mlp-sumlabel">EM RESUMO:</span>' + sum + '</footer>' : '') + '</article>';
   }
 
+  /* Caixas do pôster e do infográfico nunca ficam vazias: se o texto está em branco, vem do material (primeira ideia do bloco, até 25 palavras). O que o professor escreveu não é tocado. */
+  function resumoDoBloco(b, maxPal) {
+    let t = String(b.content || '').replace(/```[\s\S]*?```/g, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ').replace(/\$\$[\s\S]*?\$\$/g, ' ');
+    t = t.split('\n').map((x) => x.trim()).filter((x) => x && !/^#{1,6}\s/.test(x) && !/^\|/.test(x) && !/^[-*]{3,}$/.test(x))[0] || '';
+    t = t.replace(/^[-*+]\s+|^\d+[.)]\s+/, '').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+    const w = t.split(' ').filter(Boolean);
+    if (w.length <= maxPal) return t;
+    const corte = w.slice(0, maxPal).join(' ');
+    const fim = corte.search(/[.!?](?!.*[.!?])/);
+    return fim > 40 ? corte.slice(0, fim + 1) : corte.replace(/[,;:]$/, '') + '…';
+  }
+  function preencherCaixas(m) {
+    const p = m.poster; if (!p || !Array.isArray(p.sections)) return;
+    const vazias = p.sections.map((x, i) => (String(x.text || '').trim() ? -1 : i)).filter((i) => i >= 0);
+    if (!vazias.length) return;
+    const fonte = (m.blocks || []).filter((b) => !['gabarito', 'acessibilidade', 'visual'].includes(b.type) && String(b.content || '').trim());
+    if (!fonte.length) return;
+    const n = p.sections.length;
+    p.sections.forEach((x, i) => {
+      if (String(x.text || '').trim()) return;
+      const b = fonte[Math.min(fonte.length - 1, Math.floor(i * fonte.length / n))];
+      const t = resumoDoBloco(b, 25);
+      if (!t) return;
+      x.text = t;
+      if (!String(x.title || '').trim()) x.title = String(b.title || '').slice(0, 60);
+    });
+  }
+
+  /* Falas dos balões do personagem: o professor edita; sem edição, nascem do material. */
+  function balaoCapa(m) {
+    const p = m.poster || {};
+    if (p.balloons && p.balloons.capa) return p.balloons.capa;
+    const tema = String(m.topic || m.title || '').trim();
+    return tema ? ('Vamos descobrir juntos: ' + tema + '!').slice(0, 110) : 'Vamos descobrir juntos!';
+  }
+  function balaoInfo(m) {
+    const p = m.poster || {};
+    if (p.balloons && p.balloons.infografico) return p.balloons.infografico;
+    const dica = String(p.goldTip || '').trim();
+    if (dica) { const w = dica.split(/\s+/); return w.length > 14 ? w.slice(0, 14).join(' ') + '…' : dica; }
+    return 'Veja o essencial em um só olhar!';
+  }
+
+  const FICHA_PERSONAGEM = 'Use a FICHA OFICIAL DO PERSONAGEM (Professor Alê, versão 1.0) anexada ao pedido como referência. Tem liberdade criativa para criar NOVAS poses, expressões e situações que combinem com o tema, sempre dentro da ficha: poses (explicar, dialogar, investigar, concluir), expressões (sorriso, atenção, reflexão, surpresa, entusiasmo, confiança) e figurino conforme a disciplina (padrão, jaleco, tecnologia, educação/AEE, pesquisa, apresentação). Mantenha o mesmo rosto, os óculos, o cabelo curto, a camisa azul-marinho com a marca MathLab e a paleta oficial (azul #0D2B5B, amarelo #F7B500, bege #F8F3E6). Não altere os traços do rosto nem o logotipo. Estilo cartoon editorial, amigável e confiável, nunca foto real.';
+
   /* Prompt para IA de imagem (Nano Banana / Gemini): texto exato, curto, sem proporção. */
   function buildImagePrompt(m) {
     const p = m.poster; if (!p) return '';
@@ -885,6 +944,9 @@
       L.push('IDENTIDADE VISUAL (PERSONAGEM OFICIAL): Professor Alê (' + ctx.label + ') — ' + ctx.visual + '. Elementos permanentes: rosto consistente com óculos e cabelo curto, camisa/marca MathLab em azul marinho (#0D2B5B) e amarelo ouro (#F7B500), estilo cartoon editorial amigável e confiável.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
     } else {
       L.push('IDENTIDADE VISUAL: Sem personagem ou mascote. Emblema geométrico da área, selo MathLab, capa editorial limpa.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
+    }
+    if (p.showCharacter === true) {
+      L.push('PERSONAGEM EM CENA: ' + FICHA_PERSONAGEM + ' Mostre o Professor Alê em 2 ou 3 situações diferentes ao longo do pôster, interagindo com as caixas e com o assunto. Inclua 2 balões de fala de quadrinhos com estas falas, escritas exatamente assim: "' + balaoInfo(m) + '" e "' + balaoCapa(m) + '". Nenhum outro balão.');
     }
     L.push('CAIXAS NUMERADAS, cada uma com cor própria, borda grossa, sombra sólida, número em círculo e rótulo em destaque (escreva o texto exatamente como abaixo):');
     (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ' — ' + s.title : '') + ': "' + s.text + '"'));
@@ -923,7 +985,7 @@
       'Formato: retrato, proporção 3:4, 1200 × 1600 px, enquadramento limpo e legível de longe (o título e a autoria ficam fora da arte, compostos em HTML pelo site).',
       'Paleta editorial obrigatória: azul-marinho profundo (#0D2B5B) como âncora, amarelo-ouro (#F7B500) como ponto focal, papel creme (#F8F3E6) como fundo de respiro' + (th && th.nome ? ', harmonizado com o tema "' + th.nome + '"' : '') + '. Alto contraste para tela e impressão A4.',
       wantChar
-        ? 'PERSONAGEM OPCIONAL ATIVADO: inclua o personagem editorial Professor Alê (' + charCtx.label + ') — ' + charCtx.visual + '. Traços consistentes: óculos, cabelo curto, estilo cartoon editorial sofisticado, integrado naturalmente à cena (nunca foto real). PROIBIDO: qualquer texto, letra, número, fórmula, legenda, logotipo ou marca d\'água.'
+        ? 'PERSONAGEM EM CENA: ' + FICHA_PERSONAGEM + ' Crie o Professor Alê numa pose e situação nova que expresse o conceito central (' + charCtx.label + ': ' + charCtx.visual + '), integrado à cena. Deixe o canto superior direito livre (cerca de 40% da largura e 25% da altura), sem desenho e sem texto, porque o site coloca ali o balão de fala. PROIBIDO na imagem: qualquer texto, letra, número, fórmula, legenda ou balão desenhado; logotipos de terceiros; fotos de pessoas reais; molduras ou bordas desenhadas.'
         : 'PROIBIDO na imagem: qualquer texto, letra, número, fórmula ou legenda; logotipos e marcas; rostos, pessoas, personagens, mascotes e fotos de pessoas reais; molduras ou bordas desenhadas.',
       'Entregue somente a imagem final, em PNG ou JPEG de alta resolução.'
     ];
@@ -1066,6 +1128,9 @@
         logoChoice: LOGO_OPTIONS[p.logoChoice] ? p.logoChoice : 'logo-mathlab-clean.jpg',
         coverArt: coverArtOk(p.coverArt) ? p.coverArt : '',
         coverArtAlt: String(p.coverArtAlt || '').trim().slice(0, 300),
+        infographicArt: coverArtOk(p.infographicArt) ? p.infographicArt : '',
+        infographicArtAlt: String(p.infographicArtAlt || '').trim().slice(0, 300),
+        balloons: { capa: String((p.balloons && p.balloons.capa) || '').trim().slice(0, 110), infografico: String((p.balloons && p.balloons.infografico) || '').trim().slice(0, 110) },
         videoTitle: String(p.videoTitle || '').trim(),
         videoUrl: String(p.videoUrl || '').trim(),
         sections: (Array.isArray(p.sections) ? p.sections : []).slice(0, 6).map((s, i) => ({ label: String(s.label || 'Seção ' + (i + 1)), title: String(s.title || ''), text: String(s.text || '') })),
@@ -1074,6 +1139,7 @@
         theme: POSTER_THEMES[p.theme] ? p.theme : 'alegre',
       };
     }
+    if (m.poster) preencherCaixas(m);
     const cImg = normalizeBridgeImage(o.coverImage);
     if (cImg) {
       m.coverImage = cImg;
@@ -1775,6 +1841,11 @@
     '.mlopen-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;background:#0D2B5B;color:#fff;border-radius:12px;padding:12px 16px}',
     '.mlopen-strip strong{display:block;color:#F7B500;font-family:"Fredoka",sans-serif;font-size:13.5px}',
     '.mlopen-strip span{font-size:12.5px;opacity:.94}',
+    '.mlopen-guia{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #0D2B5B;border-radius:12px;padding:8px 14px}',
+    '.mlopen-guia img{width:96px;height:96px;object-fit:contain;flex:none}',
+    '.mlopen-guia .mlclean-balao{flex:1;font-size:16px}',
+    '.mlopen-art{margin:0;flex:1}.mlopen-art img{display:block;width:100%;max-height:820px;object-fit:contain;border-radius:12px;border:2px solid #0D2B5B}',
+    '.mlopen-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
     '.mlopen-foot{display:flex;justify-content:space-between;font-size:11.5px;color:#334155;border-top:2px dashed #0D2B5B;padding-top:6px;font-weight:700}',
   ].join('\n');
 
@@ -1796,6 +1867,9 @@
           body: inline(String(b.content || '').split('\n')[0].slice(0, 180)),
           color: accents[i % accents.length],
         }));
+    const pose = CHARACTER_POSES[p.characterPose] ? p.characterPose : 'avatars/prof-ale_confiante.png';
+    const guia = p.showCharacter === true && !coverArtOk(p.infographicArt)
+      ? '<div class="mlopen-guia"><img src="' + assetSrc(pose) + '" alt="Professor Alê, personagem editorial"><div class="mlclean-balao mlclean-balao--lado" role="note">' + esc(balaoInfo(m)) + '</div></div>' : '';
     const cardsHtml = items.map((it) =>
       '<div class="mlopen-card" style="--c:' + it.color + '"><h3><span class="mlopen-badge">' + it.num + '</span>' + esc(it.title) + '</h3><div>' + it.body + '</div></div>'
     ).join('');
@@ -1807,7 +1881,10 @@
     });
     return '<article class="mlopen-info" aria-label="Infográfico de abertura">' +
       '<header class="mlopen-head"><div><div class="mlopen-kicker">Infográfico de Abertura · Mapa Conceitual</div><h2>' + esc(m.title) + '</h2><small>' + [m.discipline, m.level].filter(Boolean).map(esc).join(' · ') + '</small></div><div>' + (lg || emblemFor(m.epistemicType || 'geral', 60)) + '</div></header>' +
-      '<section class="mlopen-grid">' + cardsHtml + '</section>' +
+      guia +
+      (coverArtOk(p.infographicArt)
+        ? '<figure class="mlopen-art"><img src="' + esc(p.infographicArt) + '" alt="' + esc(p.infographicArtAlt || 'Infográfico ilustrado: ' + (m.title || '')) + '"></figure><section class="mlopen-sr" aria-label="Conteúdo do infográfico em texto">' + cardsHtml + '</section>'
+        : '<section class="mlopen-grid">' + cardsHtml + '</section>') +
       (stripItems.length ? '<section class="mlopen-strip">' + stripItems.join('') + '</section>' : '') +
       '<footer class="mlopen-foot"><span>' + esc(EDITORIAL_IDENTITY.motto) + '</span><span>' + esc(m.author || DEFAULT_AUTHOR) + '</span></footer>' +
       '</article>';
@@ -2273,5 +2350,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
 });
