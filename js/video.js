@@ -338,7 +338,7 @@
     o.push('', '## Como renderizar', '',
       'Na máquina: `bash skills/skill-stick-figure/engine/make_pt.sh projetos/' + slug + ' edge:antonio 1.05`',
       'Na nuvem: Actions, "Render Video", projeto `projetos/' + slug + '`.',
-      'As cenas (`web/shots.js`) ainda precisam ser escritas para este roteiro.', '');
+      'No estúdio: `node kit/importar-roteiro.mjs <pacote.zip>` cria o projeto com cenas automáticas (`web/shots.js`). Para cenas feitas à mão, edite esse arquivo usando este brief e o `cenas.json`.', '');
     return o.join('\n');
   }
 
@@ -357,8 +357,9 @@
     }
     o.push(
       'COMO USAR EM 3 PASSOS:',
-      '1. Descompacte este .zip na raiz do repositorio studio-animacao-2d (isso cria a pasta projetos/' + slug + '/).',
-      '2. Escreva ou ajuste as cenas visuais em projetos/' + slug + '/web/shots.js usando o brief.md como guia.',
+      '1. No repositorio studio-animacao-2d, rode: node kit/importar-roteiro.mjs caminho/deste-pacote.zip (isso cria projetos/' + slug + '/ com cenas automaticas).',
+      '   Se preferir, descompacte o .zip na raiz do estudio (cria a pasta projetos/' + slug + '/).',
+      '2. Se quiser cenas feitas a mao, ajuste projetos/' + slug + '/web/shots.js usando o brief.md e o cenas.json como guia.',
       '3. Renderize o video no estudio:',
       '   - No computador: bash skills/skill-stick-figure/engine/make_pt.sh projetos/' + slug + ' edge:antonio 1.05',
       '   - Na nuvem (GitHub): aba Actions -> "Render Video" -> projeto projetos/' + slug,
