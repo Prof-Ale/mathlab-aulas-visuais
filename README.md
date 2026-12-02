@@ -175,6 +175,7 @@ O projeto separa explicitamente dois tipos de PDF:
 | **Pacote de roteiro de vídeo para o Estúdio Animação 2D** (contratos `mathlab.video/1` e `mathlab.video/2`): pedido de roteiro para a IA a partir de qualquer material, conferência da narração (tamanho, números por extenso, sem travessão longo, fatos rastreados aos blocos em modo rigoroso por padrão, rótulos calculados, CTA e plano de cenas) e pacote `.zip` (`script.json`, `captions.json`, `rotulos.json`, `cta.json`, `cenas.json`, `brief.md`, `mathlab-video.json` e `LEIA-ME.txt`). **O MathLab gera o roteiro e o pacote. O vídeo é renderizado no Estúdio Animação 2D.** | **Implementado** | `js/video.js`, `schema/video.v1.schema.json`, `schema/video.v2.schema.json`, `schema/exemplos/exemplo-video-v2.json`, aba Apresentação, `tests/video.test.js`. Renderização e cenas em [`Prof-Ale/studio-animacao-2d`](https://github.com/Prof-Ale/studio-animacao-2d) |
 | **Obra do zero** (sem biblioteca e sem apostila): aba Apresentação gera slides HTML e .pptx a partir de Markdown, de material aberto ou da biblioteca; aba Livro aceita capítulos escritos ali mesmo; PowerPoint com fonte que se ajusta ao texto, lista numerada correta e figuras; capa editorial com trilha do material | **Implementado** | `C.fromMarkdown`, `js/pptx.js` (`autoFontSize`), `js/app.js` (`vApres`, `capituloAvulsoHtml`), `tests/obra-do-zero.test.js` |
 | **Central de revisão** (barra nas abas Revisar): próximo passo, auditar de novo, pedir correção à IA, colar o JSON de correção (reparo ou material inteiro), antes e depois com notas e pontos resolvidos, desfazer, revisar português, ortografia e apresentação | **Implementado** | `js/app.js` (`acoesRevisaoHtml`), `tests/central-revisao.test.js` com Chromium |
+| **Para fixar no MathLab**: catálogo dos 92 módulos de prática do MathLab (6º ano à 3ª série), pedido à IA com a lista da série, bloco de atividade com módulo, link direto (`MathLab/#id`) e meta de acertos, botão no Editor e aviso na auditoria para módulo inexistente. Regerar com `node tools/gerar-catalogo-mathlab.mjs ../MathLab/index.html` (`--check` confere se está em dia) | **Implementado** | `js/catalogo-mathlab.js`, `tools/gerar-catalogo-mathlab.mjs`, `tests/catalogo-mathlab.test.js` |
 | Flipbook do portfólio com **StPageFlip** (MIT, 44 KB, embutida) | **Implementado** | `assets/vendor/page-flip/` com a licença; sem rede, sem CDN |
 | Diário de bordo e Portfólio docente (`js/racional.js`, `js/portfolio.js`, `tools/portfolio.mjs`) | **Experimental** | Schemas `diario.v1` e `portfolio.v1` em `schema/`; três perfis (escolar, processo seletivo, pós-graduação); saídas HTML A4, flipbook offline (StPageFlip) e PDF acessível pelo comando. Ver `docs/docs/07-diario-e-portfolio.md` |
 | Renderização matemática **KaTeX 100% offline** (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`, protegendo `R$`) | **Implementado** | `assets/vendor/katex/` (MIT, zero dependência npm) + `js/core.js` + `js/livro.js` + `dist/mathlab-standalone.html` |
@@ -221,7 +222,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 25 suítes em tests/
+npm test                                  # executa todas as 26 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -239,7 +240,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 25 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 26 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
