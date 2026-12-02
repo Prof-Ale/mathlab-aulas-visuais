@@ -5,6 +5,10 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* Catálogo dos módulos do MathLab (opcional: sem ele, o material só deixa de indicar módulos). */
+  let CATALOGO = null;
+  try { CATALOGO = (typeof module === 'object' && module.exports) ? require('./catalogo-mathlab.js') : (typeof self !== 'undefined' ? self.MathLabCatalogo : null); } catch (e) { CATALOGO = null; }
+
   const VERSION = '2.0.0';
   const SCHEMA = 'mathlab.material/2';
   const DEFAULT_AUTHOR = 'Prof. Alê Barbosa';
@@ -1038,6 +1042,7 @@
       'Seções selecionadas (incluir): ' + selSecs.map((x) => x[1]).join(', ') + '.',
       exclSecs.length ? 'Seções NÃO selecionadas (não incluir): ' + exclSecs.map((x) => x[1]).join(', ') + '.' : '',
       noEx ? 'ATENÇÃO: O professor desmarcou exercícios e gabarito — NÃO inclua lista de exercícios nem gabarito.' : '',
+      linhasMathLab(r, cal),
       'Padrão obrigatório de qualidade do conteúdo:',
       '  1. Zero frases genéricas de enchimento; cada bloco deve ensinar o objeto em sua estrutura conceitual, com subtítulos, listas, tabelas e exemplos contrastantes.',
       '  2. Mediação observável: inclua perguntas concretas que o professor pode fazer e analise erros típicos como indícios do pensamento do estudante.',
@@ -1049,6 +1054,24 @@
       'Responda SOMENTE com um bloco de código JSON válido, sem texto antes nem depois.',
       'Não invente referências; se não pesquisou, deixe "references" vazio e declare a limitação em "limitations".',
     ].filter(Boolean).join('\n');
+  }
+
+  /* ---------- prática no MathLab: indicação de módulos reais para fixação ---------- */
+  function anoDoNivel(level) {
+    const t = strip(level);
+    let m = t.match(/\b([6-9])\s*[ºo°]?\s*ano\b/);
+    if (m) return Number(m[1]);
+    m = t.match(/\b([123])\s*[ªa°º]?\s*(serie|ano)\b/);
+    return m ? 9 + Number(m[1]) : 0;
+  }
+  function linhasMathLab(r, cal) {
+    if (!CATALOGO || r.fixacaoMathLab === false) return '';
+    if (!/matem/.test(strip(r.discipline)) || !['ef_finais', 'em'].includes(cal.id)) return '';
+    const ano = anoDoNivel(r.level);
+    const mods = CATALOGO.porEtapa(cal.id).filter((m) => !ano || m.ano === ano);
+    if (!mods.length) return '';
+    return 'Prática no MathLab: no fim da unidade, inclua um bloco do tipo "atividade" com o título "Para fixar no MathLab", citando de 1 a 3 módulos da lista abaixo. Para cada um, escreva o nome, o link EXATO ' + CATALOGO.BASE + '#id e a meta de acertos antes de seguir adiante. Use SOMENTE ids desta lista, não invente módulos nem links:\n' +
+      mods.map((m) => '  ' + m.id + ': ' + m.nome + ' (' + CATALOGO.serieRotulo(m.ano) + ')').join('\n');
   }
 
   /* ---------- normalização, validação, importação ---------- */
@@ -1462,6 +1485,13 @@
       if (!b.content.trim() && !b.svg) add(c9, 'warn', 'Bloco "' + b.title + '" está vazio.', 2);
       if (wc(b.content) > 200 && !/\n\s*\n|^#{1,4}\s/m.test(b.content)) add(c9, 'warn', 'Bloco "' + b.title + '" é um parágrafo único muito longo.', 1);
     });
+
+    if (CATALOGO) {
+      blocks.forEach((b) => {
+        const c = CATALOGO.citados(b.content);
+        if (c.invalidos.length) add(c9, 'warn', 'Bloco "' + b.title + '" indica módulo do MathLab que não existe: ' + c.invalidos.join(', ') + '.', 2);
+      });
+    }
 
     const c10 = cat('honestidade', 'Completude e honestidade');
     if (!m.limitations.length) add(c10, 'warn', 'Nenhuma limitação declarada.', 3);
@@ -2350,5 +2380,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });
