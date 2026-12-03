@@ -151,5 +151,49 @@
     return a.list;
   }
 
-  return { RE_BNCC, validateCurriculum, indexObjectives, coverageReport, assertChapterCompletable, chaptersOf };
+  const ESTADOS_CW = ['CONFIRMED', 'INFERRED', 'PENDING_REVIEW', 'DISCREPANCY', 'REJECTED'];
+
+  /* Correspondencia entre rotulo AE impresso na sequencia de aulas e AE do cadastro.
+     Nunca troca o rotulo original; so registra a leitura editorial e o estado dela. */
+  function validateCrosswalk(curr, cw) {
+    const a = achados();
+    if (!cw || typeof cw !== 'object') { a.bloq('CRW00', 'crosswalk', 'registro de correspondencia ausente.'); return a.list; }
+    const porId = new Map(((curr && curr.objetivos) || []).map((o) => [o.id, o]));
+    if (curr && cw.versaoCurricular && curr.versaoCurricular && cw.versaoCurricular !== curr.versaoCurricular) a.bloq('CRW11', 'crosswalk', 'versao curricular do registro difere da base.');
+    const vistos = new Set();
+    (cw.correspondencias || []).forEach((c) => {
+      const onde = 'crosswalk.' + c.id;
+      if (vistos.has(c.id)) a.bloq('CRW07', onde, 'id duplicado.');
+      vistos.add(c.id);
+      ['sourceId', 'page', 'lessonReference', 'printedAELabel', 'mappedAEId', 'evidence'].forEach((k) => { if (c[k] == null || String(c[k]).trim() === '') a.bloq('CRW01', onde, 'campo obrigatorio ausente: ' + k + '.'); });
+      if (!ESTADOS_CW.includes(c.mappingStatus)) a.bloq('CRW03', onde, 'estado invalido "' + c.mappingStatus + '".');
+      const o = porId.get(c.mappedAEId);
+      if (!o) a.bloq('CRW02', onde, 'AE mapeada inexistente "' + c.mappedAEId + '".');
+      else {
+        if (c.mappedAELabel && !new RegExp('\\b' + c.mappedAELabel + '\\b').test(String(o.localizador || ''))) a.bloq('CRW09', onde, 'rotulo mapeado "' + c.mappedAELabel + '" nao confere com o localizador de ' + o.id + '.');
+        if (c.bimestre != null && Array.isArray(o.bimestres) && !o.bimestres.includes(c.bimestre)) a.bloq('CRW10', onde, 'bimestre da linha nao pertence ao objetivo ' + o.id + '.');
+      }
+      if (c.mappingStatus === 'CONFIRMED' && (!c.reviewedBy || !c.reviewDate)) a.bloq('CRW04', onde, 'correspondencia confirmada exige reviewedBy e reviewDate.');
+      if (c.mappingStatus === 'INFERRED' || c.mappingStatus === 'PENDING_REVIEW') a.pend('CRW05', onde, 'rotulo impresso ' + c.printedAELabel + ' (' + c.lessonReference + ') lido como ' + (c.mappedAELabel || c.mappedAEId) + ' sem confirmacao do professor.');
+      if (c.mappingStatus === 'DISCREPANCY') a.aviso('CRW06', onde, 'divergencia registrada, aguarda decisao editorial.');
+    });
+    (cw.divergenciasNormativas || []).forEach((d) => {
+      const onde = 'crosswalk.' + d.id;
+      if (!porId.has(d.objetivoId)) a.bloq('CRW02', onde, 'objetivo inexistente "' + d.objetivoId + '".');
+      else if (!(porId.get(d.objetivoId).bnccCodigos || []).includes(d.codigoDeclarado)) a.bloq('CRW12', onde, 'codigo declarado "' + d.codigoDeclarado + '" nao esta no cadastro de ' + d.objetivoId + ' (o cadastro deve manter o literal da sintese).');
+      if (d.mappingStatus !== 'CONFIRMED' && d.mappingStatus !== 'REJECTED') a.aviso('CRW06', onde, 'divergencia normativa aberta em ' + d.objetivoId + ': ' + d.codigoDeclarado + (d.codigoApoioNaSequencia ? ' x ' + d.codigoApoioNaSequencia : '') + '.');
+    });
+    return a.list;
+  }
+
+  /* Uso em material: objetivos com correspondencia nao confirmada ou divergencia aberta nao valem como referencia oficial validada. */
+  function usoDeCorrespondencias(cw, objetivoIds) {
+    const a = achados();
+    const ids = new Set(objetivoIds || []);
+    ((cw && cw.correspondencias) || []).forEach((c) => { if (ids.has(c.mappedAEId) && c.mappingStatus !== 'CONFIRMED' && c.mappingStatus !== 'REJECTED') a.pend('CRW20', 'objetivos.' + c.mappedAEId, 'usa linha de sequencia ainda nao confirmada (' + c.id + ', ' + c.lessonReference + ', pagina ' + c.page + '). Nao apresentar como referencia oficial validada.'); });
+    ((cw && cw.divergenciasNormativas) || []).forEach((d) => { if (ids.has(d.objetivoId) && d.mappingStatus !== 'CONFIRMED' && d.mappingStatus !== 'REJECTED') a.aviso('CRW21', 'objetivos.' + d.objetivoId, 'divergencia normativa aberta (' + d.id + '): ' + d.codigoDeclarado + '.'); });
+    return a.list;
+  }
+
+  return { RE_BNCC, ESTADOS_CW, validateCurriculum, validateCrosswalk, usoDeCorrespondencias, indexObjectives, coverageReport, assertChapterCompletable, chaptersOf };
 });

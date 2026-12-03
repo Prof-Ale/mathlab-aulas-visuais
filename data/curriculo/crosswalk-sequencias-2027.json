@@ -1,0 +1,64 @@
+{
+  "crosswalkId": "crosswalk-sp-2027",
+  "curriculoId": "curr-sp-2027",
+  "versaoCurricular": "curriculo.sp.matematica.2027.v1.0",
+  "origem": "docs/10-CONFERENCIA-SEQUENCIAS-AE-2027.md (conferência de 3 de dezembro de 2026)",
+  "observacao": "O rótulo impresso na sequência de aulas nunca é apagado. A coluna mappedAEId é uma correspondência editorial inferida pelo conteúdo da linha e pela tabela de síntese. Nenhuma linha está confirmada: reviewedBy e reviewDate só podem ser preenchidos pelo professor.",
+  "estados": ["CONFIRMED", "INFERRED", "PENDING_REVIEW", "DISCREPANCY", "REJECTED"],
+  "correspondencias": [
+    {
+      "id": "CW-001", "sourceId": "Matemática - Anos Finais - 2027.pdf", "page": 131,
+      "segmento": "9º ano EF", "bimestre": 2, "lessonReference": "aula 16",
+      "printedAELabel": "AE4", "mappedAEId": "OBJ-035", "mappedAELabel": "AE3",
+      "mappingStatus": "INFERRED", "confidence": "alta",
+      "evidence": "Perímetro e área no plano cartesiano, código EF09MA16. Síntese p. 52: coordenadas, deslocamentos e perímetros (AE3).",
+      "reviewedBy": null, "reviewDate": null
+    },
+    {
+      "id": "CW-002", "sourceId": "Matemática - Ensino Médio - 2027.pdf", "page": 82,
+      "segmento": "3ª série EM", "bimestre": 1, "lessonReference": "aula 20 (retomada)",
+      "printedAELabel": "AE3", "mappedAEId": "OBJ-060", "mappedAELabel": "AE1",
+      "mappingStatus": "PENDING_REVIEW", "confidence": "média",
+      "evidence": "Números racionais em diferentes representações. A linha é de retomada e pode tratar de mais de uma AE; não fixar uma única AE.",
+      "reviewedBy": null, "reviewDate": null
+    },
+    {
+      "id": "CW-003", "sourceId": "Matemática - Ensino Médio - 2027.pdf", "page": 85,
+      "segmento": "3ª série EM", "bimestre": 2, "lessonReference": "aulas 11 a 16",
+      "printedAELabel": "AE5", "mappedAEId": "OBJ-065", "mappedAELabel": "AE6",
+      "mappingStatus": "INFERRED", "confidence": "alta",
+      "evidence": "Tabelas, gráficos e código EM13MAT102. Síntese p. 42: análise de tabelas e gráficos (AE6).",
+      "reviewedBy": null, "reviewDate": null
+    },
+    {
+      "id": "CW-004", "sourceId": "Matemática - Ensino Médio - 2027.pdf", "page": "86-87",
+      "segmento": "3ª série EM", "bimestre": 2, "lessonReference": "aulas 17 a 23",
+      "printedAELabel": "AE6", "mappedAEId": "OBJ-064", "mappedAELabel": "AE5",
+      "mappingStatus": "INFERRED", "confidence": "alta",
+      "evidence": "Vistas e projeções espaciais, habilidade de apoio EF09MA17. Síntese p. 41: vistas, localizações, movimentos e projeções (AE5).",
+      "reviewedBy": null, "reviewDate": null
+    },
+    {
+      "id": "CW-005", "sourceId": "Matemática - Ensino Médio - 2027.pdf", "page": 89,
+      "segmento": "3ª série EM", "bimestre": 3, "lessonReference": "aula 8",
+      "printedAELabel": "AE7", "mappedAEId": "OBJ-067", "mappedAELabel": "AE8",
+      "mappingStatus": "INFERRED", "confidence": "alta",
+      "evidence": "Princípio multiplicativo e contagem, código EM13MAT310. Síntese p. 44: problemas de contagem (AE8).",
+      "reviewedBy": null, "reviewDate": null
+    }
+  ],
+  "divergenciasNormativas": [
+    {
+      "id": "DN-001", "objetivoId": "OBJ-064", "codigoDeclarado": "EM13MAT309", "codigoApoioNaSequencia": "EF09MA17",
+      "mappingStatus": "DISCREPANCY",
+      "nota": "A síntese (p. 41) declara EM13MAT309, que na BNCC trata de áreas e volumes. A sequência usa EF09MA17 para vistas e projeções. O cadastro mantém o código literal da síntese. Validar na fonte curricular antes de qualquer troca.",
+      "reviewedBy": null, "reviewDate": null
+    },
+    {
+      "id": "DN-002", "objetivoId": "OBJ-060", "codigoDeclarado": "EM13MAT103", "codigoApoioNaSequencia": null,
+      "mappingStatus": "DISCREPANCY",
+      "nota": "A AE1 da 3ª série (p. 37) liga operações racionais em grandezas e medidas à EM13MAT103. A habilidade enfatiza unidades de medida e conversões. Há relação temática, mas não equivalência integral.",
+      "reviewedBy": null, "reviewDate": null
+    }
+  ]
+}
