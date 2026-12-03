@@ -43,7 +43,7 @@ O Guia imprime, em algumas linhas das sequências de aulas, rótulos AE diferent
 - A CLI aceita `--crosswalk data/curriculo/crosswalk-sequencias-2027.json`.
 - O cadastro leva `versaoCurricular: "curriculo.sp.matematica.2027.v1.0"`, e o crosswalk deve repetir a mesma versão.
 
-Só o professor muda uma linha para `CONFIRMED`, preenchendo `reviewedBy` e `reviewDate`. Os códigos BNCC do cadastro seguem o texto literal da síntese; a divergência de EM13MAT309 e EM13MAT103 fica registrada, não corrigida.
+Em 03/12/2026 o professor confirmou quatro linhas (CW-001, CW-003, CW-004 e CW-005); a retomada da p. 82 (CW-002) segue pendente. Só o professor muda uma linha para `CONFIRMED`, preenchendo `reviewedBy` e `reviewDate`. Os códigos BNCC do cadastro seguem o texto literal da síntese; a divergência de EM13MAT309 e EM13MAT103 fica registrada, não corrigida.
 
 ## Registro curricular em CSV
 
