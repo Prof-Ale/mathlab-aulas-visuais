@@ -1,1 +1,187 @@
-{"$id":"urn:mathlab:blueprint-colecao:v1","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"collectionId":{"minLength":3,"type":"string"},"curriculoId":{"type":"string"},"titulo":{"type":"string"},"volumes":{"items":{"additionalProperties":false,"properties":{"segmentos":{"items":{"additionalProperties":false,"properties":{"ano":{"maximum":12,"minimum":1,"type":"integer"},"segmentoId":{"type":"string"},"unidades":{"items":{"additionalProperties":false,"properties":{"capitulos":{"items":{"additionalProperties":false,"properties":{"avaliacoes":{"items":{"type":"string"},"type":"array"},"chapterId":{"type":"string"},"conceitosEstruturantes":{"items":{"type":"string"},"type":"array"},"criterioConclusao":{"type":"string"},"integracaoMathlab":{"items":{"type":"string"},"type":"array"},"objetivoIds":{"items":{"type":"string"},"type":"array"},"preRequisitos":{"items":{"type":"string"},"type":"array"},"progressaoConceitual":{"type":"string"},"retomadasPlanejadas":{"items":{"type":"string"},"type":"array"},"status":{"enum":["planejado","em_producao","concluido","retirado"]},"titulo":{"type":"string"}},"required":["chapterId","titulo","objetivoIds","status"],"type":"object"},"type":"array"},"titulo":{"type":"string"},"unitId":{"type":"string"}},"required":["unitId","titulo","capitulos"],"type":"object"},"type":"array"}},"required":["segmentoId","ano","unidades"],"type":"object"},"type":"array"},"titulo":{"type":"string"},"volumeId":{"type":"string"}},"required":["volumeId","titulo","segmentos"],"type":"object"},"type":"array"}},"required":["collectionId","titulo","volumes"],"title":"MathLab — Blueprint editorial da coleção v1","type":"object"}
+{
+  "$id": "urn:mathlab:blueprint-colecao:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "collectionId": {
+      "minLength": 3,
+      "type": "string"
+    },
+    "curriculoId": {
+      "type": "string"
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "volumes": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "segmentos": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "ano": {
+                  "maximum": 12,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "segmentoId": {
+                  "type": "string"
+                },
+                "unidades": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "capitulos": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "avaliacoes": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "chapterId": {
+                              "type": "string"
+                            },
+                            "conceitosEstruturantes": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "criterioConclusao": {
+                              "type": "string"
+                            },
+                            "integracaoMathlab": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "objetivoIds": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "preRequisitos": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "progressaoConceitual": {
+                              "type": "string"
+                            },
+                            "retomadasPlanejadas": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "status": {
+                              "enum": [
+                                "planejado",
+                                "em_producao",
+                                "concluido",
+                                "retirado"
+                              ]
+                            },
+                            "titulo": {
+                              "type": "string"
+                            },
+                            "bimestres": {
+                              "items": {
+                                "maximum": 4,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "minItems": 1,
+                              "uniqueItems": true,
+                              "type": "array"
+                            },
+                            "modulosMathLabRelacionados": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "referenciasDeGrupoLegadas": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "chapterId",
+                            "titulo",
+                            "objetivoIds",
+                            "status"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "titulo": {
+                        "type": "string"
+                      },
+                      "unitId": {
+                        "type": "string"
+                      },
+                      "bimestre": {
+                        "maximum": 4,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "unitId",
+                      "titulo",
+                      "capitulos"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "titulo": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "segmentoId",
+                "ano",
+                "unidades"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "volumeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "volumeId",
+          "titulo",
+          "segmentos"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "collectionId",
+    "titulo",
+    "volumes"
+  ],
+  "title": "MathLab — Blueprint editorial da coleção v1",
+  "type": "object"
+}

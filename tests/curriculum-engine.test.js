@@ -43,3 +43,33 @@ test('aceita os códigos BNCC reais do Ensino Fundamental e do Médio', () => {
   const base = { habilidadesBncc: [{ codigo: 'EM13MAT103', verificado: true }, { codigo: 'EF04MA01A', verificado: true }], objetivos: [] };
   assert.ok(!Cur.validateCurriculum(base).some((x) => x.regra === 'CUR01'));
 });
+
+test('ausência de código de AE fica registrada sem inventar código', () => {
+  const base = { objetivos: [{ id: 'OBJ-001', descricao: 'Objetivo oficial', verificado: true, codigoOficialStatus: 'nao_publicado_na_fonte_consultada' }] };
+  assert.ok(!Cur.validateCurriculum(base).some((x) => x.regra === 'CUR05'));
+  delete base.objetivos[0].codigoOficialStatus;
+  assert.ok(Cur.validateCurriculum(base).some((x) => x.regra === 'CUR05'));
+});
+
+test('cobertura com dimensões exige evidência completa em cada dimensão', () => {
+  const curr = { objetivos: [{ id: 'OBJ-001', dimensoes: [
+    { id: 'OBJ-001-D01', descricao: 'Compor naturais' },
+    { id: 'OBJ-001-D02', descricao: 'Decompor naturais' },
+  ] }] };
+  const blueprint = { volumes: [{ volumeId: 'v1', segmentos: [{ unidades: [{ unitId: 'u1', capitulos: [{ chapterId: 'c1', objetivoIds: ['OBJ-001'], status: 'planejado' }] }] }] }] };
+  const material = { blocks: [
+    { id: 'c1', type: 'conceito', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D01'] },
+    { id: 'a1', type: 'atividade', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D01'], mathlab: { evidenciaEsperada: 'Resposta observável' } },
+  ], questions: [{ id: 'q1', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D01'] }] };
+  let report = Cur.coverageReport(curr, blueprint, [material]);
+  assert.equal(report.objetivos[0].estado, 'parcial');
+  assert.equal(report.dimensoes.find((d) => d.dimensaoId === 'OBJ-001-D01').estado, 'coberto');
+  assert.equal(report.dimensoes.find((d) => d.dimensaoId === 'OBJ-001-D02').estado, 'sem_destino');
+  material.blocks.push(
+    { id: 'c2', type: 'conceito', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D02'] },
+    { id: 'a2', type: 'atividade', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D02'], mathlab: { evidenciaEsperada: 'Resposta observável' } },
+  );
+  material.questions.push({ id: 'q2', objetivoIds: ['OBJ-001'], dimensionIds: ['OBJ-001-D02'] });
+  report = Cur.coverageReport(curr, blueprint, [material]);
+  assert.equal(report.objetivos[0].estado, 'coberto');
+});

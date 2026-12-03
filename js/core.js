@@ -1118,7 +1118,7 @@
       registro: REGISTROS[o.registro] ? o.registro : (o.publico && REGISTROS[o.publico.registro] ? o.publico.registro : 'escolar'),
       destinatario: DESTINATARIOS[o.destinatario] ? o.destinatario : (o.publico && DESTINATARIOS[o.publico.destinatario] ? o.publico.destinatario : 'estudante'),
       objectives: arr(o.objectives), prerequisites: arr(o.prerequisites), limitations: arr(o.limitations),
-      blocks: [], references: [], poster: null,
+      blocks: [], questions: [], references: [], poster: null,
       revisao: REVISAO_VAZIA(),
       meta: Object.assign({ generatedBy: 'manual', createdAt: new Date().toISOString() }, o.meta || {}),
     };
@@ -1128,9 +1128,51 @@
       const co = b.callout && typeof b.callout === 'object' && String(b.callout.text || '').trim() ? { kind: CALLOUTS[b.callout.kind] ? b.callout.kind : 'dica', text: String(b.callout.text).trim() } : null;
       const bImg = normalizeBridgeImage(b.image);
       const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co };
+      if (Array.isArray(b.objetivoIds)) blkObj.objetivoIds = [...new Set(b.objetivoIds.map(String).filter(Boolean))];
+      if (Array.isArray(b.dimensionIds)) blkObj.dimensionIds = [...new Set(b.dimensionIds.map(String).filter(Boolean))];
+      if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
+      if ([1, 2, 3].includes(b.nivel)) blkObj.nivel = b.nivel;
+      if (b.criterioNivel) blkObj.criterioNivel = String(b.criterioNivel);
+      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = {
+        moduloId: String(b.mathlab.moduloId || ''),
+        grupoIds: Array.isArray(b.mathlab.grupoIds) ? [...new Set(b.mathlab.grupoIds.map(String).filter(Boolean))] : [],
+        evidenciaEsperada: String(b.mathlab.evidenciaEsperada || ''),
+      };
+      if (b.dua && typeof b.dua === 'object') {
+        const d = b.dua;
+        blkObj.dua = {
+          engajamento: String(d.engajamento || ''), representacao: String(d.representacao || ''), acaoExpressao: String(d.acaoExpressao || ''),
+          barreirasPrevistas: Array.isArray(d.barreirasPrevistas) ? d.barreirasPrevistas.map(String) : [],
+          apoios: Array.isArray(d.apoios) ? d.apoios.map(String) : [],
+          alternativasResposta: Array.isArray(d.alternativasResposta) ? d.alternativasResposta.map(String) : [],
+          justificativa: String(d.justificativa || ''),
+          decisoes: Array.isArray(d.decisoes) ? d.decisoes.filter((x) => x && typeof x === 'object').map((x) => ({ ponto: String(x.ponto || ''), barreira: String(x.barreira || ''), decisao: String(x.decisao || ''), relacaoObjetivo: String(x.relacaoObjetivo || '') })) : [],
+          revisaoProfessor: d.revisaoProfessor && typeof d.revisaoProfessor === 'object' ? { revisadoPor: String(d.revisaoProfessor.revisadoPor || ''), hash: String(d.revisaoProfessor.hash || ''), ajustes: String(d.revisaoProfessor.ajustes || '') } : null,
+        };
+      }
+      if (b.clinicaErro && typeof b.clinicaErro === 'object') blkObj.clinicaErro = {
+        erroObservado: String(b.clinicaErro.erroObservado || ''), hipoteseExplicativa: String(b.clinicaErro.hipoteseExplicativa || ''),
+        intervencaoMediadora: String(b.clinicaErro.intervencaoMediadora || ''), retomada: String(b.clinicaErro.retomada || ''),
+      };
+      if (b.atividadePratica && typeof b.atividadePratica === 'object') blkObj.atividadePratica = {
+        objetivoMatematico: String(b.atividadePratica.objetivoMatematico || ''), materiais: String(b.atividadePratica.materiais || ''),
+        procedimento: String(b.atividadePratica.procedimento || ''), mediacaoDocente: String(b.atividadePratica.mediacaoDocente || ''),
+        registroObservacoes: String(b.atividadePratica.registroObservacoes || ''), sistematizacao: String(b.atividadePratica.sistematizacao || ''),
+        alternativaEscola: String(b.atividadePratica.alternativaEscola || ''), custoEstimado: String(b.atividadePratica.custoEstimado || ''),
+      };
       if (bImg) blkObj.image = bImg;
       m.blocks.push(blkObj);
     });
+    const perguntas = Array.isArray(o.questions) ? o.questions : (Array.isArray(o.questoes) ? o.questoes : []);
+    m.questions = perguntas.filter((q) => q && typeof q === 'object').map((q, i) => ({
+      id: String(q.id || 'q' + (i + 1)),
+      questionGroupId: String(q.questionGroupId || ''),
+      objetivoIds: Array.isArray(q.objetivoIds) ? [...new Set(q.objetivoIds.map(String).filter(Boolean))] : [],
+      dimensionIds: Array.isArray(q.dimensionIds) ? [...new Set(q.dimensionIds.map(String).filter(Boolean))] : [],
+      texto: String(q.texto || q.enunciado || ''),
+      resposta: String(q.resposta || q.gabarito || ''),
+      resolucao: String(q.resolucao || ''),
+    }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
       m.references.push({ authors: String(r.authors || ''), title: String(r.title || ''), year: String(r.year || ''), venue: String(r.venue || ''), doi: String(r.doi || ''), url: String(r.url || ''),
@@ -1177,6 +1219,20 @@
     if (!m.title) m.title = m.topic || (m.poster && m.poster.title) || 'Material sem título';
     // Contrato 2.1 (opcional): guarda o que veio, sem inventar nada.
     if (/^2\.\d+$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
+    if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
+      curriculoId: String(o.curriculum.curriculoId || ''),
+      ano: Number.isInteger(o.curriculum.ano) ? o.curriculum.ano : null,
+      serie: Number.isInteger(o.curriculum.serie) ? o.curriculum.serie : null,
+      bimestres: Array.isArray(o.curriculum.bimestres) ? [...new Set(o.curriculum.bimestres.filter(Number.isInteger))] : [],
+      bnccCodigos: Array.isArray(o.curriculum.bnccCodigos) ? [...new Set(o.curriculum.bnccCodigos.map(String).filter(Boolean))] : [],
+      objetivoIds: Array.isArray(o.curriculum.objetivoIds) ? [...new Set(o.curriculum.objetivoIds.map(String).filter(Boolean))] : [],
+      dimensionIds: Array.isArray(o.curriculum.dimensionIds) ? [...new Set(o.curriculum.dimensionIds.map(String).filter(Boolean))] : [],
+    };
+    if (o.editorial && typeof o.editorial === 'object') m.editorial = {
+      collectionId: String(o.editorial.collectionId || ''), volumeId: String(o.editorial.volumeId || ''),
+      unitId: String(o.editorial.unitId || ''), chapterId: String(o.editorial.chapterId || ''),
+      versaoUnidade: String(o.editorial.versaoUnidade || ''),
+    };
     const CLAIM_KINDS = ['definicao', 'fato', 'resultado_empirico', 'interpretacao', 'procedimento', 'demonstracao', 'calculo', 'alinhamento_curricular', 'opiniao_autoral'];
     const SUPPORT_MODES = ['referencia', 'fonte_primaria', 'calculo', 'demonstracao', 'definicao_adotada', 'autoral_declarado', 'material_do_professor', 'sem_fonte'];
     const claims = (Array.isArray(o.claims) ? o.claims : []).filter((c) => c && typeof c === 'object' && c.id && String(c.text || '').trim() && CLAIM_KINDS.includes(c.kind) && c.support && SUPPORT_MODES.includes(c.support.mode));

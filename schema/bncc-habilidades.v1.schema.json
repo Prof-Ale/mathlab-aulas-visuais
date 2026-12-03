@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mathlab:bncc-matematica:v1",
+  "title": "Descritores oficiais da BNCC relacionados ao Currículo Priorizado SP 2027",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bnccId", "versao", "fonte", "habilidades"],
+  "properties": {
+    "bnccId": { "const": "bncc-matematica" },
+    "versao": { "type": "string", "minLength": 1 },
+    "fonte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["documento", "arquivo"],
+      "properties": {
+        "documento": { "type": "string", "minLength": 1 },
+        "arquivo": { "type": "string", "minLength": 1 },
+        "observacao": { "type": "string" }
+      }
+    },
+    "habilidades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["codigo", "descricao", "verificado", "paginaPdf"],
+        "properties": {
+          "codigo": { "type": "string", "pattern": "^(EF[0-9]{2}[A-Z]{2}[0-9]{2}[A-Z]?|EM13[A-Z]{3}[0-9]{3})$" },
+          "descricao": { "type": "string", "minLength": 20 },
+          "verificado": { "type": "boolean", "const": true },
+          "paginaPdf": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

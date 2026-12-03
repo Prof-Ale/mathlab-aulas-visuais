@@ -1,1 +1,335 @@
-{"_aviso":"MODELO. Codigos BNCC seguem o padrao EF/EM + ano + componente + numero. Descricoes devem ser copiadas do documento oficial e verificado:true so apos conferencia.","habilidadesBncc":[{"codigo":"EF06MA01","descricao":"(modelo — conferir texto oficial)","verificado":false},{"codigo":"EF06MA07","descricao":"(modelo — conferir texto oficial)","verificado":false},{"codigo":"EF07MA04","descricao":"(modelo — conferir texto oficial)","verificado":false}]}
+{
+  "bnccId": "bncc-matematica",
+  "versao": "2018-final",
+  "fonte": {
+    "documento": "Base Nacional Comum Curricular — versão final homologada",
+    "arquivo": "BNCC_EI_EF_110518_versaofinal_site.pdf",
+    "observacao": "54 códigos distintos vinculados aos 69 objetivos do Currículo Priorizado SP 2027; a paginaPdf é a página física 1-based do PDF consultado."
+  },
+  "habilidades": [
+    {
+      "codigo": "EF06MA01",
+      "descricao": "Comparar, ordenar, ler e escrever números naturais e números racionais cuja representação decimal é finita, fazendo uso da reta numérica.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA02",
+      "descricao": "Reconhecer o sistema de numeração decimal, como o que prevaleceu no mundo ocidental, e destacar semelhanças e diferenças com outros sistemas, de modo a sistematizar suas principais características (base, valor posicional e função do zero), utilizando, inclusive, a composição e decomposição de números naturais e números racionais em sua representação decimal.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA03",
+      "descricao": "Resolver e elaborar problemas que envolvam cálculos (mentais ou escritos, exatos ou aproximados) com números naturais, por meio de estratégias variadas, com compreensão dos processos neles envolvidos com e sem uso de calculadora.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA07",
+      "descricao": "Compreender, comparar e ordenar frações associadas às ideias de partes de inteiros e resultado de divisão, identificando frações equivalentes.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA08",
+      "descricao": "Reconhecer que os números racionais positivos podem ser expressos nas formas fracionária e decimal, estabelecer relações entre essas representações, passando de uma representação para outra, e relacioná-los a pontos na reta numérica.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA09",
+      "descricao": "Resolver e elaborar problemas que envolvam o cálculo da fração de uma quantidade e cujo resultado seja um número natural, com e sem uso de calculadora.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA10",
+      "descricao": "Resolver e elaborar problemas que envolvam adição ou subtração com números racionais positivos na representação fracionária.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA11",
+      "descricao": "Resolver e elaborar problemas com números racionais positivos na representação decimal, envolvendo as quatro operações fundamentais e a potenciação, por meio de estratégias diversas, utilizando estimativas e arredondamentos para verificar a razoabilidade de respostas, com e sem uso de calculadora.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA13",
+      "descricao": "Resolver e elaborar problemas que envolvam porcentagens, com base na ideia de proporcionalidade, sem fazer uso da “regra de três”, utilizando estratégias pessoais, cálculo mental e calculadora, em contextos de educação financeira, entre outros.",
+      "paginaPdf": 302,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA17",
+      "descricao": "Quantificar e estabelecer relações entre o número de vértices, faces e arestas de prismas e pirâmides, em função do seu polígono da base, para resolver problemas e desenvolver a percepção espacial.",
+      "paginaPdf": 304,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA18",
+      "descricao": "Reconhecer, nomear e comparar polígonos, considerando lados, vértices e ângulos, e classificá-los em regulares e não regulares, tanto em suas representações no plano como em faces de poliedros.",
+      "paginaPdf": 304,
+      "verificado": true
+    },
+    {
+      "codigo": "EF06MA28",
+      "descricao": "Interpretar, descrever e desenhar plantas baixas simples de residências e vistas aéreas.",
+      "paginaPdf": 304,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA03",
+      "descricao": "Comparar e ordenar números inteiros em diferentes contextos, incluindo o histórico, associá-los a pontos da reta numérica e utilizá-los em situações que envolvam adição e subtração.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA04",
+      "descricao": "Resolver e elaborar problemas que envolvam operações com números inteiros.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA08",
+      "descricao": "Comparar e ordenar frações associadas às ideias de partes de inteiros, resultado da divisão, razão e operador.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA10",
+      "descricao": "Comparar e ordenar números racionais em diferentes contextos e associá-los a pontos da reta numérica.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA12",
+      "descricao": "Resolver e elaborar problemas que envolvam as operações com números racionais.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA13",
+      "descricao": "Compreender a ideia de variável, representada por letra ou símbolo, para expressar relação entre duas grandezas, diferenciando-a da ideia de incógnita.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA17",
+      "descricao": "Resolver e elaborar problemas que envolvam variação de proporcionalidade direta e de proporcionalidade inversa entre duas grandezas, utilizando sentença algébrica para expressar a relação entre elas.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA18",
+      "descricao": "Resolver e elaborar problemas que possam ser representados por equações polinomiais de 1º grau, redutíveis à forma ax + b = c, fazendo uso das propriedades da igualdade.",
+      "paginaPdf": 308,
+      "verificado": true
+    },
+    {
+      "codigo": "EF07MA32",
+      "descricao": "Resolver e elaborar problemas de cálculo de medida de área de figuras planas que podem ser decompostas por quadrados, retângulos e/ou triângulos, utilizando a equivalência entre áreas.",
+      "paginaPdf": 310,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA01",
+      "descricao": "Efetuar cálculos com potências de expoentes inteiros e aplicar esse conhecimento na representação de números em notação científica.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA02",
+      "descricao": "Resolver e elaborar problemas usando a relação entre potenciação e radiciação, para representar uma raiz como potência de expoente fracionário.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA04",
+      "descricao": "Resolver e elaborar problemas, envolvendo cálculo de porcentagens, incluindo o uso de tecnologias digitais.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA06",
+      "descricao": "Resolver e elaborar problemas que envolvam cálculo do valor numérico de expressões algébricas, utilizando as propriedades das operações.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA08",
+      "descricao": "Resolver e elaborar problemas relacionados ao seu contexto próximo, que possam ser representados por sistemas de equações de 1º grau com duas incógnitas e interpretá-los, utilizando, inclusive, o plano cartesiano como recurso.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA10",
+      "descricao": "Identificar a regularidade de uma sequência numérica ou figural não recursiva e construir um algoritmo por meio de um fluxograma que permita indicar os números ou as figuras seguintes.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA13",
+      "descricao": "Resolver e elaborar problemas que envolvam grandezas diretamente ou inversamente proporcionais, por meio de estratégias variadas.",
+      "paginaPdf": 314,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA19",
+      "descricao": "Resolver e elaborar problemas que envolvam medidas de área de figuras geométricas, utilizando expressões de cálculo de área (quadriláteros, triângulos e círculos), em situações como determinar medida de terrenos.",
+      "paginaPdf": 316,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA20",
+      "descricao": "Reconhecer a relação entre um litro e um decímetro cúbico e a relação entre litro e metro cúbico, para resolver problemas de cálculo de capacidade de recipientes.",
+      "paginaPdf": 316,
+      "verificado": true
+    },
+    {
+      "codigo": "EF08MA25",
+      "descricao": "Obter os valores de medidas de tendência central de uma pesquisa estatística (média, moda e mediana) com a compreensão de seus significados e relacioná-los com a dispersão de dados, indicada pela amplitude.",
+      "paginaPdf": 316,
+      "verificado": true
+    },
+    {
+      "codigo": "EF09MA08",
+      "descricao": "Resolver e elaborar problemas que envolvam relações de proporcionalidade direta e inversa entre duas ou mais grandezas, inclusive escalas, divisão em partes proporcionais e taxa de variação, em contextos socioculturais, ambientais e de outras áreas.",
+      "paginaPdf": 318,
+      "verificado": true
+    },
+    {
+      "codigo": "EF09MA09",
+      "descricao": "Compreender os processos de fatoração de expressões algébricas, com base em suas relações com os produtos notáveis, para resolver e elaborar problemas que possam ser representados por equações polinomiais do 2º grau.",
+      "paginaPdf": 318,
+      "verificado": true
+    },
+    {
+      "codigo": "EF09MA16",
+      "descricao": "Determinar o ponto médio de um segmento de reta e a distância entre dois pontos quaisquer, dadas as coordenadas desses pontos no plano cartesiano, sem o uso de fórmulas, e utilizar esse conhecimento para calcular, por exemplo, medidas de perímetros e áreas de figuras planas construídas no plano.",
+      "paginaPdf": 320,
+      "verificado": true
+    },
+    {
+      "codigo": "EF09MA21",
+      "descricao": "Analisar e identificar, em gráficos divulgados pela mídia, os elementos que podem induzir, às vezes propositadamente, erros de leitura, como escalas inapropriadas, legendas não explicitadas corretamente, omissão de informações importantes (fontes e datas), entre outros.",
+      "paginaPdf": 320,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT101",
+      "descricao": "Interpretar criticamente situações econômicas, sociais e fatos relativos às Ciências da Natureza que envolvam a variação de grandezas, pela análise dos gráficos das funções representadas e das taxas de variação, com ou sem apoio de tecnologias digitais.",
+      "paginaPdf": 535,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT102",
+      "descricao": "Analisar tabelas, gráficos e amostras de pesquisas estatísticas apresentadas em relatórios divulgados por diferentes meios de comunicação, identificando, quando for o caso, inadequações que possam induzir a erros de interpretação, como escalas e amostras não apropriadas.",
+      "paginaPdf": 535,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT103",
+      "descricao": "Interpretar e compreender textos científicos ou divulgados pelas mídias, que empregam unidades de medida de diferentes grandezas e as conversões possíveis entre elas, adotadas ou não pelo Sistema Internacional (SI), como as de armazenamento e velocidade de transferência de dados, ligadas aos avanços tecnológicos.",
+      "paginaPdf": 535,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT104",
+      "descricao": "Interpretar taxas e índices de natureza socioeconômica (índice de desenvolvimento humano, taxas de inflação, entre outros), investigando os processos de cálculo desses números, para analisar criticamente a realidade e produzir argumentos.",
+      "paginaPdf": 535,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT304",
+      "descricao": "Resolver e elaborar problemas com funções exponenciais nos quais seja necessário compreender e interpretar a variação das grandezas envolvidas, em contextos como o da Matemática Financeira, entre outros.",
+      "paginaPdf": 538,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT305",
+      "descricao": "Resolver e elaborar problemas com funções logarítmicas nos quais seja necessário compreender e interpretar a variação das grandezas envolvidas, em contextos como os de abalos sísmicos, pH, radioatividade, Matemática Financeira, entre outros.",
+      "paginaPdf": 538,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT307",
+      "descricao": "Empregar diferentes métodos para a obtenção da medida da área de uma superfície (reconfigurações, aproximação por cortes etc.) e deduzir expressões de cálculo para aplicá-las em situações reais (como o remanejamento e a distribuição de plantações, entre outros), com ou sem apoio de tecnologias digitais.",
+      "paginaPdf": 538,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT308",
+      "descricao": "Aplicar as relações métricas, incluindo as leis do seno e do cosseno ou as noções de congruência e semelhança, para resolver e elaborar problemas que envolvem triângulos, em variados contextos.",
+      "paginaPdf": 538,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT309",
+      "descricao": "Resolver e elaborar problemas que envolvem o cálculo de áreas totais e de volumes de prismas, pirâmides e corpos redondos em situações reais (como o cálculo do gasto de material para revestimento ou pinturas de objetos cujos formatos sejam composições dos sólidos estudados), com ou sem apoio de tecnologias digitais.",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT310",
+      "descricao": "Resolver e elaborar problemas de contagem envolvendo agrupamentos ordenáveis ou não de elementos, por meio dos princípios multiplicativo e aditivo, recorrendo a estratégias diversas, como o diagrama de árvore.",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT311",
+      "descricao": "Identificar e descrever o espaço amostral de eventos aleatórios, realizando contagem das possibilidades, para resolver e elaborar problemas que envolvem o cálculo da probabilidade.",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT313",
+      "descricao": "Utilizar, quando necessário, a notação científica para expressar uma medida, compreendendo as noções de algarismos significativos e algarismos duvidosos, e reconhecendo que toda medida é inevitavelmente acompanhada de erro.",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT314",
+      "descricao": "Resolver e elaborar problemas que envolvem grandezas determinadas pela razão ou pelo produto de outras (velocidade, densidade demográfica, energia elétrica etc.).",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT316",
+      "descricao": "Resolver e elaborar problemas, em diferentes contextos, que envolvem cálculo e interpretação das medidas de tendência central (média, moda, mediana) e das medidas de dispersão (amplitude, variância e desvio padrão).",
+      "paginaPdf": 539,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT401",
+      "descricao": "Converter representações algébricas de funções polinomiais de 1º grau em representações geométricas no plano cartesiano, distinguindo os casos nos quais o comportamento é proporcional, recorrendo ou não a softwares ou aplicativos de álgebra e geometria dinâmica.",
+      "paginaPdf": 541,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT402",
+      "descricao": "Converter representações algébricas de funções polinomiais de 2º grau em representações geométricas no plano cartesiano, distinguindo os casos nos quais uma variável for diretamente proporcional ao quadrado da outra, recorrendo ou não a softwares ou aplicativos de álgebra e geometria dinâmica, entre outros materiais.",
+      "paginaPdf": 541,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT503",
+      "descricao": "Investigar pontos de máximo ou de mínimo de funções quadráticas em contextos envolvendo superfícies, Matemática Financeira ou Cinemática, entre outros, com apoio de tecnologias digitais.",
+      "paginaPdf": 543,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT507",
+      "descricao": "Identificar e associar progressões aritméticas (PA) a funções afins de domínios discretos, para análise de propriedades, dedução de algumas fórmulas e resolução de problemas.",
+      "paginaPdf": 543,
+      "verificado": true
+    },
+    {
+      "codigo": "EM13MAT508",
+      "descricao": "Identificar e associar progressões geométricas (PG) a funções exponenciais de domínios discretos, para análise de propriedades, dedução de algumas fórmulas e resolução de problemas.",
+      "paginaPdf": 543,
+      "verificado": true
+    }
+  ]
+}

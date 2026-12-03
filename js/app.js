@@ -46,6 +46,7 @@
   function clearAutosave() { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignora */ } }
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
+    curriculumFilter: { segmento: '', bimestre: '', busca: '' },
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
     apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
@@ -160,7 +161,7 @@
     criar: {
       label: 'Criar',
       desc: '<strong>Criar</strong> — monte o pedido, gere com a IA externa e importe o JSON. As abas de Revisar abrem quando houver um material.',
-      tabs: [['criar', '✨ Criar'], ['plano', '🧭 Plano por unidades']]
+      tabs: [['criar', '✨ Criar'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027']]
     },
     revisar: {
       label: 'Revisar',
@@ -182,7 +183,7 @@
     exportar: ['Exportar', 'gera apostila para imprimir, slides para projetar e arquivo do material para continuar editando, direto no navegador.']
   };
   function groupOf(tab) {
-    if (tab === 'criar' || tab === 'plano') return 'criar';
+    if (tab === 'criar' || tab === 'plano' || tab === 'curriculo') return 'criar';
     if (NEED.includes(tab)) return 'revisar';
     return 'organizar';
   }
@@ -293,6 +294,7 @@
         id: ae.id || '',
         df: ae.dataset && ae.dataset.f ? ae.dataset.f : '',
         dform: ae.dataset && ae.dataset.form ? ae.dataset.form : '',
+        dcurriculum: ae.dataset && ae.dataset.curFilter ? ae.dataset.curFilter : '',
         start: typeof ae.selectionStart === 'number' ? ae.selectionStart : null,
         end: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null
       };
@@ -315,7 +317,7 @@
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, curriculo: vCurriculo, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -325,6 +327,7 @@
       let target = focusSnap.id ? document.getElementById(focusSnap.id) : null;
       if (!target && focusSnap.df) target = main.querySelector('[data-f="' + focusSnap.df + '"]');
       if (!target && focusSnap.dform) target = main.querySelector('[data-form="' + focusSnap.dform + '"]');
+      if (!target && focusSnap.dcurriculum) target = main.querySelector('[data-cur-filter="' + focusSnap.dcurriculum + '"]');
       if (target && typeof target.focus === 'function') {
         target.focus({ preventScroll: true });
         if (focusSnap.start !== null && typeof target.setSelectionRange === 'function') {
@@ -365,6 +368,51 @@
         (bp.material && bp.material.blocks.length ? '<div class="btns"><button class="b" data-a="openplanmat">Abrir o material montado no editor</button></div><p class="muted">' + bp.material.blocks.length + ' blocos até agora.</p>' : '') + '</div>';
     }
     return h;
+  }
+
+  /* ---------- Currículo Priorizado SP 2027 e evidências por dimensão ---------- */
+  function vCurriculo() {
+    const registry = window.MathLabCurriculumData;
+    if (!registry || !registry.curriculum || !window.MathLabCurriculum) return '<section class="card" role="alert"><h2>Base curricular indisponível</h2><p>Recarregue o aplicativo. A base curricular versionada não foi carregada.</p></section>';
+    const curr = registry.curriculum, filter = S.curriculumFilter || (S.curriculumFilter = { segmento: '', bimestre: '', busca: '' });
+    const years = new Map([[6,'6º ano EF'],[7,'7º ano EF'],[8,'8º ano EF'],[9,'9º ano EF'],[10,'1ª série EM'],[11,'2ª série EM'],[12,'3ª série EM']]);
+    const mats = matsDaBiblioteca().map((x) => x.data);
+    const coverage = window.MathLabCurriculum.coverageReport(curr, registry.blueprint, mats);
+    const live = new Map(coverage.objetivos.map((x) => [x.objetivoId, x]));
+    const skill = new Map(curr.habilidadesBncc.map((x) => [x.codigo, x]));
+    const query = String(filter.busca || '').trim().toLocaleLowerCase('pt-BR');
+    const visible = curr.objetivos.filter((o) => {
+      if (filter.segmento && String(o.ano) !== String(filter.segmento)) return false;
+      if (filter.bimestre && !(o.bimestres || [o.bimestre]).includes(Number(filter.bimestre))) return false;
+      if (!query) return true;
+      const hay = [o.localizador, o.descricao, o.id, ...(o.bnccCodigos || []), ...(o.evidenciasBaselineMathLab.modulos || []), ...(o.dimensoes || []).map((d) => d.descricao)].join(' ').toLocaleLowerCase('pt-BR');
+      return hay.includes(query);
+    });
+    const baseline = curr.objetivos.reduce((acc, o) => { const s = o.evidenciasBaselineMathLab.status; acc[s] = (acc[s] || 0) + 1; return acc; }, {});
+    const stateLabel = (s) => ({ coberto: 'Demonstrado na biblioteca', parcial: 'Evidência parcial na biblioteca', mencionado: 'Planejado/mencionado, sem evidência completa', sem_destino: 'Sem material vinculado' }[s] || 'Sem verificação');
+    const aeCards = visible.map((o) => {
+      const evidence = o.evidenciasBaselineMathLab, current = live.get(o.id) || { estado: 'sem_destino', dimensoes: [] };
+      const dimStatus = new Map((current.dimensoes || []).map((d) => [d.dimensaoId, d.estado]));
+      const bncc = (o.bnccCodigos || []).map((code) => {
+        const h = skill.get(code);
+        return '<li><code>' + esc(code) + '</code>' + (h ? ' — ' + esc(h.descricao) + ' <span class="muted">(PDF BNCC, p. ' + esc(h.paginaPdf) + ')</span>' : ' — descritor não encontrado na base local.') + '</li>';
+      }).join('');
+      const dims = (o.dimensoes || []).map((d) => '<li><b>' + esc(d.id) + '</b> ' + esc(d.descricao) + '<span class="muted"> · desdobramento observável autoral · ' + esc(dimStatus.get(d.id) === 'coberto' ? 'evidência completa' : dimStatus.get(d.id) === 'parcial' ? 'evidência parcial' : 'sem evidência vinculada') + '</span></li>').join('');
+      const groups = evidence.referenciasDeGrupoLegadas.length ? evidence.referenciasDeGrupoLegadas.join(', ') : 'A auditoria não encontrou localizador G/Q exportável.';
+      const modules = evidence.modulos.length ? evidence.modulos.map((id) => '<code>' + esc(id) + '</code>').join(', ') : 'Nenhum módulo relacionado identificado.';
+      return '<article class="card ae-card"><div class="ae-heading"><span class="pill">' + esc(o.id) + ' · ID interno</span><span class="pill">' + esc(o.localizador) + '</span><span class="pill ' + (evidence.status === 'COBERTO' ? 'ok' : evidence.status === 'NÃO COBERTO' ? 'bad' : 'warn') + '">Auditoria MathLab: ' + esc(evidence.status) + '</span><span class="pill ' + (current.estado === 'coberto' ? 'ok' : current.estado === 'parcial' ? 'warn' : '') + '">' + esc(stateLabel(current.estado)) + '</span></div>' +
+        '<h3>' + esc(o.descricao) + '</h3><p class="muted">' + esc(years.get(o.ano) || '') + ' · ' + esc(o.bimestres.map((b) => 'B' + b).join(' e ')) + ' · Currículo Priorizado 2027, p. ' + esc(o.paginaOrigem) + '. Código oficial específico de AE: não publicado na fonte consultada.</p>' +
+        '<div class="ae-subsection"><b>Habilidades BNCC relacionadas</b><ul>' + (bncc || '<li>Nenhuma habilidade BNCC listada na fonte consultada.</li>') + '</ul></div>' +
+        '<div class="ae-subsection"><b>Dimensões observáveis</b><ul>' + dims + '</ul><p class="muted">As dimensões servem para rastreabilidade do ensino e avaliação; não são códigos nem objetivos oficiais adicionais.</p></div>' +
+        '<details class="ae-evidence"><summary>Evidência técnica do MathLab no commit auditado</summary><dl><dt>Módulos</dt><dd>' + modules + '</dd><dt>Grupos legados</dt><dd>' + esc(groups) + ' — referências ordinais da auditoria; não eram IDs persistidos no sistema.</dd><dt>Simulador</dt><dd>' + esc(evidence.simulador || 'Sem evidência de simulador no relatório-base.') + '</dd><dt>Competências observadas</dt><dd>' + esc(evidence.competencias || 'Não registrada.') + '</dd><dt>Lacunas e justificativa</dt><dd>' + esc(evidence.lacunaEJustificativa || 'Não registrada.') + '</dd></dl></details></article>';
+    }).join('');
+    const liveCounts = { coberto: coverage.cobertos.length, parcial: coverage.parciais.length, mencionado: coverage.mencionados.length, sem_destino: coverage.semDestino.length };
+    return '<section class="curriculum-page" aria-labelledby="curriculum-title"><div class="card curriculum-intro"><div><p class="eyebrow">MATRIZ CURRICULAR · VERSÃO 2027.1</p><h2 id="curriculum-title">Currículo Priorizado de Matemática de São Paulo</h2><p>Base oficial estruturada para os sete segmentos, relacionada à BNCC e ao mapa de planejamento MathLab. A cobertura atual da sua Biblioteca depende de materiais com objetivos e dimensões vinculados.</p></div><button class="b ghost" type="button" data-a="downloadcurriculum">Baixar dados curriculares (JSON)</button></div>' +
+      '<div class="curriculum-stats" aria-label="Resumo da base curricular"><div class="card"><b>' + curr.objetivos.length + '</b><span>objetivos oficiais examinados</span></div><div class="card"><b>' + curr.habilidadesBncc.length + '</b><span>códigos BNCC relacionados</span></div><div class="card"><b>' + curr.objetivos.reduce((n,o)=>n+o.dimensoes.length,0) + '</b><span>dimensões observáveis autorais</span></div><div class="card"><b>' + liveCounts.coberto + ' / ' + curr.objetivos.length + '</b><span>objetivos demonstrados na Biblioteca local</span></div></div>' +
+      '<div class="card curriculum-note"><b>Como ler os estados</b><p>“Auditoria MathLab” registra a análise histórica do código no commit <code>f45927e</code> e preserva as diferenças do relatório. “Biblioteca local” conta somente materiais deste navegador vinculados por AE e por dimensão a bloco, atividade e questão/evidência. Um capítulo planejado, um nome de módulo ou um código BNCC isolado não bastam para demonstrar cobertura.</p><p>Na análise histórica: ' + (baseline.COBERTO || 0) + ' cobertos, ' + (baseline.PARCIAL || 0) + ' parciais e ' + (baseline['NÃO COBERTO'] || 0) + ' não coberto. Essa contagem usa o relatório técnico Codex; a divergência com a reconferência Antigravity fica registrada nos dados de cada AE e no documento de divergências.</p></div>' +
+      '<fieldset class="card curriculum-filter"><legend>Filtrar objetivos</legend><div class="row"><div><label for="cur-segmento">Ano ou série</label><select id="cur-segmento" data-cur-filter="segmento"><option value="">Todos os segmentos</option>' + [...years].map(([year,label])=>'<option value="'+year+'"'+(String(filter.segmento)===String(year)?' selected':'')+'>'+esc(label)+'</option>').join('') + '</select></div><div><label for="cur-bimestre">Bimestre</label><select id="cur-bimestre" data-cur-filter="bimestre"><option value="">Todos os bimestres</option>' + [1,2,3,4].map((b)=>'<option value="'+b+'"'+(String(filter.bimestre)===String(b)?' selected':'')+'>Bimestre '+b+'</option>').join('') + '</select></div><div><label for="cur-busca">Buscar por descrição, código, módulo ou dimensão</label><input id="cur-busca" type="search" data-cur-filter="busca" value="'+esc(filter.busca||'')+'" placeholder="Ex.: reta numérica, EF06MA01, nat"></div></div></fieldset>' +
+      '<p class="curriculum-results" role="status" aria-live="polite">' + visible.length + ' de ' + curr.objetivos.length + ' objetivos exibidos. Biblioteca: ' + liveCounts.coberto + ' demonstrados, ' + liveCounts.parcial + ' parciais, ' + liveCounts.mencionado + ' planejados/mencionados e ' + liveCounts.sem_destino + ' sem destino.</p>' +
+      (visible.length ? '<div class="curriculum-list">' + aeCards + '</div>' : '<div class="card"><p>Nenhum objetivo corresponde aos filtros. Limpe a busca ou escolha outro segmento.</p></div>') + '</section>';
   }
 
   /* ---------- Livro (compilador) ---------- */
@@ -966,6 +1014,14 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   const A = {
     group: (el) => { const g = GROUPS[el.dataset.g]; if (!g) return; if (!g.tabs.some((t) => t[0] === S.tab)) S.tab = g.tabs[0][0]; render(); },
     tab: (el) => { S.tab = el.dataset.t; render(); },
+    downloadcurriculum: () => {
+      const data = window.MathLabCurriculumData;
+      if (!data) { toast('A matriz curricular não foi carregada.', true); return; }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'mathlab-curriculo-sp-2027-evidencias.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
     // atalho da tela Revisar: abre a aba Apresentação já com o material aberto e leva até o cartão de vídeo
     vidabrir: () => {
       if (S.draft) S.apres.fonte = 'aberto';
@@ -1325,6 +1381,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.type === 'checkbox' || el.type === 'file') return; if (A[el.dataset.a]) A[el.dataset.a](el, e); });
   document.addEventListener('change', (e) => {
     const el = e.target;
+    if (el.dataset.curFilter && el.dataset.curFilter !== 'busca') {
+      S.curriculumFilter = S.curriculumFilter || { segmento: '', bimestre: '', busca: '' };
+      S.curriculumFilter[el.dataset.curFilter] = el.value;
+      render(); return;
+    }
     if (el.dataset.formPlan) { S.planId = el.value; render(); return; }
     if (el.dataset.form === 'contentProfile' && C.PROFILE_SECTIONS[el.value]) {
       S.form.contentProfile = el.value;
@@ -1344,6 +1405,15 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.dataset.curFilter === 'busca') {
+      const pos = el.selectionStart;
+      S.curriculumFilter = S.curriculumFilter || { segmento: '', bimestre: '', busca: '' };
+      S.curriculumFilter.busca = el.value;
+      render();
+      const search = $('#cur-busca');
+      if (search) { search.focus(); try { search.setSelectionRange(pos, pos); } catch (_) { /* input search nem sempre aceita seleção */ } }
+      return;
+    }
     if (el.dataset.libsearch) {
       const pos = el.selectionStart; S.libQuery = el.value; render();
       const inp2 = $('#libSearch'); if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }

@@ -1,1 +1,2356 @@
-{"_aviso":"Blueprint-modelo: 2 volumes, 7 segmentos (6o ao 9o ano EF + 1a a 3a serie EM = anos 6-12 no padrao do catalogo MathLab). Completar unidades/capitulos e objetivoIds reais antes de produzir.","collectionId":"mathlab-colecao","curriculoId":"curr-sp-2027","titulo":"Coleção MathLab — Matemática (modelo)","volumes":[{"segmentos":[{"ano":6,"segmentoId":"seg-6ano","unidades":[{"capitulos":[{"avaliacoes":["avaliacao-formativa-u01"],"chapterId":"mathlab-colecao:v1:u01:c01","conceitosEstruturantes":["(preencher)"],"criterioConclusao":"Objetivos do capitulo cobertos (bloco+atividade+evidencia) e revisao humana com hash atual.","integracaoMathlab":["nat"],"objetivoIds":["OBJ-001"],"preRequisitos":[],"progressaoConceitual":"(preencher: conceito cotidiano -> conceito cientifico)","retomadasPlanejadas":["(preencher)"],"status":"planejado","titulo":"(modelo) Capítulo 1"}],"titulo":"(modelo) Unidade 1","unitId":"mathlab-colecao:v1:u01"}]},{"ano":7,"segmentoId":"seg-7ano","unidades":[]},{"ano":8,"segmentoId":"seg-8ano","unidades":[]},{"ano":9,"segmentoId":"seg-9ano","unidades":[]}],"titulo":"Volume 1 — Ensino Fundamental (anos finais)","volumeId":"v1"},{"segmentos":[{"ano":10,"segmentoId":"seg-1em","unidades":[]},{"ano":11,"segmentoId":"seg-2em","unidades":[]},{"ano":12,"segmentoId":"seg-3em","unidades":[]}],"titulo":"Volume 2 — Ensino Médio","volumeId":"v2"}]}
+{
+  "collectionId": "mathlab-colecao",
+  "curriculoId": "curr-sp-2027",
+  "titulo": "Mapa curricular MathLab — referência de planejamento, não coleção concluída",
+  "volumes": [
+    {
+      "volumeId": "v1",
+      "titulo": "Volume I — Ensino Fundamental, anos finais",
+      "segmentos": [
+        {
+          "segmentoId": "seg-6",
+          "ano": 6,
+          "titulo": "6º ano EF",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a6:b1",
+              "titulo": "Bimestre 1 — 6º ano EF",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b1:obj-001",
+                  "titulo": "AE 001 — Compor e decompor números naturais de diferentes ordens, reconhecendo as características do sistema de numeração decimal.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-001"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "nat"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Composição de naturais por ordens e classes",
+                    "Decomposição aditiva/multiplicativa e leitura do valor posicional"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b1:obj-002",
+                  "titulo": "AE 002 — Comparar e ordenar números naturais de diferentes ordens, utilizando, inclusive, a reta numérica como suporte.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-002"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "nat"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Comparação e ordenação de naturais",
+                    "Localização e justificação da ordem na reta numérica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b1:obj-003",
+                  "titulo": "AE 003 — Resolver problemas envolvendo as quatro operações fundamentais com números naturais, por meio de estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-003"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "adsub",
+                    "muldiv",
+                    "expr"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q2",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Escolha de estratégia para resolver problemas",
+                    "Execução e validação das quatro operações com naturais"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a6:b2",
+              "titulo": "Bimestre 2 — 6º ano EF",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b2:obj-004",
+                  "titulo": "AE 004 — Representar frações associadas às ideias de partes de inteiros, reconhecendo frações equivalentes.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-004"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Representação parte-todo",
+                    "Identificação e produção de frações equivalentes"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b2:obj-005",
+                  "titulo": "AE 005 — Comparar e ordenar frações associadas à ideia de partes de inteiros, utilizando, inclusive, equivalência, representações visuais e a reta numérica como suporte.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-005"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Comparação de frações por equivalência ou representação visual",
+                    "Ordenação de frações na reta numérica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b2:obj-006",
+                  "titulo": "AE 006 — Resolver problemas envolvendo cálculo da fração de uma quantidade, cujo resultado é um número natural.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-006"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Determinação de uma fração de uma quantidade",
+                    "Verificação de que o resultado é natural no domínio proposto"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b2:obj-007",
+                  "titulo": "AE 007 — Resolver problemas que envolvam adição ou subtração de números racionais positivos na representação fracionária, por meio de estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-007"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Adição e subtração de racionais positivos fracionários",
+                    "Justificação da estratégia de cálculo"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a6:b3",
+              "titulo": "Bimestre 3 — 6º ano EF",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b3:obj-008",
+                  "titulo": "AE 008 — Reconhecer que os números racionais positivos podem ser expressos nas formas fracionária e decimal, estabelecendo relações entre essas representações.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-008"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "dec"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Conversão entre representação fracionária e decimal",
+                    "Explicação da equivalência entre representações"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b3:obj-009",
+                  "titulo": "AE 009 — Comparar e ordenar números decimais em contextos envolvendo grandezas e medidas, utilizando, inclusive, a reta numérica como suporte.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-009"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "dec",
+                    "med"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Comparação de decimais em contextos de medida",
+                    "Ordenação de decimais na reta numérica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b3:obj-010",
+                  "titulo": "AE 010 — Resolver problemas que envolvam as quatro operações fundamentais com números racionais positivos na representação decimal, por meio de estratégias diversas, em contextos envolvendo grandezas e medidas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-010"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "dec",
+                    "med",
+                    "racmul"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Seleção e execução das quatro operações com decimais",
+                    "Interpretação das unidades e validação do resultado"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a6:b4",
+              "titulo": "Bimestre 4 — 6º ano EF",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b4:obj-011",
+                  "titulo": "AE 011 — Resolver problemas de porcentagem com base na proporcionalidade, sem uso da regra de três, utilizando estratégias pessoais, cálculo mental ou calculadora.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-011"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "dec"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Interpretação de porcentagem como proporcionalidade",
+                    "Cálculo por estratégia pessoal, mental ou calculadora sem regra de três"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b4:obj-012",
+                  "titulo": "AE 012 — Classificar polígonos, considerando lados, vértices e ângulos, diferenciando os regulares dos não regulares.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-012"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "quad",
+                    "poligonos"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Classificação por lados, vértices e ângulos",
+                    "Distinção entre polígonos regulares e não regulares"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a6:b4:obj-013",
+                  "titulo": "AE 013 — Associar figuras espaciais às suas planificações, reconhecendo e quantificando seus atributos geométricos.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-013"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "solidos"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Associação entre sólido e planificação",
+                    "Reconhecimento e contagem de atributos geométricos"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "segmentoId": "seg-7",
+          "ano": 7,
+          "titulo": "7º ano EF",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a7:b1",
+              "titulo": "Bimestre 1 — 7º ano EF",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b1:obj-014",
+                  "titulo": "AE 014 — Resolver problemas que envolvam operações com números inteiros, por meio de estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-014"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "int",
+                    "sinais"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Resolução de operações com inteiros em problemas",
+                    "Justificação de sinais e estratégia de cálculo"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b1:obj-015",
+                  "titulo": "AE 015 — Comparar e ordenar números inteiros, utilizando, inclusive, a reta numérica como recurso.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-015"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "int"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Comparação e ordenação de inteiros",
+                    "Representação e interpretação na reta numérica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a7:b2",
+              "titulo": "Bimestre 2 — 7º ano EF",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b2:obj-016",
+                  "titulo": "AE 016 — Representar frações associadas às ideias de partes de inteiros, resultado da divisão, razão e operador.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-016"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "racmul",
+                    "prop"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Fração como parte-todo e quociente",
+                    "Fração como razão e como operador"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b2:obj-017",
+                  "titulo": "AE 017 — Comparar e ordenar números racionais, nas representações decimal e fracionária, em diferentes contextos, e associá-los a pontos da reta numérica.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-017"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "dec",
+                    "int"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Comparação de racionais nas formas decimal e fracionária",
+                    "Associação de valores a pontos da reta numérica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b2:obj-018",
+                  "titulo": "AE 018 — Resolver problemas envolvendo as quatro operações fundamentais com frações, por meio de estratégias diversas de cálculo.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-018"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "racmul"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Seleção e execução das quatro operações com frações",
+                    "Verificação do resultado em situação-problema"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b2:obj-019",
+                  "titulo": "AE 019 — Resolver problemas envolvendo as quatro operações fundamentais com números racionais nas formas fracionária e decimal, estabelecendo relações entre essas representações.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-019"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "dec",
+                    "racmul"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Operações com racionais em formas fracionária e decimal",
+                    "Conversão e escolha de representação adequada"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a7:b3",
+              "titulo": "Bimestre 3 — 7º ano EF",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b3:obj-020",
+                  "titulo": "AE 020 — Representar a relação entre duas grandezas, por meio de letras e símbolos, diferenciando variáveis de incógnitas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-020"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "alg",
+                    "eq"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Representação de dependência entre grandezas por letras",
+                    "Distinção entre variável e incógnita em contexto"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b3:obj-021",
+                  "titulo": "AE 021 — Resolver problemas representados por equações polinomiais do 1º grau, utilizando as propriedades da igualdade.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-021"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "eq",
+                    "balanca"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q5",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situação por equação do 1º grau",
+                    "Resolução preservando a igualdade e interpretação da solução"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a7:b4",
+              "titulo": "Bimestre 4 — 7º ano EF",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b4:obj-022",
+                  "titulo": "AE 022 — Resolver problemas que envolvem variação de proporcionalidade direta entre duas grandezas, inclusive cálculos de porcentagem, por meio de estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-022"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "prop"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação de variação diretamente proporcional",
+                    "Resolução de problemas percentuais por estratégias diversas"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a7:b4:obj-023",
+                  "titulo": "AE 023 — Resolver problemas de cálculo de medida de área de figuras planas que podem ser decompostas por quadrados, retângulos e/ou triângulos, utilizando a equivalência entre áreas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-023"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "area"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Decomposição de figuras em formas conhecidas",
+                    "Cálculo e composição de áreas por equivalência"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "segmentoId": "seg-8",
+          "ano": 8,
+          "titulo": "8º ano EF",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a8:b1",
+              "titulo": "Bimestre 1 — 8º ano EF",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b1:obj-024",
+                  "titulo": "AE 024 — Resolver problemas que envolvam cálculos com números racionais, inclusive potências de expoentes inteiros, utilizando propriedades operatórias.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-024"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "pot",
+                    "dizimas",
+                    "racmul",
+                    "radicais"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Operações com racionais e propriedades",
+                    "Potências de expoente inteiro e uso das propriedades"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b1:obj-025",
+                  "titulo": "AE 025 — Resolver problemas que envolvem radiciação com números racionais, usando a relação entre potenciação e radiciação.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-025"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "pot",
+                    "radicais"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Reconhecimento da relação potência-raiz",
+                    "Cálculo e interpretação de raízes de números racionais"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a8:b2",
+              "titulo": "Bimestre 2 — 8º ano EF",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b2:obj-026",
+                  "titulo": "AE 026 — Calcular o valor numérico de expressões algébricas, utilizando as propriedades das operações.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-026"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "alg",
+                    "equiv",
+                    "notaveis"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Substituição de valores em expressões algébricas",
+                    "Aplicação das propriedades operatórias e cálculo"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b2:obj-027",
+                  "titulo": "AE 027 — Resolver situações-problema que possam ser representadas por equações do 1º grau e/ou sistemas lineares.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-027"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "sist",
+                    "eq"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situações por equações de 1º grau",
+                    "Modelagem e resolução por sistemas lineares"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a8:b3",
+              "titulo": "Bimestre 3 — 8º ano EF",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b3:obj-028",
+                  "titulo": "AE 028 — Resolver problemas que envolvem medidas de área de figuras geométricas, utilizando, inclusive, expressões de cálculo e representações no plano cartesiano.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-028"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "area",
+                    "cart"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Seleção e aplicação de expressões de área",
+                    "Representação e leitura da área no plano cartesiano"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b3:obj-029",
+                  "titulo": "AE 029 — Resolver problemas que envolvem o cálculo do volume de recipiente cujo formato é o de um bloco retangular.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-029"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "volume",
+                    "med"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação das três dimensões do bloco retangular",
+                    "Cálculo e interpretação do volume em unidades cúbicas"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a8:b4",
+              "titulo": "Bimestre 4 — 8º ano EF",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b4:obj-030",
+                  "titulo": "AE 030 — Analisar dados apresentados em gráficos e tabelas utilizando, inclusive, média aritmética.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-030"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "lergraf",
+                    "graficos",
+                    "prob"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura e comparação de dados em tabelas e gráficos",
+                    "Cálculo e interpretação da média aritmética"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b4:obj-031",
+                  "titulo": "AE 031 — Resolver problemas que envolvam a variação entre duas grandezas, direta ou inversamente proporcionais, por meio de estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-031"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "prop",
+                    "grandezas"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação de grandezas diretamente proporcionais",
+                    "Identificação e resolução de relações inversamente proporcionais"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a8:b4:obj-032",
+                  "titulo": "AE 032 — Resolver problemas envolvendo porcentagem, com acréscimo e decréscimo simples, utilizando cálculo mental, regra de três e calculadora.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-032"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "juros",
+                    "dec"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Cálculo de acréscimo percentual simples",
+                    "Cálculo de decréscimo percentual simples e comparação de estratégias"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "segmentoId": "seg-9",
+          "ano": 9,
+          "titulo": "9º ano EF",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a9:b1",
+              "titulo": "Bimestre 1 — 9º ano EF",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b1:obj-033",
+                  "titulo": "AE 033 — Resolver problemas envolvendo cálculos com números racionais, utilizando as propriedades operatórias.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-033"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "racmul",
+                    "fra",
+                    "dec"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Aplicação de propriedades nas operações com racionais",
+                    "Verificação de equivalência e validade do resultado"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a9:b2",
+              "titulo": "Bimestre 2 — 9º ano EF",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b2:obj-034",
+                  "titulo": "AE 034 — Reconhecer e representar o deslocamento e movimentação de pessoas e objetos utilizando malhas quadriculadas, mapas, croquis, vistas aéreas, entre outros.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-034"
+                  ],
+                  "modulosMathLabRelacionados": [],
+                  "referenciasDeGrupoLegadas": [],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura de direção, posição e deslocamento em malha/mapa/croqui",
+                    "Descrição ou execução de trajetos em vista aérea com referência espacial"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b2:obj-035",
+                  "titulo": "AE 035 — Representar pontos no plano por meio de coordenadas cartesianas, utilizando essa noção para representar deslocamentos e determinar perímetros de polígonos.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-035"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "cart"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Localização e representação de pontos por coordenadas cartesianas",
+                    "Composição de deslocamentos e determinação de perímetro de polígonos"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b2:obj-036",
+                  "titulo": "AE 036 — Resolver problemas que envolvam relações de proporcionalidade, inclusive escalas, porcentagem e ampliações e/ou reduções proporcionais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-036"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "prop",
+                    "semelhanca",
+                    "juros"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G3/Q1–Q5"
+                  ],
+                  "bimestres": [
+                    2,
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Uso de escala e razão de proporcionalidade",
+                    "Resolução de porcentagem e ampliação/redução proporcional"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a9:b3",
+              "titulo": "Bimestre 3 — 9º ano EF",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b3:obj-037",
+                  "titulo": "AE 037 — Analisar informações apresentadas em tabelas e gráficos, para resolver problemas e, inclusive, identificar elementos que podem induzir, às vezes propositadamente, erros de leitura.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-037"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "graficos",
+                    "lergraf"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura crítica de tabelas e gráficos",
+                    "Identificação de escalas ou escolhas visuais que induzem erro de leitura"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b3:obj-038",
+                  "titulo": "AE 038 — Representar a relação entre duas grandezas por meio de expressões algébricas, calculando o seu valor numérico.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-038"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "alg",
+                    "equiv",
+                    "func"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3,
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Representação algébrica da relação entre duas grandezas",
+                    "Cálculo e interpretação do valor numérico da expressão"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a9:b4",
+              "titulo": "Bimestre 4 — 9º ano EF",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a9:b4:obj-039",
+                  "titulo": "AE 039 — Resolver problemas que possam ser representados por equações polinomiais, por meio de estratégias pessoais diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-039"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "eq",
+                    "eq2",
+                    "balanca"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q5"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de problema por equação polinomial",
+                    "Resolução e validação da solução em contexto"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "volumeId": "v2",
+      "titulo": "Volume II — Ensino Médio",
+      "segmentos": [
+        {
+          "segmentoId": "seg-10",
+          "ano": 10,
+          "titulo": "1ª série EM",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a10:b1",
+              "titulo": "Bimestre 1 — 1ª série EM",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b1:obj-040",
+                  "titulo": "AE 040 — Utilizar operações com números racionais em suas diferentes representações para resolver situações-problema envolvendo grandezas e medidas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-040"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "dec",
+                    "racmul",
+                    "med"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Operações com racionais em representações distintas",
+                    "Conversões de unidades e validação de grandezas/medidas"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b1:obj-041",
+                  "titulo": "AE 041 — Investigar os processos de cálculo envolvidos na determinação de taxas, índices socioeconômicos, fenômenos científicos e situações do cotidiano que possam ser modelados por expressões algébricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-041"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "matfin",
+                    "financ",
+                    "grandezas"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Investigação do processo de cálculo de taxas e índices",
+                    "Modelagem algébrica e interpretação crítica do resultado"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b1:obj-043",
+                  "titulo": "AE 043 — Resolver situações-problema que possam ser modeladas por funções polinomiais de 1º grau, resolvendo equações e usando representações algébricas e geométricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-043"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcafim"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1,
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situação por função polinomial de 1º grau",
+                    "Resolução de equação e articulação algébrica/geometria cartesiana"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a10:b2",
+              "titulo": "Bimestre 2 — 1ª série EM",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b2:obj-042",
+                  "titulo": "AE 042 — Reconhecer as funções como relações de dependência unívoca entre duas variáveis, identificando as relações entre duas grandezas, em situações econômicas, sociais e das Ciências da Natureza.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-042"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcconc",
+                    "funcafim",
+                    "funcquad",
+                    "funcexp"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação de relação funcional unívoca",
+                    "Relacionamento de grandezas em contexto social, econômico ou científico"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a10:b3",
+              "titulo": "Bimestre 3 — 1ª série EM",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b3:obj-044",
+                  "titulo": "AE 044 — Resolver situações-problema que possam ser modeladas por funções polinomiais de 2º grau, resolvendo equações e usando representações algébricas e geométricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-044"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcquad"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situação por função polinomial de 2º grau",
+                    "Resolução e articulação das representações algébrica e gráfica"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b3:obj-045",
+                  "titulo": "AE 045 — Resolver problemas de otimização envolvendo funções quadráticas, relacionando representações algébricas e geométricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-045"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcquad"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação da variável a otimizar e das restrições",
+                    "Determinação e interpretação de máximo/mínimo da função quadrática"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a10:b4",
+              "titulo": "Bimestre 4 — 1ª série EM",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b4:obj-046",
+                  "titulo": "AE 046 — Analisar informações apresentadas em tabelas e gráficos, para resolver problemas e realizar inferências.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-046"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "graficos",
+                    "lergraf",
+                    "freqbox"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura de informações em tabelas e gráficos",
+                    "Inferência sustentada por dados e limites da representação"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b4:obj-047",
+                  "titulo": "AE 047 — Resolver problemas que envolvem grandezas determinadas pela razão ou pelo produto de outras, aplicando relações de proporcionalidade.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-047"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "grandezas",
+                    "prop",
+                    "regra3c"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação das grandezas relacionadas por razão ou produto",
+                    "Aplicação de proporcionalidade e interpretação das unidades"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a10:b4:obj-048",
+                  "titulo": "AE 048 — Resolver problemas geométricos que envolvem o Teorema de Pitágoras.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-048"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "pit"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q2",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação dos lados pertinentes e do triângulo retângulo",
+                    "Aplicação do Teorema de Pitágoras e interpretação do resultado"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "segmentoId": "seg-11",
+          "ano": 11,
+          "titulo": "2ª série EM",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a11:b1",
+              "titulo": "Bimestre 1 — 2ª série EM",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b1:obj-049",
+                  "titulo": "AE 049 — Utilizar a notação científica para representar medidas e resolver problemas que empregam unidades de medida de diferentes grandezas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-049"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "notcient",
+                    "med"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Representação de medidas em notação científica",
+                    "Uso da notação e de unidades em problema contextualizado"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b1:obj-050",
+                  "titulo": "AE 050 — Modelar problemas que possam ser representados por equações polinomiais do 1º e 2º graus, em situações econômicas, sociais e das Ciências da Natureza.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-050"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "eq",
+                    "eq2",
+                    "funcafim",
+                    "funcquad"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situações por equações polinomiais de 1º grau",
+                    "Modelagem de situações por equações polinomiais de 2º grau"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b1:obj-051",
+                  "titulo": "AE 051 — Resolver situações-problema que possam ser modeladas por funções exponenciais, resolvendo equações e utilizando as representações algébricas e geométricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-051"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcexp",
+                    "eqexplog"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1,
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de crescimento/decrescimento por função exponencial",
+                    "Resolução de equações e interpretação das representações"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a11:b2",
+              "titulo": "Bimestre 2 — 2ª série EM",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b2:obj-052",
+                  "titulo": "AE 052 — Resolver situações-problema que envolvam cálculos com logaritmo.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-052"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "log",
+                    "funclog",
+                    "eqexplog"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Aplicação de definições e propriedades de logaritmos",
+                    "Cálculo e validação do resultado no domínio"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b2:obj-053",
+                  "titulo": "AE 053 — Reconhecer padrões e regularidades, realizando inferências para resolver situações-problema.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-053"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "sequencias",
+                    "pa",
+                    "pg"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação de padrões e regularidades",
+                    "Formulação de inferência e uso para resolver problema"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a11:b3",
+              "titulo": "Bimestre 3 — 2ª série EM",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b3:obj-054",
+                  "titulo": "AE 054 — Resolver situações-problema que envolvam progressões aritméticas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-054"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "pa"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação da razão constante de uma PA",
+                    "Determinação de termos/soma e interpretação em situação-problema"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b3:obj-055",
+                  "titulo": "AE 055 — Resolver situações-problema que envolvam progressões geométricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-055"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "pg"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação da razão constante de uma PG",
+                    "Determinação de termos/soma e interpretação em situação-problema"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b3:obj-056",
+                  "titulo": "AE 056 — Resolver problemas que envolvam a aplicação de razões trigonométricas (seno, cosseno e tangente).",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-056"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "trigret"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação dos lados e ângulo de referência em triângulo retângulo",
+                    "Aplicação e interpretação de seno, cosseno e tangente"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a11:b4",
+              "titulo": "Bimestre 4 — 2ª série EM",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b4:obj-057",
+                  "titulo": "AE 057 — Empregar diferentes métodos para a obtenção da medida da área de uma superfície e deduzir expressões de cálculo para aplicá-las em situações reais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-057"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "area",
+                    "geoesp"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Obtenção de área por decomposição, comparação ou rearranjo",
+                    "Dedução de expressão geral e aplicação em situação real"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b4:obj-058",
+                  "titulo": "AE 058 — Reconhecer vistas de sólidos e localizações e movimentações no plano e no espaço, inclusive projeções ortogonais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-058"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "vistas",
+                    "cart"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Reconhecimento de vistas e projeções ortogonais",
+                    "Descrição de localização e movimentação no plano e no espaço"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a11:b4:obj-059",
+                  "titulo": "AE 059 — Resolver problemas que envolvem o cálculo de áreas totais e de volumes de prismas, pirâmides, cilindros e cones em situações reais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-059"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "geoesp",
+                    "troncos"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Seleção de fórmulas para área total e volume do sólido",
+                    "Resolução e interpretação contextualizada com unidades"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "segmentoId": "seg-12",
+          "ano": 12,
+          "titulo": "3ª série EM",
+          "unidades": [
+            {
+              "unitId": "mathlab-colecao:v1:a12:b1",
+              "titulo": "Bimestre 1 — 3ª série EM",
+              "bimestre": 1,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b1:obj-060",
+                  "titulo": "AE 060 — Utilizar operações com números racionais em suas diferentes representações para resolver situações-problema envolvendo grandezas e medidas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-060"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "fra",
+                    "dec",
+                    "racmul",
+                    "med"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Operações com racionais em representações distintas",
+                    "Conversões de unidades e validação de grandezas/medidas"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b1:obj-061",
+                  "titulo": "AE 061 — Investigar os processos de cálculo envolvidos na determinação de taxas, índices socioeconômicos, fenômenos científicos e situações do cotidiano que possam ser modelados por expressões algébricas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-061"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "matfin",
+                    "financ",
+                    "grandezas"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Investigação dos procedimentos para taxas e índices",
+                    "Modelagem algébrica, interpretação e argumentação baseada em dados"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b1:obj-062",
+                  "titulo": "AE 062 — Modelar problemas que possam ser representados por equações polinomiais do 1º e 2º graus, em situações econômicas, sociais e das Ciências da Natureza.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-062"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "eq",
+                    "eq2",
+                    "funcafim",
+                    "funcquad"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    1
+                  ],
+                  "conceitosEstruturantes": [
+                    "Modelagem de situação por equação polinomial de 1º grau",
+                    "Modelagem de situação por equação polinomial de 2º grau e validação"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a12:b2",
+              "titulo": "Bimestre 2 — 3ª série EM",
+              "bimestre": 2,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b2:obj-063",
+                  "titulo": "AE 063 — Resolver problemas que envolvam relações de proporcionalidade, inclusive escalas, porcentagem e ampliações e/ou reduções proporcionais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-063"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "prop",
+                    "semelhanca",
+                    "juros",
+                    "regra3c"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G3/Q1–Q5"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Uso de escalas e relações proporcionais",
+                    "Resolução de porcentagem, ampliação e redução proporcional"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b2:obj-064",
+                  "titulo": "AE 064 — Reconhecer vistas de sólidos e localizações e movimentações no plano e no espaço, inclusive projeções ortogonais.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-064"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "vistas",
+                    "cart"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura de vistas e projeções ortogonais de sólidos",
+                    "Descrição de localização e movimentos no plano e no espaço"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b2:obj-065",
+                  "titulo": "AE 065 — Analisar informações apresentadas em tabelas e gráficos, para resolver problemas e realizar inferências.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-065"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "graficos",
+                    "lergraf",
+                    "freqbox"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4",
+                    "G1/Q1–Q3",
+                    "G2/Q1–Q3",
+                    "G3/Q1–Q3"
+                  ],
+                  "bimestres": [
+                    2
+                  ],
+                  "conceitosEstruturantes": [
+                    "Leitura de tabelas e gráficos",
+                    "Inferência justificada e avaliação dos limites dos dados"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a12:b3",
+              "titulo": "Bimestre 3 — 3ª série EM",
+              "bimestre": 3,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b3:obj-066",
+                  "titulo": "AE 066 — Resolver problemas que envolvem cálculo e interpretação das medidas de tendência central e de dispersão.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-066"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "estatdisp",
+                    "freqbox"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Cálculo de medidas de tendência central",
+                    "Cálculo e interpretação de medidas de dispersão"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b3:obj-067",
+                  "titulo": "AE 067 — Resolver problemas de contagem envolvendo agrupamentos ordenados ou não de elementos, recorrendo a estratégias diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-067"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "combinatoria",
+                    "contagem"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3
+                  ],
+                  "conceitosEstruturantes": [
+                    "Contagem de agrupamentos ordenados",
+                    "Contagem de agrupamentos não ordenados e escolha de estratégia"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                },
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b3:obj-068",
+                  "titulo": "AE 068 — Resolver problemas de probabilidade, por meio de estratégias pessoais diversas.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-068"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "prob",
+                    "probcond",
+                    "probuniao",
+                    "probexp"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    3,
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Definição do espaço amostral e do evento",
+                    "Cálculo e interpretação da probabilidade por estratégia justificável"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            },
+            {
+              "unitId": "mathlab-colecao:v1:a12:b4",
+              "titulo": "Bimestre 4 — 3ª série EM",
+              "bimestre": 4,
+              "capitulos": [
+                {
+                  "chapterId": "mathlab-colecao:v1:a12:b4:obj-069",
+                  "titulo": "AE 069 — Reconhecer as funções como relações de dependência unívoca entre duas variáveis, identificando as relações entre duas grandezas, em situações econômicas, sociais e das Ciências da Natureza.",
+                  "status": "planejado",
+                  "objetivoIds": [
+                    "OBJ-069"
+                  ],
+                  "modulosMathLabRelacionados": [
+                    "funcconc",
+                    "funcafim",
+                    "funcquad",
+                    "funcexp"
+                  ],
+                  "referenciasDeGrupoLegadas": [
+                    "G1/Q1–Q4",
+                    "G2/Q1–Q4",
+                    "G3/Q1–Q4"
+                  ],
+                  "bimestres": [
+                    4
+                  ],
+                  "conceitosEstruturantes": [
+                    "Identificação de relação funcional unívoca",
+                    "Relacionamento de grandezas em contexto econômico, social ou científico"
+                  ],
+                  "progressaoConceitual": "A sequência de mediação e as atividades desta aprendizagem ainda devem ser elaboradas e revisadas por professor.",
+                  "criterioConclusao": "Não concluir até mapear cada dimensão observável a conceito, atividade, grupo de questões/evidência e revisão humana.",
+                  "preRequisitos": [],
+                  "retomadasPlanejadas": [],
+                  "avaliacoes": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
