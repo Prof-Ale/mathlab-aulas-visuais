@@ -124,3 +124,10 @@ test('crosswalk: material que usa AE pendente recebe pendência e não conta com
   assert.ok(uso.some((x) => x.regra === 'CRW21'));
   assert.equal(Cur.usoDeCorrespondencias(crosswalk, ['OBJ-001']).length, 0);
 });
+
+test('registro CSV das 69 AEs segue o JSON (fonte única)', () => {
+  const r = require('node:child_process').spawnSync(process.execPath, [path.join(root, 'tools/exportar-registro-csv.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const csv = fs.readFileSync(path.join(root, 'data/curriculo/REGISTRO_CURRICULAR_SP_MATEMATICA_2027_v1.0.csv'), 'utf8');
+  assert.equal(csv.trim().split('\n').length, curriculum.objetivos.length + 1);
+});
