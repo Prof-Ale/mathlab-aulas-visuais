@@ -90,16 +90,19 @@ test('pacote piloto preserva rastreabilidade, DUA e pareamento após normalizaç
 /* ---- Correspondência entre rótulos AE da sequência e o cadastro ---- */
 const crosswalk = require('../data/curriculo/crosswalk-sequencias-2027.json');
 
-test('crosswalk real: sem bloqueantes, cinco pendências e duas divergências normativas', () => {
+test('crosswalk real: sem bloqueantes, uma pendência e duas divergências normativas', () => {
   const a = Cur.validateCrosswalk(curriculum, crosswalk);
   assert.equal(a.filter((x) => x.nivel === 'bloqueante').length, 0);
-  assert.equal(a.filter((x) => x.regra === 'CRW05').length, 5);
+  assert.equal(a.filter((x) => x.regra === 'CRW05').length, 1);
   assert.equal(a.filter((x) => x.regra === 'CRW06').length, 2);
   assert.equal(curriculum.versaoCurricular, crosswalk.versaoCurricular);
 });
 
-test('crosswalk: nenhuma linha vem confirmada sem revisão do professor', () => {
-  crosswalk.correspondencias.forEach((c) => { assert.notEqual(c.mappingStatus, 'CONFIRMED'); assert.equal(c.reviewedBy, null); });
+test('crosswalk: confirmadas têm revisor e data; a retomada da p. 82 segue pendente', () => {
+  crosswalk.correspondencias.forEach((c) => {
+    if (c.id === 'CW-002') { assert.equal(c.mappingStatus, 'PENDING_REVIEW'); assert.equal(c.reviewedBy, null); }
+    else { assert.equal(c.mappingStatus, 'CONFIRMED'); assert.ok(c.reviewedBy && c.reviewDate); }
+  });
 });
 
 test('crosswalk: preserva o rótulo impresso e o código literal da síntese', () => {
@@ -111,7 +114,7 @@ test('crosswalk: preserva o rótulo impresso e o código literal da síntese', (
 
 test('crosswalk: confirmação sem revisor, id inexistente e rótulo errado bloqueiam', () => {
   const ruim = JSON.parse(JSON.stringify(crosswalk));
-  ruim.correspondencias[0].mappingStatus = 'CONFIRMED';
+  ruim.correspondencias[0].reviewedBy = null;
   ruim.correspondencias[1].mappedAEId = 'OBJ-999';
   ruim.correspondencias[2].mappedAELabel = 'AE9';
   const regras = Cur.validateCrosswalk(curriculum, ruim).filter((x) => x.nivel === 'bloqueante').map((x) => x.regra);
@@ -120,7 +123,9 @@ test('crosswalk: confirmação sem revisor, id inexistente e rótulo errado bloq
 
 test('crosswalk: material que usa AE pendente recebe pendência e não conta como validado', () => {
   const uso = Cur.usoDeCorrespondencias(crosswalk, ['OBJ-064', 'OBJ-001']);
-  assert.ok(uso.some((x) => x.regra === 'CRW20' && x.onde === 'objetivos.OBJ-064'));
+  assert.ok(uso.some((x) => x.regra === 'CRW21'));
+  assert.ok(Cur.usoDeCorrespondencias(crosswalk, ['OBJ-060']).some((x) => x.regra === 'CRW20'));
+  assert.ok(!uso.some((x) => x.regra === 'CRW20'));
   assert.ok(uso.some((x) => x.regra === 'CRW21'));
   assert.equal(Cur.usoDeCorrespondencias(crosswalk, ['OBJ-001']).length, 0);
 });
