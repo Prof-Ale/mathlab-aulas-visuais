@@ -1,1 +1,261 @@
-{"$id":"urn:mathlab:curriculo:v1","$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"description":"Currículo oficial estruturado. verificado:true só após conferência contra o documento oficial.","properties":{"curriculoId":{"minLength":3,"type":"string"},"fonte":{"additionalProperties":false,"properties":{"acessadoEm":{"type":"string"},"documento":{"type":"string"},"observacao":{"type":"string"},"url":{"type":"string"}},"required":["documento"],"type":"object"},"habilidadesBncc":{"items":{"additionalProperties":false,"properties":{"codigo":{"pattern":"^(EF|EM)[0-9]{2}[A-Z]{2}[0-9]{2}$","type":"string"},"descricao":{"type":"string"},"verificado":{"type":"boolean"}},"required":["codigo","descricao","verificado"],"type":"object"},"type":"array"},"objetivos":{"items":{"additionalProperties":false,"properties":{"ano":{"maximum":12,"minimum":1,"type":"integer"},"bimestre":{"maximum":4,"minimum":1,"type":"integer"},"bnccCodigos":{"items":{"type":"string"},"type":"array"},"codigoOficial":{"type":"string"},"descricao":{"minLength":5,"type":"string"},"id":{"pattern":"^OBJ-[0-9]{3,}$","type":"string"},"paginaOrigem":{"type":["integer","null"]},"preRequisitos":{"items":{"type":"string"},"type":"array"},"verificado":{"type":"boolean"}},"required":["id","descricao","verificado"],"type":"object"},"type":"array"},"versao":{"minLength":1,"type":"string"}},"required":["curriculoId","versao","fonte","objetivos","habilidadesBncc"],"title":"MathLab — Base curricular versionada v1","type":"object"}
+{
+  "$id": "urn:mathlab:curriculo:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Currículo oficial estruturado. verificado:true só após conferência contra o documento oficial.",
+  "properties": {
+    "curriculoId": {
+      "minLength": 3,
+      "type": "string"
+    },
+    "fonte": {
+      "additionalProperties": false,
+      "properties": {
+        "acessadoEm": {
+          "type": "string"
+        },
+        "documento": {
+          "type": "string"
+        },
+        "observacao": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "curriculoPriorizadoArquivo": {
+          "type": "string"
+        },
+        "bnccArquivo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "documento"
+      ],
+      "type": "object"
+    },
+    "habilidadesBncc": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "codigo": {
+            "pattern": "^(EF[0-9]{2}[A-Z]{2}[0-9]{2}[A-Z]?|EM13[A-Z]{3}[0-9]{3})$",
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "verificado": {
+            "type": "boolean"
+          },
+          "paginaPdf": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao",
+          "verificado"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "objetivos": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "ano": {
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "bimestre": {
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "bnccCodigos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "codigoOficial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "descricao": {
+            "minLength": 5,
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^OBJ-[0-9]{3,}$",
+            "type": "string"
+          },
+          "paginaOrigem": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "preRequisitos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "verificado": {
+            "type": "boolean"
+          },
+          "localizador": {
+            "type": "string"
+          },
+          "codigoOficialAusente": {
+            "type": "boolean"
+          },
+          "codigoOficialStatus": {
+            "enum": [
+              "publicado",
+              "nao_publicado_na_fonte_consultada"
+            ],
+            "type": "string"
+          },
+          "etapa": {
+            "enum": [
+              "Ensino Fundamental — Anos Finais",
+              "Ensino Médio"
+            ],
+            "type": "string"
+          },
+          "serie": {
+            "maximum": 3,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bimestres": {
+            "items": {
+              "maximum": 4,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array"
+          },
+          "dimensoes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "minLength": 3,
+                  "type": "string"
+                },
+                "descricao": {
+                  "minLength": 5,
+                  "type": "string"
+                },
+                "evidenciaEsperada": {
+                  "minLength": 5,
+                  "type": "string"
+                },
+                "natureza": {
+                  "const": "desdobramento_observavel_autoral",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "descricao",
+                "evidenciaEsperada",
+                "natureza"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "evidenciasBaselineMathLab": {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "COBERTO",
+                  "PARCIAL",
+                  "NÃO COBERTO",
+                  "PENDENTE DE VERIFICAÇÃO"
+                ],
+                "type": "string"
+              },
+              "commitAuditado": {
+                "type": "string"
+              },
+              "modulos": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "referenciasDeGrupoLegadas": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "grupoNativoEstavelDisponivelNoCommitAuditado": {
+                "type": "boolean"
+              },
+              "simulador": {
+                "type": "string"
+              },
+              "competencias": {
+                "type": "string"
+              },
+              "lacunaEJustificativa": {
+                "type": "string"
+              },
+              "observacao": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "commitAuditado",
+              "modulos",
+              "referenciasDeGrupoLegadas",
+              "grupoNativoEstavelDisponivelNoCommitAuditado"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "descricao",
+          "verificado"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "versao": {
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "curriculoId",
+    "versao",
+    "fonte",
+    "objetivos",
+    "habilidadesBncc"
+  ],
+  "title": "MathLab — Base curricular versionada v1",
+  "type": "object"
+}

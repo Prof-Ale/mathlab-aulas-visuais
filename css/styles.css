@@ -270,3 +270,38 @@ details.personalizar[open]>summary::after{content:"Recolher"}
 .cr-cta{border-top:1px solid var(--line);padding-top:18px;margin-top:8px}
 button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 @media(max-width:700px){.cr-steps,.cr-ex-grid{grid-template-columns:1fr}}
+
+/* Currículo 2027: matriz filtrável, legível e responsiva. */
+.curriculum-page{display:grid;gap:14px}
+.curriculum-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.curriculum-intro h2{margin:.1rem 0 .45rem}
+.curriculum-intro p{max-width:75ch;margin:.25rem 0}
+.eyebrow{font-size:.75rem;font-weight:900;letter-spacing:.09em;color:var(--mut);margin:0}
+.curriculum-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.curriculum-stats .card{display:flex;flex-direction:column;gap:2px;padding:14px}
+.curriculum-stats b{font:700 1.55rem "Fredoka","Nunito",sans-serif;color:var(--navy)}
+:root[data-theme="dark"] .curriculum-stats b{color:var(--gold)}
+.curriculum-stats span{font-size:.86rem;color:var(--mut)}
+.curriculum-note{border-left:4px solid var(--gold)}
+.curriculum-note p{margin:.5rem 0 0;max-width:100ch}
+.curriculum-filter{min-width:0;margin:0}
+.curriculum-filter legend{font-weight:900;padding:0 6px}
+.curriculum-filter .row{margin-top:4px}
+.curriculum-filter input,.curriculum-filter select{min-height:44px}
+.curriculum-results{margin:0;font-weight:800;color:var(--ink2)}
+.curriculum-list{display:grid;gap:12px}
+.ae-card{border-left:4px solid var(--line-strong)}
+.ae-card h3{font-size:1.05rem;line-height:1.45;margin:12px 0 5px}
+.ae-heading{display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap}
+.ae-heading .pill{white-space:normal}
+.ae-subsection{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.ae-subsection ul{margin:6px 0 0;padding-left:1.35rem}
+.ae-subsection li{margin:5px 0}
+.ae-subsection .muted{display:block;font-size:.84rem}
+.ae-evidence{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.ae-evidence summary{cursor:pointer;padding:12px 14px;min-height:44px;font-weight:800}
+.ae-evidence dl{display:grid;grid-template-columns:minmax(115px, .3fr) minmax(0, 1fr);gap:8px 12px;padding:0 14px 14px;margin:0;font-size:.9rem}
+.ae-evidence dt{font-weight:900;color:var(--ink2)}
+.ae-evidence dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:760px){.curriculum-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-intro .b{width:100%}}
+@media(max-width:480px){.curriculum-stats{grid-template-columns:1fr 1fr}.ae-evidence dl{grid-template-columns:1fr;gap:2px}.ae-evidence dd{margin-bottom:8px}.curriculum-filter .row{display:grid;grid-template-columns:1fr}}

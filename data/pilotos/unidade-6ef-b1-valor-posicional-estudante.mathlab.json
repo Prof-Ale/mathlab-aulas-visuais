@@ -1,0 +1,118 @@
+{
+  "schema": "mathlab.material/2",
+  "contractVersion": "2.2",
+  "title": "Valor posicional: compor e decompor números naturais",
+  "discipline": "Matemática",
+  "level": "6º ano do Ensino Fundamental",
+  "topic": "Sistema de numeração decimal e valor posicional",
+  "duration": "1 aula de 50 minutos",
+  "objectives": ["Compor e decompor números naturais de diferentes ordens, reconhecendo as características do sistema de numeração decimal."],
+  "curriculum": {
+    "curriculoId": "curr-sp-2027",
+    "ano": 6,
+    "serie": null,
+    "bimestres": [1],
+    "bnccCodigos": ["EF06MA02"],
+    "objetivoIds": ["OBJ-001"],
+    "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"]
+  },
+  "editorial": {
+    "collectionId": "mathlab-colecao",
+    "volumeId": "v1",
+    "unitId": "mathlab-colecao:v1:a6:b1",
+    "chapterId": "mathlab-colecao:v1:a6:b1:obj-001",
+    "versaoUnidade": "1.0.0",
+    "destinatario": "estudante"
+  },
+  "blocks": [
+    {
+      "id": "p01-pergunta",
+      "type": "pergunta",
+      "title": "Como o lugar muda o valor?",
+      "content": "Considere os números 4.306 e 4.036. Eles usam os mesmos algarismos, mas representam a mesma quantidade? Explique o que o zero está marcando em cada escrita.",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"]
+    },
+    {
+      "id": "p02-conceito",
+      "type": "conceito",
+      "title": "O valor de posição no sistema decimal",
+      "content": "No sistema de numeração decimal, cada posição vale dez vezes a posição à sua direita. Em 4.306, o 4 representa quatro milhares, o 3 representa três centenas, o 0 marca que não há dezenas e o 6 representa seis unidades. Assim, 4.306 = 4.000 + 300 + 6. O zero conserva a posição vazia para que os outros algarismos mantenham seus valores.",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"]
+    },
+    {
+      "id": "p03-exemplo",
+      "type": "exemplo",
+      "title": "Uma composição e uma decomposição",
+      "content": "Compor: 5 milhares + 2 centenas + 0 dezenas + 8 unidades forma 5.208.\n\nDecompor: 7.041 = 7.000 + 40 + 1. A parcela 0 centenas pode ser escrita para explicitar a posição vazia: 7.000 + 0 + 40 + 1.",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"]
+    },
+    {
+      "id": "p04-atividade",
+      "type": "atividade",
+      "title": "Monte e explique",
+      "content": "1. Forme o número com 6 milhares, 3 centenas, nenhuma dezena e 9 unidades.\n2. Decomponha 8.052 em milhares, centenas, dezenas e unidades.\n3. Compare 8.052 e 8.502. Qual algarismo muda de posição e como isso altera o valor?\n\nVocê pode responder escrevendo, preenchendo um quadro de ordens ou explicando oralmente enquanto aponta as posições.",
+      "nivel": 1,
+      "criterioNivel": "Representar cada ordem e executar composição/decomposição direta antes de justificar a comparação.",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "mathlab": {
+        "moduloId": "nat",
+        "grupoIds": ["ml-qg-nat-place-value-compose-v1", "ml-qg-nat-place-value-decompose-v1"],
+        "evidenciaEsperada": "Resposta com numeral formado/decomposto e explicação do valor posicional, inclusive da posição marcada por zero."
+      },
+      "dua": {
+        "engajamento": "O estudante investiga por que a mesma sequência de algarismos pode indicar quantidades diferentes.",
+        "representacao": "O valor aparece em numeral, quadro de ordens e forma aditiva; os nomes das ordens são apresentados junto aos símbolos.",
+        "acaoExpressao": "A resposta pode ser escrita, organizada em quadro ou explicada oralmente com apoio visual.",
+        "barreirasPrevistas": ["Dificuldade para ler números com zeros em posições internas", "Sobrecarga ao alternar entre numeral e forma aditiva"],
+        "apoios": ["Quadro de ordens com milhares, centenas, dezenas e unidades", "Exemplo resolvido que explicita a posição vazia"],
+        "alternativasResposta": ["Resposta escrita", "Quadro de ordens preenchido", "Explicação oral apontando as posições"],
+        "justificativa": "As formas de resposta variam, mas todas exigem identificar a posição e o valor do algarismo; o objetivo matemático permanece o mesmo.",
+        "decisoes": [
+          { "ponto": "2.2", "barreira": "O zero pode ser lido como ausência de valor em todo o numeral, e não como marcador de uma posição vazia.", "decisao": "Apresentar o nome de cada ordem ao lado do algarismo e mostrar a posição vazia no quadro antes de escrever a forma aditiva.", "relacaoObjetivo": "O estudante continua identificando o valor posicional e compondo ou decompondo o mesmo número." },
+          { "ponto": "5.3", "barreira": "A passagem direta do numeral para a decomposição pode exigir várias decisões simultâneas.", "decisao": "Oferecer primeiro um exemplo completo, depois um quadro parcialmente preenchido e por fim uma composição sem apoio pronto.", "relacaoObjetivo": "O apoio diminui gradualmente, enquanto a evidência final exige composição e decomposição autônomas." },
+          { "ponto": "8.2", "barreira": "O estudante pode precisar de mais tempo para interpretar zeros internos antes de enfrentar a comparação.", "decisao": "Permitir escolher entre começar pela composição direta ou pela comparação de dois numerais, mantendo uma questão final sobre o valor de posição.", "relacaoObjetivo": "A escolha altera a ordem e o apoio da tarefa, mas preserva a verificação do sistema decimal e do valor posicional." }
+        ],
+        "revisaoProfessor": null
+      }
+    },
+    {
+      "id": "p05-clinica-erro",
+      "type": "erros_comuns",
+      "title": "Se o zero for ignorado",
+      "content": "Se 8.052 for registrado como 852, peça ao estudante que leia em voz alta cada coluna do quadro de ordens. Compare 8.052 com 8.502 e pergunte o que mudou quando o 5 passou de dezenas para centenas.",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "clinicaErro": {
+        "erroObservado": "O estudante omite o zero interno e registra 8.052 como 852.",
+        "hipoteseExplicativa": "Ainda não usa o zero como marcador de posição vazia ao relacionar a escrita do número às ordens.",
+        "intervencaoMediadora": "Retomar o quadro de milhares, centenas, dezenas e unidades; pedir que nomeie cada posição, incluindo a posição sem quantidade, antes de compor o numeral.",
+        "retomada": "Comparar 8.052 e 8.502 com fichas ou cartões de algarismos e explicar oralmente o valor do 5 em cada número."
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "q-compor-01",
+      "questionGroupId": "ml-qg-nat-place-value-compose-v1",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01"],
+      "texto": "Forme o número com 6 milhares, 3 centenas, nenhuma dezena e 9 unidades.",
+      "resposta": "6.309",
+      "resolucao": "6.000 + 300 + 0 + 9 = 6.309."
+    },
+    {
+      "id": "q-decompor-01",
+      "questionGroupId": "ml-qg-nat-place-value-decompose-v1",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D02"],
+      "texto": "Decomponha 8.052 em milhares, centenas, dezenas e unidades.",
+      "resposta": "8.000 + 0 + 50 + 2",
+      "resolucao": "O zero registra que não há centenas; ele preserva a posição do 5 nas dezenas."
+    }
+  ],
+  "meta": { "generatedBy": "mathlab-curriculum-pilot", "curriculumEvidenceStatus": "pending_human_review" }
+}

@@ -1,0 +1,69 @@
+{
+  "schema": "mathlab.material/2",
+  "contractVersion": "2.2",
+  "title": "Guia do Professor — Valor posicional: compor e decompor números naturais",
+  "discipline": "Matemática",
+  "level": "6º ano do Ensino Fundamental",
+  "topic": "Mediação docente e avaliação formativa do sistema decimal",
+  "duration": "1 aula de 50 minutos",
+  "objectives": ["Compor e decompor números naturais de diferentes ordens, reconhecendo as características do sistema de numeração decimal."],
+  "curriculum": {
+    "curriculoId": "curr-sp-2027",
+    "ano": 6,
+    "serie": null,
+    "bimestres": [1],
+    "bnccCodigos": ["EF06MA02"],
+    "objetivoIds": ["OBJ-001"],
+    "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"]
+  },
+  "editorial": {
+    "collectionId": "mathlab-colecao",
+    "volumeId": "v1",
+    "unitId": "mathlab-colecao:v1:a6:b1",
+    "chapterId": "mathlab-colecao:v1:a6:b1:obj-001",
+    "versaoUnidade": "1.0.0",
+    "destinatario": "professor"
+  },
+  "blocks": [
+    {
+      "id": "g01-intencao",
+      "type": "conceito",
+      "title": "Intenção matemática e mediação",
+      "destinatario": "professor",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "content": "A aprendizagem focaliza composição e decomposição no sistema decimal posicional. Comece com cartões de algarismos ou um quadro de ordens; peça previsões e justificativas antes de formalizar a escrita aditiva. Na perspectiva histórico-cultural, a mediação docente parte das estratégias que os estudantes já usam, nomeia relações entre posição e valor e conduz a formas de generalização que possam ser reutilizadas. Não reduza a atividade à leitura mecânica de casas decimais."
+    },
+    {
+      "id": "g02-roteiro",
+      "type": "atividade",
+      "title": "Roteiro de 50 minutos",
+      "destinatario": "professor",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "nivel": 1,
+      "criterioNivel": "Passar do exemplo apoiado à composição/decomposição individual e à justificativa do zero posicional.",
+      "content": "1. Problematização — 5 min: comparar 4.306 e 4.036 e recolher hipóteses.\n2. Exploração — 10 min: montar 4.306 no quadro de ordens; pedir que expliquem a coluna vazia.\n3. Sistematização — 10 min: registrar a regra multiplicativa de base dez e a forma aditiva.\n4. Prática graduada — 15 min: realizar as três tarefas do material do estudante, permitindo escolher o modo de resposta.\n5. Verificação — 10 min: recolher uma composição, uma decomposição e uma justificativa sobre o zero.\n\nPerguntas de mediação: “O que o 5 representa aqui?”, “O que permanece quando uma ordem está vazia?”, “Como você confere a forma aditiva?”"
+    },
+    {
+      "id": "g03-gabarito",
+      "type": "gabarito",
+      "title": "Respostas e critérios de observação",
+      "destinatario": "professor",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "content": "1. 6.309 = 6.000 + 300 + 0 + 9.\n2. 8.052 = 8.000 + 0 + 50 + 2. Também se aceita 8.000 + 50 + 2 quando o estudante identifica corretamente a ordem vazia.\n3. Em 8.052, o 5 vale 50; em 8.502, vale 500. O valor muda porque a posição mudou.\n\nCritério D01: compõe e decompõe respeitando a ordem de cada algarismo. Critério D02: explica o papel do zero marcador sem eliminar ou deslocar os algarismos. Registre separadamente acerto do numeral e justificativa."
+    },
+    {
+      "id": "g04-apoios",
+      "type": "acessibilidade",
+      "title": "Apoios e caminhos de retomada",
+      "destinatario": "professor",
+      "objetivoIds": ["OBJ-001"],
+      "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+      "content": "Alternativa de baixo custo: quatro colunas em uma folha e tampinhas/cartões com algarismos. Para ampliar o acesso, use fonte grande, alto contraste, leitura oral do enunciado e marcadores táteis ou coloridos por ordem. O estudante pode responder oralmente, por escrito ou preenchendo o quadro. Se deslocar o algarismo ao ignorar um zero, retome primeiro a nomeação das ordens com um exemplo menor, depois volte ao número original. O apoio não deve retirar a necessidade de compor ou decompor."
+    }
+  ],
+  "questions": [],
+  "meta": { "generatedBy": "mathlab-curriculum-pilot", "curriculumEvidenceStatus": "pending_human_review" }
+}

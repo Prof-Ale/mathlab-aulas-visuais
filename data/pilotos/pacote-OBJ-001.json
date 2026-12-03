@@ -1,0 +1,24 @@
+{
+  "schema": "mathlab.learning-package/1",
+  "packageId": "mathlab-pilot-obj-001-v1",
+  "curriculoId": "curr-sp-2027",
+  "objectiveIds": ["OBJ-001"],
+  "dimensionIds": ["OBJ-001-D01", "OBJ-001-D02"],
+  "bnccCodes": ["EF06MA02"],
+  "unitId": "mathlab-colecao:v1:a6:b1",
+  "chapterId": "mathlab-colecao:v1:a6:b1:obj-001",
+  "unitVersion": "1.0.0",
+  "studentMaterial": "unidade-6ef-b1-valor-posicional-estudante.mathlab.json",
+  "teacherGuide": "unidade-6ef-b1-valor-posicional-guia-professor.mathlab.json",
+  "mathlab": {
+    "repository": "https://github.com/Prof-Ale/MathLab",
+    "moduleId": "nat",
+    "deepLinkFragment": "#nat",
+    "questionGroupIds": ["ml-qg-nat-place-value-compose-v1", "ml-qg-nat-place-value-decompose-v1"]
+  },
+  "review": {
+    "status": "pending_human_review",
+    "studentPilotStatus": "not_run",
+    "pending": ["Revisão matemática e pedagógica por professor", "Revisão de acessibilidade com usuários", "Teste em turma antes de expandir a coleção"]
+  }
+}

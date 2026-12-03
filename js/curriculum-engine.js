@@ -26,7 +26,7 @@
     if (!curr || typeof curr !== 'object') { a.bloq('CUR00', 'curriculo', 'base curricular ausente.'); return a.list; }
     const objetivos = Array.isArray(curr.objetivos) ? curr.objetivos : [];
     const habilidades = Array.isArray(curr.habilidadesBncc) ? curr.habilidadesBncc : [];
-    const porId = new Map(); const porBncc = new Map();
+    const porId = new Map(); const porBncc = new Map(); const porDimensao = new Set();
     habilidades.forEach((h) => {
       if (!RE_BNCC.test(String(h.codigo || ''))) a.bloq('CUR01', 'habilidadesBncc.' + h.codigo, 'codigo BNCC fora do padrao (EF06MA01, EF04MA01A ou EM13MAT103).');
       if (porBncc.has(h.codigo)) a.bloq('CUR02', 'habilidadesBncc.' + h.codigo, 'codigo BNCC duplicado.');
@@ -36,11 +36,20 @@
     objetivos.forEach((o) => {
       if (porId.has(o.id)) a.bloq('CUR04', 'objetivos.' + o.id, 'id de objetivo duplicado.');
       porId.set(o.id, o);
-      if (!String(o.codigoOficial || '').trim()) a.pend('CUR05', 'objetivos.' + o.id, 'objetivo sem codigo oficial.');
+      if (!String(o.codigoOficial || '').trim() && o.codigoOficialStatus !== 'nao_publicado_na_fonte_consultada') a.pend('CUR05', 'objetivos.' + o.id, 'objetivo sem codigo oficial nem registro de ausencia na fonte.');
       if (o.paginaOrigem == null) a.pend('CUR06', 'objetivos.' + o.id, 'objetivo sem pagina de origem.');
       if (!o.verificado) a.pend('CUR07', 'objetivos.' + o.id, 'objetivo ainda nao conferido contra o documento oficial.');
       (o.bnccCodigos || []).forEach((c) => { if (!porBncc.has(c)) a.bloq('CUR08', 'objetivos.' + o.id, 'cita habilidade BNCC inexistente "' + c + '".'); });
       (o.preRequisitos || []).forEach((p) => { if (p === o.id) a.bloq('CUR09', 'objetivos.' + o.id, 'objetivo e pre-requisito de si mesmo.'); });
+      if (Array.isArray(o.dimensoes)) {
+        if (!o.dimensoes.length) a.bloq('CUR12', 'objetivos.' + o.id, 'objetivo com decomposicao observavel nao pode ter zero dimensoes.');
+        o.dimensoes.forEach((d) => {
+          if (!String(d.id || '').trim() || !String(d.descricao || '').trim() || !String(d.evidenciaEsperada || '').trim()) a.bloq('CUR13', 'objetivos.' + o.id, 'dimensao exige id, descricao e evidenciaEsperada.');
+          if (porDimensao.has(d.id)) a.bloq('CUR14', 'objetivos.' + o.id + '.dimensoes.' + d.id, 'id de dimensao duplicado.');
+          porDimensao.add(d.id);
+        });
+      }
+      if (Array.isArray(o.bimestres) && o.bimestres.length && o.bimestre && !o.bimestres.includes(o.bimestre)) a.bloq('CUR15', 'objetivos.' + o.id, 'bimestre principal precisa pertencer a bimestres.');
     });
     objetivos.forEach((o) => (o.preRequisitos || []).forEach((p) => { if (!porId.has(p)) a.bloq('CUR10', 'objetivos.' + o.id, 'pre-requisito inexistente "' + p + '".'); }));
     // ciclo de pre-requisitos (DFS)
@@ -58,15 +67,15 @@
   }
 
   function indexObjectives(curr) {
-    const porId = new Map(); const porBncc = new Map(); const porAnoBimestre = new Map();
+    const porId = new Map(); const porBncc = new Map(); const porAnoBimestre = new Map(); const porDimensao = new Map();
     (curr.objetivos || []).forEach((o) => {
       porId.set(o.id, o);
       (o.bnccCodigos || []).forEach((c) => { if (!porBncc.has(c)) porBncc.set(c, []); porBncc.get(c).push(o.id); });
-      const k = o.ano + '/' + o.bimestre;
-      if (!porAnoBimestre.has(k)) porAnoBimestre.set(k, []);
-      porAnoBimestre.get(k).push(o.id);
+      const bimestres = Array.isArray(o.bimestres) && o.bimestres.length ? o.bimestres : [o.bimestre].filter(Boolean);
+      bimestres.forEach((b) => { const k = o.ano + '/' + b; if (!porAnoBimestre.has(k)) porAnoBimestre.set(k, []); porAnoBimestre.get(k).push(o.id); });
+      (o.dimensoes || []).forEach((d) => porDimensao.set(d.id, { objetivoId: o.id, dimensao: d }));
     });
-    return { porId, porBncc, porAnoBimestre };
+    return { porId, porBncc, porAnoBimestre, porDimensao };
   }
 
   function chaptersOf(blueprint) {
@@ -75,29 +84,60 @@
     return caps;
   }
 
-  /* Cobertura: objetivo coberto = >=1 bloco + >=1 atividade + >=1 questao/evidencia ligados por objetivoIds. */
+  /* Cobertura exige rastreio por dimensão quando o currículo declara dimensões.
+     Bases legadas sem dimensões mantêm o critério v1 para compatibilidade. */
   function coverageReport(curr, blueprint, materiais) {
     const idx = indexObjectives(curr || { objetivos: [] });
     const caps = chaptersOf(blueprint || {});
     const porObjetivo = new Map();
-    idx.porId.forEach((o, id) => porObjetivo.set(id, { objetivoId: id, capitulos: [], blocos: 0, atividades: 0, questoes: 0, evidencias: 0, estado: 'sem_destino' }));
+    const porDimensao = new Map();
+    idx.porId.forEach((o, id) => {
+      const ds = (o.dimensoes || []).map((d) => {
+        const r = { objetivoId: id, dimensaoId: d.id, descricao: d.descricao, capitulos: [], blocos: 0, atividades: 0, questoes: 0, evidencias: 0, estado: 'sem_destino' };
+        porDimensao.set(d.id, r); return r;
+      });
+      porObjetivo.set(id, { objetivoId: id, capitulos: [], blocos: 0, atividades: 0, questoes: 0, evidencias: 0, dimensoes: ds, estado: 'sem_destino' });
+    });
     caps.forEach((c) => (c.objetivoIds || []).forEach((id) => { const r = porObjetivo.get(id); if (r) r.capitulos.push(c.chapterId); }));
     (materiais || []).forEach((m) => {
       const idsMat = new Set([...(m.curriculum?.objetivoIds || []), ...((m.blocks || []).flatMap((b) => b.objetivoIds || []))]);
-      (m.blocks || []).forEach((b) => (b.objetivoIds || []).forEach((id) => {
-        const r = porObjetivo.get(id); if (!r) return;
-        if (b.type === 'atividade' || b.tipo === 'atividade') r.atividades += 1; else r.blocos += 1;
-        if (b.mathlab && b.mathlab.evidenciaEsperada) r.evidencias += 1;
-      }));
-      (m.questions || m.questoes || []).forEach((q) => (q.objetivoIds || []).forEach((id) => { const r = porObjetivo.get(id); if (r) r.questoes += 1; }));
+      (m.blocks || []).forEach((b) => {
+        const ids = new Set([...(b.objetivoIds || []), ...(m.curriculum?.objetivoIds || [])]);
+        ids.forEach((id) => {
+          const r = porObjetivo.get(id); if (!r) return;
+          if (b.type === 'atividade' || b.tipo === 'atividade') r.atividades += 1; else r.blocos += 1;
+          if (b.mathlab && b.mathlab.evidenciaEsperada) r.evidencias += 1;
+        });
+        (b.dimensionIds || []).forEach((dimensionId) => {
+          const d = porDimensao.get(dimensionId); if (!d) return;
+          if (b.type === 'atividade' || b.tipo === 'atividade') d.atividades += 1; else d.blocos += 1;
+          if (b.mathlab && b.mathlab.evidenciaEsperada) d.evidencias += 1;
+        });
+      });
+      (m.questions || m.questoes || []).forEach((q) => {
+        (q.objetivoIds || []).forEach((id) => { const r = porObjetivo.get(id); if (r) r.questoes += 1; });
+        (q.dimensionIds || []).forEach((dimensionId) => { const d = porDimensao.get(dimensionId); if (d) d.questoes += 1; });
+      });
       idsMat.forEach((id) => { const r = porObjetivo.get(id); if (r && r.estado === 'sem_destino' && !r.capitulos.length) r.estado = 'mencionado'; });
     });
     porObjetivo.forEach((r) => {
-      if (r.blocos + r.atividades > 0 && r.atividades > 0 && (r.questoes > 0 || r.evidencias > 0)) r.estado = 'coberto';
+      r.dimensoes.forEach((d) => {
+        if (d.blocos > 0 && d.atividades > 0 && (d.questoes > 0 || d.evidencias > 0)) d.estado = 'coberto';
+        else if (d.blocos || d.atividades || d.questoes || d.evidencias) d.estado = 'parcial';
+      });
+      if (r.dimensoes.length) {
+        const cobertos = r.dimensoes.filter((d) => d.estado === 'coberto').length;
+        const parciais = r.dimensoes.filter((d) => d.estado === 'parcial').length;
+        r.blocos = r.dimensoes.reduce((n,d)=>n+d.blocos,0); r.atividades = r.dimensoes.reduce((n,d)=>n+d.atividades,0);
+        r.questoes = r.dimensoes.reduce((n,d)=>n+d.questoes,0); r.evidencias = r.dimensoes.reduce((n,d)=>n+d.evidencias,0);
+        if (cobertos === r.dimensoes.length) r.estado = 'coberto';
+        else if (cobertos || parciais) r.estado = 'parcial';
+        else if (r.capitulos.length) r.estado = 'mencionado';
+      } else if (r.blocos + r.atividades > 0 && r.atividades > 0 && (r.questoes > 0 || r.evidencias > 0)) r.estado = 'coberto';
       else if (r.capitulos.length || r.blocos || r.atividades) r.estado = r.estado === 'sem_destino' ? 'mencionado' : r.estado;
     });
     const lista = [...porObjetivo.values()];
-    return { objetivos: lista, semDestino: lista.filter((r) => r.estado === 'sem_destino').map((r) => r.objetivoId), mencionados: lista.filter((r) => r.estado === 'mencionado').map((r) => r.objetivoId), cobertos: lista.filter((r) => r.estado === 'coberto').map((r) => r.objetivoId) };
+    return { objetivos: lista, dimensoes: [...porDimensao.values()], semDestino: lista.filter((r) => r.estado === 'sem_destino').map((r) => r.objetivoId), mencionados: lista.filter((r) => r.estado === 'mencionado').map((r) => r.objetivoId), parciais: lista.filter((r) => r.estado === 'parcial').map((r) => r.objetivoId), cobertos: lista.filter((r) => r.estado === 'coberto').map((r) => r.objetivoId) };
   }
 
   function assertChapterCompletable(chapter, report) {

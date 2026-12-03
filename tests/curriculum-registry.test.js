@@ -1,0 +1,88 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const curriculum = require('../data/curriculo/curriculo-sp-2027-estrutura.json');
+const bncc = require('../data/curriculo/bncc-matematica-estrutura.json');
+const blueprint = require('../data/blueprint/blueprint-colecao-exemplo.json');
+const bundle = require('../js/curriculo-sp-2027.js');
+const Cur = require('../js/curriculum-engine.js');
+const Core = require('../js/core.js');
+const Ped = require('../js/pedagogical-engine.js');
+const Editorial = require('../js/editorial-engine.js');
+
+const studentRaw = require('../data/pilotos/unidade-6ef-b1-valor-posicional-estudante.mathlab.json');
+const teacherRaw = require('../data/pilotos/unidade-6ef-b1-valor-posicional-guia-professor.mathlab.json');
+const packageManifest = require('../data/pilotos/pacote-OBJ-001.json');
+
+test('registry oficial contém os 69 objetivos, 54 habilidades e 7 segmentos', () => {
+  assert.equal(curriculum.objetivos.length, 69);
+  assert.equal(curriculum.habilidadesBncc.length, 54);
+  assert.equal(bncc.habilidades.length, 54);
+  assert.deepEqual(blueprint.volumes.map((v) => v.segmentos.length), [4, 3]);
+  assert.equal(Cur.chaptersOf(blueprint).length, 69);
+  assert.equal(new Set(curriculum.objetivos.map((o) => o.id)).size, 69);
+});
+
+test('textos curriculares, páginas, etapas e habilidades estão preenchidos e rastreáveis', () => {
+  curriculum.objetivos.forEach((o) => {
+    assert.ok(o.descricao.length > 20, o.id);
+    assert.ok(o.paginaOrigem > 0, o.id);
+    assert.ok(o.bnccCodigos.length > 0, o.id);
+    assert.ok(o.verificado, o.id);
+    assert.ok(o.dimensoes.length > 0, o.id);
+    assert.ok(o.dimensoes.every((d) => d.natureza === 'desdobramento_observavel_autoral' && d.evidenciaEsperada), o.id);
+    assert.ok(o.evidenciasBaselineMathLab && o.evidenciasBaselineMathLab.commitAuditado, o.id);
+    assert.ok(o.codigoOficialAusente && o.codigoOficialStatus === 'nao_publicado_na_fonte_consultada', o.id);
+    if (o.ano >= 10) assert.equal(o.serie, o.ano - 9, o.id);
+  });
+  curriculum.habilidadesBncc.forEach((h) => {
+    assert.ok(h.verificado && h.paginaPdf > 0, h.codigo);
+    assert.ok(Cur.RE_BNCC.test(h.codigo), h.codigo);
+    assert.ok(!/Operações \(adição|Fluxograma para determinar/.test(h.descricao), h.codigo);
+  });
+  assert.deepEqual(new Set(bncc.habilidades.map((h) => h.codigo)), new Set(curriculum.habilidadesBncc.map((h) => h.codigo)));
+});
+
+test('base real é válida e reporta cobertura como planejada até haver evidência por dimensão', () => {
+  assert.deepEqual(Cur.validateCurriculum(curriculum).filter((a) => a.nivel === 'bloqueante'), []);
+  const report = Cur.coverageReport(curriculum, blueprint, []);
+  assert.equal(report.objetivos.length, 69);
+  assert.equal(report.dimensoes.length, 138);
+  assert.equal(report.cobertos.length, 0);
+  assert.equal(report.mencionados.length, 69);
+  assert.equal(report.dimensoes.filter((d) => d.estado === 'sem_destino').length, 138);
+});
+
+test('bundle de navegador permanece sincronizado com os arquivos-fonte', () => {
+  assert.deepEqual(bundle.curriculum, curriculum);
+  assert.deepEqual(bundle.blueprint, blueprint);
+  const packageJson = require('../package.json');
+  assert.equal(packageJson.scripts['curriculum:build'], 'node tools/build-curriculum-registry.mjs');
+  assert.ok(fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('js/curriculo-sp-2027.js'));
+});
+
+test('pacote piloto preserva rastreabilidade, DUA e pareamento após normalização', () => {
+  const student = Core.normalize(studentRaw), teacher = Core.normalize(teacherRaw);
+  assert.equal(student.curriculum.curriculoId, 'curr-sp-2027');
+  assert.deepEqual(student.curriculum.dimensionIds, ['OBJ-001-D01', 'OBJ-001-D02']);
+  assert.ok(student.blocks.some((b) => b.dimensionIds?.includes('OBJ-001-D01')));
+  assert.ok(student.blocks.find((b) => b.id === 'p04-atividade').dua.decisoes.length === 3);
+  assert.equal(student.blocks.find((b) => b.id === 'p05-clinica-erro').clinicaErro.retomada.length > 20, true);
+  assert.ok(student.questions.every((q) => q.questionGroupId && q.dimensionIds.length));
+  const coverage = Cur.coverageReport(curriculum, blueprint, [student]);
+  assert.equal(coverage.objetivos.find((o) => o.objetivoId === 'OBJ-001').estado, 'coberto');
+  assert.ok(Ped.auditPedagogical(student).some((x) => x.regra === 'DUA20'), 'human review remains pending');
+
+  const unit = {
+    titulo: 'Valor posicional — unidade piloto',
+    editorial: { unitId: packageManifest.unitId, versaoUnidade: packageManifest.unitVersion },
+    materiaisEstudante: ['student'], materiaisProfessor: ['teacher'],
+  };
+  const paired = Editorial.buildPairedBooks(unit, { student, teacher });
+  assert.equal(Editorial.checkSync(paired.estudante, paired.professor).length, 0);
+  assert.ok(paired.estudante.materiais.every((m) => m.blocks.every((b) => b.destinatario !== 'professor')));
+  assert.equal(packageManifest.review.studentPilotStatus, 'not_run');
+});
