@@ -4830,6 +4830,418 @@ function montarFlipbook(d, cfg, opts = {}) {
 
 </script>
 <script>
+/* MathLab Aulas Visuais — CurriculumEngine (evolucao 2.2, aditivo).
+   Base curricular estruturada, validacao, cobertura e rastreabilidade.
+   Sem dependencias. Funciona no navegador e no Node (testes).
+   Achados no formato de js/auditar-v2.js: {nivel, regra, onde, msg}. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathLabCurriculum = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* Códigos reais: EF06MA01, EF04MA01A (com letra final) e EM13MAT103 (Ensino Médio, 3 letras e 3 dígitos). */
+  const RE_BNCC = /^(EF[0-9]{2}[A-Z]{2}[0-9]{2}[A-Z]?|EM13[A-Z]{3}[0-9]{3})$/;
+
+  function achados() {
+    const list = [];
+    return {
+      list,
+      bloq: (regra, onde, msg) => list.push({ nivel: 'bloqueante', regra, onde, msg }),
+      aviso: (regra, onde, msg) => list.push({ nivel: 'aviso', regra, onde, msg }),
+      pend: (regra, onde, msg) => list.push({ nivel: 'pendencia', regra, onde, msg }),
+    };
+  }
+
+  function validateCurriculum(curr) {
+    const a = achados();
+    if (!curr || typeof curr !== 'object') { a.bloq('CUR00', 'curriculo', 'base curricular ausente.'); return a.list; }
+    const objetivos = Array.isArray(curr.objetivos) ? curr.objetivos : [];
+    const habilidades = Array.isArray(curr.habilidadesBncc) ? curr.habilidadesBncc : [];
+    const porId = new Map(); const porBncc = new Map();
+    habilidades.forEach((h) => {
+      if (!RE_BNCC.test(String(h.codigo || ''))) a.bloq('CUR01', 'habilidadesBncc.' + h.codigo, 'codigo BNCC fora do padrao (EF06MA01, EF04MA01A ou EM13MAT103).');
+      if (porBncc.has(h.codigo)) a.bloq('CUR02', 'habilidadesBncc.' + h.codigo, 'codigo BNCC duplicado.');
+      porBncc.set(h.codigo, h);
+      if (!h.verificado) a.pend('CUR03', 'habilidadesBncc.' + h.codigo, 'habilidade BNCC ainda nao conferida contra o documento oficial.');
+    });
+    objetivos.forEach((o) => {
+      if (porId.has(o.id)) a.bloq('CUR04', 'objetivos.' + o.id, 'id de objetivo duplicado.');
+      porId.set(o.id, o);
+      if (!String(o.codigoOficial || '').trim()) a.pend('CUR05', 'objetivos.' + o.id, 'objetivo sem codigo oficial.');
+      if (o.paginaOrigem == null) a.pend('CUR06', 'objetivos.' + o.id, 'objetivo sem pagina de origem.');
+      if (!o.verificado) a.pend('CUR07', 'objetivos.' + o.id, 'objetivo ainda nao conferido contra o documento oficial.');
+      (o.bnccCodigos || []).forEach((c) => { if (!porBncc.has(c)) a.bloq('CUR08', 'objetivos.' + o.id, 'cita habilidade BNCC inexistente "' + c + '".'); });
+      (o.preRequisitos || []).forEach((p) => { if (p === o.id) a.bloq('CUR09', 'objetivos.' + o.id, 'objetivo e pre-requisito de si mesmo.'); });
+    });
+    objetivos.forEach((o) => (o.preRequisitos || []).forEach((p) => { if (!porId.has(p)) a.bloq('CUR10', 'objetivos.' + o.id, 'pre-requisito inexistente "' + p + '".'); }));
+    // ciclo de pre-requisitos (DFS)
+    const estado = new Map();
+    const visita = (id, pilha) => {
+      if (estado.get(id) === 2) return;
+      if (estado.get(id) === 1) { a.bloq('CUR11', 'objetivos.' + id, 'ciclo de pre-requisitos: ' + pilha.join(' -> ') + ' -> ' + id + '.'); return; }
+      estado.set(id, 1);
+      const o = porId.get(id);
+      if (o) (o.preRequisitos || []).forEach((p) => visita(p, pilha.concat(id)));
+      estado.set(id, 2);
+    };
+    objetivos.forEach((o) => visita(o.id, []));
+    return a.list;
+  }
+
+  function indexObjectives(curr) {
+    const porId = new Map(); const porBncc = new Map(); const porAnoBimestre = new Map();
+    (curr.objetivos || []).forEach((o) => {
+      porId.set(o.id, o);
+      (o.bnccCodigos || []).forEach((c) => { if (!porBncc.has(c)) porBncc.set(c, []); porBncc.get(c).push(o.id); });
+      const k = o.ano + '/' + o.bimestre;
+      if (!porAnoBimestre.has(k)) porAnoBimestre.set(k, []);
+      porAnoBimestre.get(k).push(o.id);
+    });
+    return { porId, porBncc, porAnoBimestre };
+  }
+
+  function chaptersOf(blueprint) {
+    const caps = [];
+    (blueprint.volumes || []).forEach((v) => (v.segmentos || []).forEach((s) => (s.unidades || []).forEach((u) => (u.capitulos || []).forEach((c) => caps.push(Object.assign({}, c, { volumeId: v.volumeId, unitId: u.unitId }))))));
+    return caps;
+  }
+
+  /* Cobertura: objetivo coberto = >=1 bloco + >=1 atividade + >=1 questao/evidencia ligados por objetivoIds. */
+  function coverageReport(curr, blueprint, materiais) {
+    const idx = indexObjectives(curr || { objetivos: [] });
+    const caps = chaptersOf(blueprint || {});
+    const porObjetivo = new Map();
+    idx.porId.forEach((o, id) => porObjetivo.set(id, { objetivoId: id, capitulos: [], blocos: 0, atividades: 0, questoes: 0, evidencias: 0, estado: 'sem_destino' }));
+    caps.forEach((c) => (c.objetivoIds || []).forEach((id) => { const r = porObjetivo.get(id); if (r) r.capitulos.push(c.chapterId); }));
+    (materiais || []).forEach((m) => {
+      const idsMat = new Set([...(m.curriculum?.objetivoIds || []), ...((m.blocks || []).flatMap((b) => b.objetivoIds || []))]);
+      (m.blocks || []).forEach((b) => (b.objetivoIds || []).forEach((id) => {
+        const r = porObjetivo.get(id); if (!r) return;
+        if (b.type === 'atividade' || b.tipo === 'atividade') r.atividades += 1; else r.blocos += 1;
+        if (b.mathlab && b.mathlab.evidenciaEsperada) r.evidencias += 1;
+      }));
+      (m.questions || m.questoes || []).forEach((q) => (q.objetivoIds || []).forEach((id) => { const r = porObjetivo.get(id); if (r) r.questoes += 1; }));
+      idsMat.forEach((id) => { const r = porObjetivo.get(id); if (r && r.estado === 'sem_destino' && !r.capitulos.length) r.estado = 'mencionado'; });
+    });
+    porObjetivo.forEach((r) => {
+      if (r.blocos + r.atividades > 0 && r.atividades > 0 && (r.questoes > 0 || r.evidencias > 0)) r.estado = 'coberto';
+      else if (r.capitulos.length || r.blocos || r.atividades) r.estado = r.estado === 'sem_destino' ? 'mencionado' : r.estado;
+    });
+    const lista = [...porObjetivo.values()];
+    return { objetivos: lista, semDestino: lista.filter((r) => r.estado === 'sem_destino').map((r) => r.objetivoId), mencionados: lista.filter((r) => r.estado === 'mencionado').map((r) => r.objetivoId), cobertos: lista.filter((r) => r.estado === 'coberto').map((r) => r.objetivoId) };
+  }
+
+  function assertChapterCompletable(chapter, report) {
+    const a = achados();
+    const porId = new Map((report.objetivos || []).map((r) => [r.objetivoId, r]));
+    (chapter.objetivoIds || []).forEach((id) => {
+      const r = porId.get(id);
+      if (!r) a.bloq('CUR20', 'capitulo.' + chapter.chapterId, 'objetivo "' + id + '" fora da base curricular.');
+      else if (r.estado !== 'coberto') a.bloq('CUR21', 'capitulo.' + chapter.chapterId, 'objetivo "' + id + '" esta "' + r.estado + '", nao coberto (exige bloco+atividade+questao/evidencia).');
+    });
+    return a.list;
+  }
+
+  return { RE_BNCC, validateCurriculum, indexObjectives, coverageReport, assertChapterCompletable, chaptersOf };
+});
+
+</script>
+<script>
+/* MathLab Aulas Visuais — PedagogicalEngine (evolucao 2.2, aditivo).
+   DUA 3.0 auditavel, Clinica do Erro, 3 niveis com criterios, atividade pratica.
+   Sem dependencias. Navegador e Node. Achados {nivel, regra, onde, msg}. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathLabPedagogical = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const NIVEIS = {
+    1: { nome: 'Apropriacao conceitual', criterio: 'reconhecer, compreender, representar e aplicar inicialmente', ancoras: ['identifique', 'represente', 'calcule', 'complete', 'reconheca'] },
+    2: { nome: 'Consolidacao', criterio: 'resolver problemas, articular conceitos e escolher procedimentos', ancoras: ['resolva', 'compare', 'escolha', 'justifique a escolha', 'relacione'] },
+    3: { nome: 'Aprofundamento', criterio: 'transferir, investigar, modelar, argumentar em situacoes nao rotineiras', ancoras: ['investigue', 'modele', 'argumente', 'conjecture', 'proponha'] },
+  };
+
+  function achados() {
+    const list = [];
+    return { list, bloq: (r, o, m) => list.push({ nivel: 'bloqueante', regra: r, onde: o, msg: m }), aviso: (r, o, m) => list.push({ nivel: 'aviso', regra: r, onde: o, msg: m }), pend: (r, o, m) => list.push({ nivel: 'pendencia', regra: r, onde: o, msg: m }) };
+  }
+  const vazio = (v) => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+  const strip = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  function validateDUA(atividade, onde) {
+    const a = achados(); const o = onde || 'atividade';
+    const d = atividade && atividade.dua;
+    if (!d) { a.pend('DUA01', o, 'atividade sem objeto DUA 3.0 (engajamento, representacao, acao/expressao).'); return a.list; }
+    ['engajamento', 'representacao', 'acaoExpressao'].forEach((k) => { if (vazio(d[k])) a.bloq('DUA02', o + '.dua.' + k, 'principio DUA "' + k + '" vazio.'); });
+    if (vazio(d.barreirasPrevistas)) a.bloq('DUA03', o + '.dua.barreirasPrevistas', 'nenhuma barreira prevista declarada.');
+    if (vazio(d.apoios)) a.bloq('DUA04', o + '.dua.apoios', 'nenhum apoio/recurso declarado para as barreiras.');
+    if (vazio(d.alternativasResposta)) a.aviso('DUA05', o + '.dua.alternativasResposta', 'sem alternativas de participacao/resposta declaradas.');
+    if (vazio(d.justificativa)) a.bloq('DUA06', o + '.dua.justificativa', 'decisoes DUA sem justificativa pedagogica.');
+    return a.list;
+  }
+
+  function validateClinicaErro(bloco, onde) {
+    const a = achados(); const o = onde || 'bloco';
+    const c = bloco && bloco.clinicaErro;
+    if (!c) { a.pend('CE01', o, 'bloco sem Clinica do Erro estruturada.'); return a.list; }
+    const campos = { erroObservado: 'erro observado', hipoteseExplicativa: 'hipotese explicativa', intervencaoMediadora: 'intervencao mediadora', retomada: 'retomada' };
+    Object.entries(campos).forEach(([k, rot]) => { if (vazio(c[k])) a.bloq('CE02', o + '.clinicaErro.' + k, 'Clinica do Erro sem "' + rot + '".'); });
+    return a.list;
+  }
+
+  function validateNiveis(atividades) {
+    const a = achados();
+    (atividades || []).forEach((at, i) => {
+      const o = 'atividades[' + i + ']' + (at.id ? '.' + at.id : '');
+      const n = at.nivel;
+      if (![1, 2, 3].includes(n)) { a.pend('NV01', o, 'atividade sem nivel declarado (1, 2 ou 3).'); return; }
+      if (vazio(at.criterioNivel)) a.aviso('NV02', o, 'nivel ' + n + ' declarado sem criterioNivel.');
+      const texto = strip(at.enunciado || at.content || at.texto || '');
+      const bate = NIVEIS[n].ancoras.some((x) => texto.includes(x));
+      if (texto && !bate) a.aviso('NV03', o, 'enunciado nao mostra sinais do nivel ' + n + ' (' + NIVEIS[n].criterio + '). Revisar: o motor nao reclassifica sozinho.');
+    });
+    const presentes = new Set((atividades || []).map((x) => x.nivel).filter((n) => [1, 2, 3].includes(n)));
+    if ((atividades || []).length >= 3 && presentes.size < 3) a.aviso('NV04', 'atividades', 'conjunto nao cobre os 3 niveis (presentes: ' + [...presentes].join(', ') + ').');
+    return a.list;
+  }
+
+  function validateAtividadePratica(bloco, onde) {
+    const a = achados(); const o = onde || 'bloco';
+    const p = bloco && bloco.atividadePratica;
+    if (!p) return a.list; // bloco comum: nao exige pratica
+    const req = ['objetivoMatematico', 'materiais', 'procedimento', 'mediacaoDocente', 'registroObservacoes', 'sistematizacao'];
+    req.forEach((k) => { if (vazio(p[k])) a.bloq('AP01', o + '.atividadePratica.' + k, 'atividade pratica sem "' + k + '".'); });
+    if (vazio(p.alternativaEscola)) a.aviso('AP02', o + '.atividadePratica.alternativaEscola', 'sem alternativa com materiais disponiveis na escola (baixo custo).');
+    if (vazio(p.custoEstimado)) a.aviso('AP03', o + '.atividadePratica.custoEstimado', 'sem custo estimado.');
+    return a.list;
+  }
+
+  function auditPedagogical(material) {
+    const todos = [];
+    const blocos = material.blocks || material.blocos || [];
+    const atividades = [];
+    blocos.forEach((b) => {
+      const onde = 'blocos.' + (b.id || '?');
+      const tipo = b.type || b.tipo;
+      if (tipo === 'atividade') { atividades.push(b); todos.push(...validateDUA(b, onde)); }
+      if (b.clinicaErro || tipo === 'erros_comuns') todos.push(...validateClinicaErro(b, onde));
+      todos.push(...validateAtividadePratica(b, onde));
+    });
+    todos.push(...validateNiveis(atividades));
+    return todos;
+  }
+
+  return { NIVEIS, validateDUA, validateClinicaErro, validateNiveis, validateAtividadePratica, auditPedagogical };
+});
+
+</script>
+<script>
+/* MathLab Aulas Visuais — EditorialEngine (evolucao 2.2, aditivo).
+   Blueprint da colecao, IDs estaveis, Livro do Estudante + Guia do Professor pareados.
+   Sem dependencias. Navegador e Node. Nao exporta PDF: usa o compilador atual (js/livro.js). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./curriculum-engine.js'));
+  else root.MathLabEditorial = factory(root.MathLabCurriculum);
+})(typeof self !== 'undefined' ? self : this, function (Cur) {
+  'use strict';
+
+  function achados() {
+    const list = [];
+    return { list, bloq: (r, o, m) => list.push({ nivel: 'bloqueante', regra: r, onde: o, msg: m }), aviso: (r, o, m) => list.push({ nivel: 'aviso', regra: r, onde: o, msg: m }), pend: (r, o, m) => list.push({ nivel: 'pendencia', regra: r, onde: o, msg: m }) };
+  }
+
+  function makeIds(collectionId, volumeId, unitNum, chapterNum) {
+    const u = 'u' + String(unitNum).padStart(2, '0');
+    const c = 'c' + String(chapterNum).padStart(2, '0');
+    return { unitId: collectionId + ':' + volumeId + ':' + u, chapterId: collectionId + ':' + volumeId + ':' + u + ':' + c };
+  }
+
+  function validateBlueprint(blueprint, curr, coverage) {
+    const a = achados();
+    if (!blueprint || typeof blueprint !== 'object') { a.bloq('ED00', 'blueprint', 'blueprint ausente.'); return a.list; }
+    const caps = Cur.chaptersOf(blueprint);
+    const vistos = new Set();
+    const idx = curr ? Cur.indexObjectives(curr) : null;
+    caps.forEach((c) => {
+      if (vistos.has(c.chapterId)) a.bloq('ED01', 'capitulo.' + c.chapterId, 'chapterId duplicado.');
+      vistos.add(c.chapterId);
+      if (idx) (c.objetivoIds || []).forEach((id) => { if (!idx.porId.has(id)) a.bloq('ED02', 'capitulo.' + c.chapterId, 'objetivo fora da base curricular: "' + id + '".'); });
+      (c.preRequisitos || []).forEach((p) => { if (!vistos.has(p) && !caps.some((x) => x.chapterId === p)) a.bloq('ED03', 'capitulo.' + c.chapterId, 'pre-requisito de capitulo inexistente: "' + p + '".'); });
+      if (c.status === 'concluido' && coverage) a.list.push(...Cur.assertChapterCompletable(c, coverage));
+    });
+    // ciclo de progressao entre capitulos
+    const porId = new Map(caps.map((c) => [c.chapterId, c])); const estado = new Map();
+    const visita = (id, pilha) => {
+      if (estado.get(id) === 2) return;
+      if (estado.get(id) === 1) { a.bloq('ED04', 'capitulo.' + id, 'ciclo de progressao: ' + pilha.join(' -> ') + ' -> ' + id + '.'); return; }
+      estado.set(id, 1);
+      const c = porId.get(id); if (c) (c.preRequisitos || []).forEach((p) => visita(p, pilha.concat(id)));
+      estado.set(id, 2);
+    };
+    caps.forEach((c) => visita(c.chapterId, []));
+    return a.list;
+  }
+
+  /* Unidade: {editorial:{unitId, versaoUnidade,...}, titulo, materiaisEstudante:[ids], materiaisProfessor:[ids], blocos:[...]}
+     Gera os dois produtos pareados. Bloco destinatario=professor nunca vai ao estudante. */
+  function buildPairedBooks(unidade, materiaisPorId) {
+    const ed = (unidade && unidade.editorial) || {};
+    const unitId = ed.unitId || '';
+    const versao = ed.versaoUnidade || '';
+    const pegar = (ids) => (ids || []).map((id) => (materiaisPorId || {})[id]).filter(Boolean);
+    const filtrar = (mats, destinatario) => mats.map((m) => {
+      const blocos = (m.blocks || m.blocos || []).filter((b) => {
+        const d = b.destinatario || b.audience || 'estudante';
+        return destinatario === 'professor' ? true : d !== 'professor';
+      });
+      return Object.assign({}, m, { blocks: blocos, blocos });
+    });
+    const estudante = { produto: 'livro_estudante', unitId, versaoUnidade: versao, titulo: unidade.titulo, materiais: filtrar(pegar(unidade.materiaisEstudante), 'estudante') };
+    const professor = { produto: 'guia_professor', unitId, versaoUnidade: versao, titulo: unidade.titulo, materiais: filtrar(pegar(unidade.materiaisProfessor), 'professor') };
+    return { estudante, professor };
+  }
+
+  function checkSync(estudante, professor) {
+    const a = achados();
+    if (!estudante || !professor) { a.bloq('ED10', 'pareados', 'livro pareado ausente.'); return a.list; }
+    if (estudante.unitId !== professor.unitId) a.bloq('ED11', 'pareados', 'unitId divergente entre estudante e professor.');
+    if (estudante.versaoUnidade !== professor.versaoUnidade) a.bloq('ED12', 'pareados', 'versaoUnidade divergente: estudante ' + estudante.versaoUnidade + ' x professor ' + professor.versaoUnidade + '.');
+    const vazou = (estudante.materiais || []).some((m) => (m.blocks || []).some((b) => (b.destinatario || '') === 'professor'));
+    if (vazou) a.bloq('ED13', 'livro_estudante', 'bloco do professor vazou para o Livro do Estudante.');
+    return a.list;
+  }
+
+  function chapterStatus(chapter, coverage) {
+    const problemas = coverage ? Cur.assertChapterCompletable(chapter, coverage) : [];
+    return { chapterId: chapter.chapterId, statusDeclarado: chapter.status, podeConcluir: problemas.length === 0, problemas };
+  }
+
+  return { makeIds, validateBlueprint, buildPairedBooks, checkSync, chapterStatus };
+});
+
+</script>
+<script>
+/* MathLab Aulas Visuais — Traceability (evolucao 2.2, aditivo).
+   Matriz: objetivo -> BNCC -> capitulo -> bloco -> atividade -> questao MathLab -> evidencia -> retomada. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathLabTraceability = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  function buildTraceMatrix(curr, blueprint, materiais, catalogo) {
+    const porId = new Map((curr.objetivos || []).map((o) => [o.id, o]));
+    const linhas = [];
+    const caps = [];
+    (blueprint.volumes || []).forEach((v) => (v.segmentos || []).forEach((s) => (s.unidades || []).forEach((u) => (u.capitulos || []).forEach((c) => caps.push(c)))));
+    (materiais || []).forEach((m) => {
+      (m.blocks || m.blocos || []).forEach((b) => (b.objetivoIds || []).forEach((oid) => {
+        const o = porId.get(oid);
+        linhas.push({
+          objetivoId: oid,
+          bnccCodigos: o ? o.bnccCodigos : [],
+          chapterId: (m.editorial && m.editorial.chapterId) || '',
+          blocoId: b.id || '',
+          atividade: (b.type || b.tipo) === 'atividade' ? (b.id || '') : '',
+          mathlabModuloId: (b.mathlab && b.mathlab.moduloId) || '',
+          mathlabValido: catalogo ? !!catalogo[b.mathlab && b.mathlab.moduloId] : null,
+          evidencia: (b.mathlab && b.mathlab.evidenciaEsperada) || '',
+          retomada: (b.clinicaErro && b.clinicaErro.retomada) || (b.mathlab && b.mathlab.retomadaSeDificuldade) || '',
+        });
+      }));
+      (m.questions || m.questoes || []).forEach((q) => (q.objetivoIds || []).forEach((oid) => {
+        const o = porId.get(oid);
+        linhas.push({ objetivoId: oid, bnccCodigos: o ? o.bnccCodigos : [], chapterId: (m.editorial && m.editorial.chapterId) || '', blocoId: '', atividade: '', questaoId: q.id || '', mathlabModuloId: (q.mathlab && q.mathlab.moduloId) || '', mathlabValido: catalogo ? !!catalogo[q.mathlab && q.mathlab.moduloId] : null, evidencia: (q.mathlab && q.mathlab.evidenciaEsperada) || '', retomada: (q.mathlab && q.mathlab.retomadaSeDificuldade) || '' });
+      }));
+    });
+    const cobertos = new Set(linhas.map((l) => l.objetivoId));
+    const semLinha = [...porId.keys()].filter((id) => !cobertos.has(id));
+    return { linhas, objetivosSemRastreabilidade: semLinha };
+  }
+
+  return { buildTraceMatrix };
+});
+
+</script>
+<script>
+/* MathLab Aulas Visuais — QualityEngine (evolucao 2.2, aditivo).
+   Auditoria agregada honesta: codigo confere o estruturado; conceitual e humano sao sinalizados.
+   confereFn: funcao (expressao, esperado) -> {ok, obtido, esperado} (ex.: racional.js do repositorio). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./curriculum-engine.js'), require('./pedagogical-engine.js'), require('./editorial-engine.js'), require('./traceability.js'));
+  else root.MathLabQuality = factory(root.MathLabCurriculum, root.MathLabPedagogical, root.MathLabEditorial, root.MathLabTraceability);
+})(typeof self !== 'undefined' ? self : this, function (Cur, Ped, Ed, Trace) {
+  'use strict';
+
+  function achados() {
+    const list = [];
+    return { list, bloq: (r, o, m) => list.push({ nivel: 'bloqueante', regra: r, onde: o, msg: m }), aviso: (r, o, m) => list.push({ nivel: 'aviso', regra: r, onde: o, msg: m }), pend: (r, o, m) => list.push({ nivel: 'pendencia', regra: r, onde: o, msg: m }) };
+  }
+
+  function auditMath(material, confereFn) {
+    const a = achados();
+    const calcs = material.calculations || material.calculos || [];
+    const porCalc = new Map(calcs.map((c) => [c.id, c]));
+    calcs.forEach((c) => {
+      const expr = c.expression || c.expressao; const esp = c.result || c.resultado_esperado;
+      const onde = 'calculos.' + c.id;
+      if (typeof confereFn !== 'function') { a.pend('QM01', onde, 'sem funcao de conferencia: calculo nao verificado por codigo.'); return; }
+      try {
+        const r = confereFn(expr, esp);
+        if (!r.ok) a.bloq('QM02', onde, '"' + expr + '" da ' + r.obtido + ', esperado ' + r.esperado + '.');
+      } catch (e) { a.bloq('QM03', onde, 'nao consegui avaliar: ' + e.message); }
+    });
+    (material.questions || material.questoes || []).forEach((q) => {
+      const onde = 'questoes.' + (q.id || '?');
+      const v = q.verificacao || {};
+      if (v.modo === 'codigo') {
+        const cid = v.calculoId || q.calculoId;
+        if (!cid || !porCalc.has(cid)) a.bloq('QM04', onde, 'questao marcada "codigo" sem calculo estruturado ligado.');
+      } else if (v.modo === 'conceitual') a.pend('QM05', onde, 'verificacao conceitual pendente de revisao (unidades/condicoes/representacoes).');
+      else if (v.modo === 'humano') { if (!v.revisadoPor || !v.hash) a.pend('QM06', onde, 'verificacao humana sem revisor/hash registrados.'); }
+      else a.pend('QM07', onde, 'questao sem modo de verificacao declarado (codigo|conceitual|humano). Texto livre nao e certificado por codigo.');
+    });
+    return a.list;
+  }
+
+  function auditAccessibility(material) {
+    const a = achados();
+    (material.figuras || material.figures || []).forEach((f) => { if (!f.alt || String(f.alt).trim().length < 20) a.aviso('QA01', 'figuras.' + f.id, 'figura sem texto alternativo descritivo (min. 20 caracteres).'); });
+    a.pend('QA02', 'acessibilidade', 'checklist de uso real pendente: teclado, leitor de tela, impressao e dispositivos (docs/08).');
+    return a.list;
+  }
+
+  function summarize(list) {
+    const s = { bloqueantes: 0, avisos: 0, pendencias: 0, podeExportar: true };
+    (list || []).forEach((x) => { if (x.nivel === 'bloqueante') s.bloqueantes += 1; else if (x.nivel === 'aviso') s.avisos += 1; else s.pendencias += 1; });
+    s.podeExportar = s.bloqueantes === 0;
+    return s;
+  }
+
+  function auditCollection(ctx) {
+    const { curr, blueprint, materiais, confereFn, catalogo, final } = ctx || {};
+    let list = [];
+    if (curr) list.push(...Cur.validateCurriculum(curr));
+    const coverage = (curr && blueprint) ? Cur.coverageReport(curr, blueprint, materiais || []) : null;
+    if (blueprint) list.push(...Ed.validateBlueprint(blueprint, curr, coverage));
+    if (coverage) coverage.semDestino.forEach((id) => list.push({ nivel: final ? 'bloqueante' : 'pendencia', regra: 'QC01', onde: 'objetivos.' + id, msg: 'objetivo sem destino editorial (nenhum capitulo/atividade).' }));
+    (materiais || []).forEach((m, i) => {
+      list.push(...Ped.auditPedagogical(m).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
+      list.push(...auditMath(m, confereFn).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
+      list.push(...auditAccessibility(m).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
+    });
+    if (final) list = list.map((x) => x.nivel === 'pendencia' ? Object.assign({}, x, { nivel: 'bloqueante' }) : x);
+    const trace = (curr && blueprint) ? Trace.buildTraceMatrix(curr, blueprint, materiais || [], catalogo) : null;
+    return { achados: list, resumo: summarize(list), coverage, trace };
+  }
+
+  return { auditMath, auditAccessibility, auditCollection, summarize };
+});
+
+</script>
+<script>
 /* MathLab Aulas Visuais — interface. Tudo roda no navegador; nada é enviado a servidor algum. */
 (function () {
   'use strict';
@@ -6310,6 +6722,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
  + String(c).trim() + '
 <script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
+<script src="js/curriculum-engine.js"></script>
+<script src="js/pedagogical-engine.js"></script>
+<script src="js/editorial-engine.js"></script>
+<script src="js/traceability.js"></script>
+<script src="js/quality-engine.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
@@ -6318,12 +6735,22 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     s = s.replace(MD_MATH_LINHA, (_, pre, c) => pre + g('
 <script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
+<script src="js/curriculum-engine.js"></script>
+<script src="js/pedagogical-engine.js"></script>
+<script src="js/editorial-engine.js"></script>
+<script src="js/traceability.js"></script>
+<script src="js/quality-engine.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
  + c + '
 <script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
+<script src="js/curriculum-engine.js"></script>
+<script src="js/pedagogical-engine.js"></script>
+<script src="js/editorial-engine.js"></script>
+<script src="js/traceability.js"></script>
+<script src="js/quality-engine.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
@@ -6331,6 +6758,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     s = s.replace(/\$/g, '\\
 <script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
+<script src="js/curriculum-engine.js"></script>
+<script src="js/pedagogical-engine.js"></script>
+<script src="js/editorial-engine.js"></script>
+<script src="js/traceability.js"></script>
+<script src="js/quality-engine.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
@@ -6438,6 +6870,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
 </script>
 <script src="js/video.js"></script>
 <script src="js/fontes.js"></script>
+<script src="js/curriculum-engine.js"></script>
+<script src="js/pedagogical-engine.js"></script>
+<script src="js/editorial-engine.js"></script>
+<script src="js/traceability.js"></script>
+<script src="js/quality-engine.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

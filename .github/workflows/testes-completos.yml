@@ -1,0 +1,18 @@
+name: testes-completos
+on: [push, pull_request]
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Instalar Playwright/Chromium (testes de navegador e PDF)
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Rodar suite completa
+        run: npm test
+      - name: Verificar catalogo MathLab
+        run: node tools/verificar-catalogo.mjs
