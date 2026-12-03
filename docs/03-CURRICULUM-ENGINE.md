@@ -33,3 +33,14 @@ Regra de honestidade: `verificado: true` só depois de conferido contra o docume
 ## Critério de cobertura
 
 Um objetivo está **coberto** quando tem ≥1 bloco didático + ≥1 atividade + ≥1 questão/evidência ligados por `objetivoIds`. Só bloco = "mencionado", não coberto.
+
+## Correspondência de rótulos AE (crosswalk)
+
+O Guia imprime, em algumas linhas das sequências de aulas, rótulos AE diferentes dos da tabela de síntese. O arquivo `data/curriculo/crosswalk-sequencias-2027.json` guarda essas linhas sem apagar o rótulo impresso: página, aula, rótulo original, AE do cadastro, estado (`CONFIRMED`, `INFERRED`, `PENDING_REVIEW`, `DISCREPANCY`, `REJECTED`), confiança e evidência. Origem e justificativas em `docs/10-CONFERENCIA-SEQUENCIAS-AE-2027.md`.
+
+- `validateCrosswalk(curr, cw)` bloqueia campo obrigatório ausente, estado inválido, AE inexistente, rótulo mapeado que não confere com o localizador, bimestre incompatível e `CONFIRMED` sem `reviewedBy` e `reviewDate`. Linhas não confirmadas viram pendência (CRW05) e divergências normativas viram aviso (CRW06).
+- `usoDeCorrespondencias(cw, objetivoIds)` devolve pendência (CRW20) quando um material usa AE ligada a linha não confirmada e aviso (CRW21) quando há divergência normativa aberta.
+- A CLI aceita `--crosswalk data/curriculo/crosswalk-sequencias-2027.json`.
+- O cadastro leva `versaoCurricular: "curriculo.sp.matematica.2027.v1.0"`, e o crosswalk deve repetir a mesma versão.
+
+Só o professor muda uma linha para `CONFIRMED`, preenchendo `reviewedBy` e `reviewDate`. Os códigos BNCC do cadastro seguem o texto literal da síntese; a divergência de EM13MAT309 e EM13MAT103 fica registrada, não corrigida.

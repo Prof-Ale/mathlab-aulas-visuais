@@ -86,3 +86,41 @@ test('pacote piloto preserva rastreabilidade, DUA e pareamento após normalizaç
   assert.ok(paired.estudante.materiais.every((m) => m.blocks.every((b) => b.destinatario !== 'professor')));
   assert.equal(packageManifest.review.studentPilotStatus, 'not_run');
 });
+
+/* ---- Correspondência entre rótulos AE da sequência e o cadastro ---- */
+const crosswalk = require('../data/curriculo/crosswalk-sequencias-2027.json');
+
+test('crosswalk real: sem bloqueantes, cinco pendências e duas divergências normativas', () => {
+  const a = Cur.validateCrosswalk(curriculum, crosswalk);
+  assert.equal(a.filter((x) => x.nivel === 'bloqueante').length, 0);
+  assert.equal(a.filter((x) => x.regra === 'CRW05').length, 5);
+  assert.equal(a.filter((x) => x.regra === 'CRW06').length, 2);
+  assert.equal(curriculum.versaoCurricular, crosswalk.versaoCurricular);
+});
+
+test('crosswalk: nenhuma linha vem confirmada sem revisão do professor', () => {
+  crosswalk.correspondencias.forEach((c) => { assert.notEqual(c.mappingStatus, 'CONFIRMED'); assert.equal(c.reviewedBy, null); });
+});
+
+test('crosswalk: preserva o rótulo impresso e o código literal da síntese', () => {
+  const cw4 = crosswalk.correspondencias.find((c) => c.id === 'CW-004');
+  assert.equal(cw4.printedAELabel, 'AE6');
+  assert.equal(cw4.mappedAELabel, 'AE5');
+  assert.ok(curriculum.objetivos.find((o) => o.id === 'OBJ-064').bnccCodigos.includes('EM13MAT309'));
+});
+
+test('crosswalk: confirmação sem revisor, id inexistente e rótulo errado bloqueiam', () => {
+  const ruim = JSON.parse(JSON.stringify(crosswalk));
+  ruim.correspondencias[0].mappingStatus = 'CONFIRMED';
+  ruim.correspondencias[1].mappedAEId = 'OBJ-999';
+  ruim.correspondencias[2].mappedAELabel = 'AE9';
+  const regras = Cur.validateCrosswalk(curriculum, ruim).filter((x) => x.nivel === 'bloqueante').map((x) => x.regra);
+  ['CRW04', 'CRW02', 'CRW09'].forEach((r) => assert.ok(regras.includes(r), r));
+});
+
+test('crosswalk: material que usa AE pendente recebe pendência e não conta como validado', () => {
+  const uso = Cur.usoDeCorrespondencias(crosswalk, ['OBJ-064', 'OBJ-001']);
+  assert.ok(uso.some((x) => x.regra === 'CRW20' && x.onde === 'objetivos.OBJ-064'));
+  assert.ok(uso.some((x) => x.regra === 'CRW21'));
+  assert.equal(Cur.usoDeCorrespondencias(crosswalk, ['OBJ-001']).length, 0);
+});
