@@ -1707,6 +1707,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     s = s.replace(MATH_PAREN_RE, (_, c) => keep(renderMathExpr(c, false)));
     s = s.replace(/\$(-?)R\$\s?(\d[\d.,]*)\$/g, (_, sg, v) => keep(esc(sg + 'R$ ' + v)));
     s = s.replace(MATH_RE, (_, pre, c) => pre + keep(renderMathExpr(c, false)));
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => keep('<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>'));
     s = esc(s);
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
@@ -1850,7 +1851,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   /* ---------- Emblema geométrico/tipográfico editorial por área epistêmica ---------- */
   const EMBLEM_META = {
     formal: {
-      tag: 'FORMAL', area: 'Área Formal (Matemática, Lógica, Estatística)',
+      tag: 'EXATAS', area: 'Área Formal (Matemática, Lógica, Estatística)',
       glyph: '<polygon points="60,24 92,80 28,80" fill="none" stroke="var(--tt,#14264f)" stroke-width="2.6" stroke-linejoin="round"/>' +
         '<polygon points="60,34 83,75 37,75" fill="var(--c1,#1e6fd9)" opacity=".14"/>' +
         '<text x="60" y="71" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-size="34" font-weight="700" fill="var(--tt,#14264f)">Σ</text>' +
@@ -2115,7 +2116,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const title = (p && p.title) || m.title || 'Material Didático';
     const sub = (p && p.subtitle) || (m.topic && m.topic !== title ? m.topic : 'Caderno de estudo e mediação pedagógica');
     const lg = logoHtml(p.logoChoice, 'mlclean-logo');
-    const objs = (m.objectives || []).slice(0, 3);
+    const objs = (m.objectives || []);
     const objHtml = objs.length
       ? '<div><p class="mlclean-obj-kicker">O que você vai aprender</p><ul class="mlclean-obj-list">' + objs.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul></div>'
       : '<div><p class="mlclean-obj-kicker">Caderno Editorial</p><p style="margin:0;font-size:14.5px;line-height:1.5;color:#33486e">' + esc(EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label : 'Material didático estruturado') + '</p></div>';
@@ -2130,7 +2131,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     } else {
       coverVisual = '<div class="mlclean-stage"><div class="mlclean-emblem">' + emblemFor(m.epistemicType || 'geral', 148) + '</div>' + objHtml + '</div>';
     }
-    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade').slice(0, 8);
+    const itens = (m.blocks || []).filter((x) => x.type !== 'gabarito' && x.type !== 'acessibilidade');
     // Com arte de capa anexada, a arte já ocupa o miolo: a trilha só entra nas capas sem arte (senão a capa vaza da folha A4).
     const trilha = itens.length >= 2 && !coverArtOk(p.coverArt) ? '<nav class="mlclean-trilha" aria-label="Neste material"><h2>Neste material</h2><ol>' + itens.map((x) => '<li>' + esc(x.title) + '</li>').join('') + '</ol></nav>' : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
@@ -3185,8 +3186,8 @@ function montarFlipbook(d, cfg, opts = {}) {
     '.mlauthor-box img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:top center;border:2px solid var(--ac)}',
     '.mlcolophon{font-size:11.5px;color:#475569;border-top:1.5px solid #cbd5e1;padding-top:10px;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px}',
     '@page{size:A4;margin:0}',
-    '@media print{html,body{margin:0!important;padding:0!important;background:#fff}.mlbook{background:#fff;padding:0}.mlpage{width:210mm;min-height:296mm;margin:0;border-radius:0;box-shadow:none;page-break-after:always;break-after:page;padding:12mm 12mm 18mm}.mlpage.mlcover .mlp,.mlpage.mlcover .mlclean{min-height:296mm;border-radius:0}.mlpf{left:12mm;right:12mm;bottom:6mm}.mlnav{display:none!important}.mlc,.mlco,.mlsynth{break-inside:avoid;page-break-inside:avoid}}',
-    '@media(max-width:820px){.mlpage{padding:18px 14px 54px;min-height:0}.mlpf{left:14px;right:14px}.mlh2{font-size:23px}}',
+    '@media print{html,body{margin:0!important;padding:0!important;background:#fff}.mlbook{background:#fff;padding:0}.mlpage{width:210mm;min-height:296mm;margin:0;border-radius:0;box-shadow:none;page-break-after:always;break-after:page;padding:12mm 12mm 18mm}.mlpage.mlcover .mlp,.mlpage.mlcover .mlclean{min-height:296mm;border-radius:0}.mlpf{left:12mm;right:12mm;bottom:6mm}.mlnav{display:none!important}}',
+    '@media screen and (max-width:820px){.mlpage{padding:18px 14px 54px;min-height:0}.mlpf{left:14px;right:14px}.mlh2{font-size:23px}}',
   ].join('\n');
 
   const BLOCK_COLOR = { problematizacao: 3, contexto: 1, conceito: 1, exemplo: 2, visual: 1, atividade: 3, exercicios: 5, gabarito: 2, avaliacao: 4, acessibilidade: 5, nota: 4 };
@@ -3195,7 +3196,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0);
   }
 
-  const BOOK_SCRIPT = "<script>(function(){\nvar H=1123,pages=function(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));};\nfunction mk(src){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind','content');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction over(p){return p.scrollHeight>H+1;}\nfunction run(){\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i];\n  var guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1];\n   var nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')==='final'||p.getAttribute('data-kind')==='final'||!nx.classList.contains('mlpage')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p);nx.setAttribute('data-moved','1');p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off;\n var toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+c.getAttribute('data-n')+'.</b> '+c.getAttribute('data-t')+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nif(document.readyState==='complete')run();else window.addEventListener('load',run);\n})();<\/script>";
+  const BOOK_SCRIPT = "<script>(function(){\nvar H=1123,pages=function(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));};\nfunction mk(src){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind','content');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction over(p){return p.scrollHeight>H+1;}\nfunction run(){\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i];\n  var guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1];\n   var nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')==='final'||!nx.classList.contains('mlpage')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p);nx.setAttribute('data-moved','1');p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off;\n var toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+c.getAttribute('data-n')+'.</b> '+c.getAttribute('data-t')+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nif(document.readyState==='complete')run();else window.addEventListener('load',run);\n})();<\/script>";
 
   /* ---------- Infográfico de Abertura (camada 3 da sequência editorial definitiva) ---------- */
   const INFOGRAPHIC_CSS = [
@@ -3261,6 +3262,7 @@ function montarFlipbook(d, cfg, opts = {}) {
 
   function toApostila(m, o) {
     m = normalize(m); o = o || {};
+    const perfil = o.perfil || 'docente';
     const theme = (m.poster && m.poster.theme) || 'alegre';
     const isEd = !m.poster || m.poster.interiorStyle !== 'ludico';
     const BUDGET = isEd ? 640 : 580;
@@ -3276,8 +3278,11 @@ function montarFlipbook(d, cfg, opts = {}) {
 
     /* abertura do miolo: percurso histórico-cultural */
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
+    const epistemicPill = perfil === 'estudante'
+      ? (m.discipline || (EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label.split(' (')[0] : 'Geral'))
+      : '🧠 ' + (EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label.split(' (')[0] : 'Geral');
     let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação — dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
-      [m.discipline, m.level, m.duration && '⏱️ ' + m.duration, '📘 ' + profLabel, '🧠 ' + (EPISTEMIC[m.epistemicType] ? EPISTEMIC[m.epistemicType].label.split(' (')[0] : 'Geral'), '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
+      [m.discipline, m.level, m.duration && '⏱️ ' + m.duration, '📘 ' + profLabel, epistemicPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
     if (isEd) intro += '<div class="mled-guide mlmove"><div class="mled-guide-emblema">' + emblemGuide + '</div><div>@@TOC@@</div></div>';
     if (m.poster && m.poster.videoUrl && /^https?:\/\//i.test(m.poster.videoUrl)) {
       intro += '<a class="mlvid mlmove" href="' + esc(m.poster.videoUrl) + '" target="_blank" rel="noopener"><div><strong>▶ Videoaula complementar</strong><span>' + esc(m.poster.videoTitle || m.title) + '</span></div><span>Abrir ↗</span></a>';
@@ -3298,7 +3303,8 @@ function montarFlipbook(d, cfg, opts = {}) {
         (pose ? '<img src="' + assetSrc(pose) + '" alt="Professor Alê — ' + esc(c[0]) + '">' : '') +
         '<div><h4>' + c[0] + '</h4>' + textHtml + '</div></div>';
     };
-    m.blocks.forEach((b) => {
+    const visibleBlocks = perfil === 'estudante' ? m.blocks.filter((b) => b.type !== 'gabarito') : m.blocks;
+    visibleBlocks.forEach((b) => {
       const bw = blockWeight(b);
       if (!cur || (w > 0 && w + bw > BUDGET)) open();
       n += 1; w += bw;
@@ -8230,14 +8236,15 @@ ${escopoNota}
   function vApostila() {
     const d = S.draft;
     const style = (d.poster && d.poster.interiorStyle) || 'editorial';
-    const pg = (C.toApostila(d).match(/class="mlpage/g) || []).length;
+    const pg = (C.toApostila(d, { perfil: 'estudante' }).match(/class="mlpage/g) || []).length;
     return '<div class="card"><h2>Apostila completa</h2><p class="muted">Capa Clean + Folha de Rosto + miolo em páginas A4 (' + pg + ' páginas neste material). O arquivo HTML baixado embute as imagens para funcionar offline. Para PDF, use “Imprimir / salvar PDF”.</p>' +
       '<div class="style-grid">' +
       '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
       '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button></div>' +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
-      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Baixar apostila (HTML autocontido)</button><button class="b" data-a="printbook">🖨️ Imprimir / salvar PDF</button></div></div>' +
-      '<div class="card"><iframe id="bookFrame" title="Prévia da apostila completa" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d)) + '"></iframe></div>';
+      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante — Imprimir / PDF</button></div>' +
+      '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor — Imprimir / PDF</button></div></div>' +
+      '<div class="card"><iframe id="bookFrame" title="Prévia da apostila do estudante" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d, { perfil: 'estudante' })) + '"></iframe></div>';
   }
 
   /* ---------- Exportar (organizado por intenção — F-08) ---------- */
@@ -8245,7 +8252,8 @@ ${escopoNota}
     const d = S.draft, svgs = d.blocks.map((b, i) => [b, i]).filter((x) => x[0].svg);
     return '<div class="card"><h2>Exportar material</h2><p class="muted">Escolha pelo objetivo de uso. Exporta o que está aberto no Editor agora.</p>' +
       '<div class="exp-group"><h3>🖨️ Para imprimir (entregar à turma)</h3>' +
-      '<div class="exp-row"><div class="exp-meta"><b>Apostila completa em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Capa, folha de rosto, sumário e miolo pronto para imprimir ou salvar em PDF.</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlbook">📘 Baixar apostila (HTML)</button><button class="b sm" data-a="printbook">🖨️ Imprimir / salvar PDF</button></div></div>' +
+      '<div class="exp-row"><div class="exp-meta"><b>Apostila do Estudante em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Capa, folha de rosto, sumário e miolo sem gabarito, pronto para imprimir ou salvar em PDF.</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlbook">📘 Estudante (HTML)</button><button class="b sm" data-a="printbook">🖨️ Estudante PDF</button></div></div>' +
+      '<div class="exp-row"><div class="exp-meta"><b>Caderno do Professor em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão completa com gabarito e notas didáticas para uso exclusivo do docente.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlbookdoc">📗 Professor (HTML)</button><button class="b ghost sm" data-a="printbookdoc">🖨️ Professor PDF</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>Material simples em página corrida</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão leve para impressão econômica sem capa em pôster.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlhtml">📄 Baixar HTML</button><button class="b ghost sm" data-a="printall">🖨️ Imprimir</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>PDF acessível marcado ou livro editorial (LaTeX/EPUB)</b> <span class="exp-badge cli">Requer programa no computador</span><br><span class="muted">PDF acessível: requer Node + Playwright (<code>npm run pdf</code>). Livro editorial via Pandoc/XeLaTeX: <b>atenção — o PDF gerado via LaTeX não é PDF/UA acessível para leitores de tela</b>; use a apostila ou o EPUB3 quando acessibilidade digital for prioridade.</span></div></div></div>' +
       '<div class="exp-group"><h3>📽️ Para projetar em sala</h3>' +
@@ -8887,8 +8895,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
-    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-completa.html', 'text/html', await inlineAssets(C.toApostila(S.draft))); markExported('html-apostila'); render(); },
-    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft))),
+    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
+    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
+    dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
+    printbookdoc: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))),
     dlposter: async () => { dl(slug(S.draft.title) + '-apostila-visual.html', 'text/html', await inlineAssets(C.toHTML(S.draft, { material: false }))); markExported('html-visual'); render(); },
     printposter: async () => exportPdf(inlineAssets(C.toHTML(S.draft, { material: false }))),
     dlhtml: async () => { dl(slug(S.draft.title) + '.html', 'text/html', await inlineAssets(C.toHTML(S.draft))); markExported('html'); render(); },
