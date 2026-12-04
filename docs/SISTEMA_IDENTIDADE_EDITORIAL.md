@@ -70,66 +70,67 @@ Cada nível tem identificador único gerado pelo `editorial-engine.js` → `make
 
 ## 3. Tipografia
 
+Fontes locais OFL embutidas em `assets/fontes/` (zero dependência externa):
+
 | Uso | Família | Peso | Tamanho referência |
 |-----|---------|------|--------------------|
-| Título de capa | `Montserrat` ou similar sem-serifa geométrica | Bold (700) | 24–32 pt |
-| Título de capítulo | `Montserrat` | SemiBold (600) | 18–22 pt |
-| Texto corrido | `Source Serif 4` ou `Georgia` | Regular (400) | 11–12 pt |
-| Enunciado de exercício | `Source Serif 4` | Regular (400) | 11 pt |
-| Legenda de figura | `Montserrat` | Light (300) | 9–10 pt |
-| Código/fórmula inline | `JetBrains Mono` ou `Courier New` | Regular | 10 pt |
+| Título de capa | `Fredoka` | Bold (700) | 24–32 pt |
+| Título de capítulo e seção | `Fredoka` | SemiBold (600) / Bold (700) | 16–22 pt |
+| Texto corrido | `Nunito` | Regular (400) / SemiBold (600) | 11–12 pt |
+| Enunciado de exercício | `Nunito` | Regular (400) / Bold (700) | 11 pt |
+| Legenda de figura | `Nunito` | Regular (400) | 9–10 pt |
+| Notas visuais e balões (quando aplicável) | `Caveat` / `Patrick Hand` | Regular (400) / Bold (700) | 10–12 pt |
+| Código/fórmula inline | KaTeX local / fonte monoespaçada | Regular | 10 pt |
 
-**Nunca usar:** fontes decorativas, scripts, display fonts. O MathLab não é um cartaz; é material didático de uso diário.
+**Nunca usar:** fontes externas de CDNs (como Google Fonts) ou fontes decorativas não previstas no pacote institucional.
 
 ---
 
-## 4. Logomarca e Mascote
+## 4. Logomarca e Personagem Oficial (Ativos Preservados)
 
 ### 4.1 Logomarca
 
-A logomarca MathLab Educação consiste em:
+A logomarca MathLab Educação é preservada integralmente a partir dos arquivos oficiais existentes:
 
-- Símbolo: representação visual abstrata de conceito matemático (ângulo, fração, progressão)
-- Tipografia: `MathLab` em Montserrat Bold + `Educação` em Montserrat Light
-- Cores: combinação `#0D2B5B` + `#F7B500` exclusivamente
+- Logotipo principal fundo claro: `assets/logo-mathlab-clean.jpg` (original em `assets/identidade/originais/logotipo-mathlab-fundo-claro-original.png`)
+- Selo circular oficial: `assets/logo-mathlab-selo.jpg` (original em `assets/identidade/originais/logo-mathlab-selo-circular-original.jpg`)
+- Cores institucionais: `#0D2B5B` (azul-marinho), `#F7B500` (dourado) e `#2F6FA8` (azul de apoio)
 
 **Restrições inegociáveis:**
-- Palavras da lista proibida jamais podem ser incorporadas ao símbolo ou ao logotipo
-- O logotipo não carrega adjetivos de estilo (ver Seção 5)
-- Nenhuma IA deve redesenhar o logotipo sem instrução explícita do autor
+- Não criar uma nova logomarca nem redesenhar o logotipo existente
+- Metadados de configuração (`FORMAL`, `EQUILIBRADO`, `ACADÊMICO`, etc.) jamais podem ser incorporados ao logotipo, ao selo ou a elementos gráficos decorativos
+- Não inventar símbolos genéricos de certificação ou qualidade
 
-### 4.2 Prof. Alê — Personagem-mascote
+### 4.2 Prof. Alê — Personagem Institucional (somente quando solicitado)
+
+Referências oficiais preservadas em `assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg`, `assets/identidade/prof-ale-disciplinas-multidisciplinar.jpg` e `assets/avatar-prof-ale-1.jpg` (ver também `docs/IDENTIDADE_EDITORIAL_E_PERSONAGEM.md`).
 
 Elementos visuais fixos do personagem Prof. Alê:
 
 | Elemento | Especificação |
 |----------|--------------|
-| Óculos | Redondos, fio fino, cor `#0D2B5B` |
-| Cabelo | Curto, cor preta |
-| Camisa | Azul-marinho `#0D2B5B` com detalhe em `#F7B500` |
-| Expressão | Neutra-acolhedora; sem expressões exageradas |
-| Estilo de traço | Vetorial flat; sem gradientes complexos |
+| Óculos | Formato semelhante ao original, inspiração nas fotos oficiais |
+| Cabelo | Curto |
+| Camisa | Azul-marinho `#0D2B5B` com marca MathLab |
+| Expressão | Acolhedora e didática, adaptada ao contexto pedagógico |
+| Estilo | Ilustração editorial consistente com a Ficha Oficial v1.0 |
 
-O personagem aparece **apenas** na:
-- Abertura de unidades (balão de fala com orientação pedagógica)
-- Seção de dicas processuais (DUA 3.0 — engajamento)
-
-Não usar o personagem em: capas, sumários, exercícios, gabaritos, páginas técnicas.
+O personagem só aparece quando **expressamente solicitado** pelo docente e nunca na Capa Clean, sumários, exercícios, gabaritos ou páginas técnicas.
 
 ---
 
-## 5. Palavras Proibidas como Identidade Gráfica
+## 5. Metadados Proibidos como Identidade Gráfica
 
-As palavras a seguir **nunca** podem ser usadas para nomear o estilo visual, o selo, o subtítulo de coleção ou qualquer campo de identidade gráfica do material:
+As palavras a seguir **nunca** podem ser usadas como logomarcas, selos, assinaturas, subtítulos decorativos ou elementos gráficos não solicitados no material:
 
 ```
 FORMAL · EQUILIBRADO · ACADÊMICO · PREMIUM · AVANÇADO
 BÁSICO · INTERMEDIÁRIO · CLÁSSICO · MODERNO · DINÂMICO
 ```
 
-**Por quê:** essas palavras são genéricas, despersonalizam a marca MathLab, e foram identificadas como causa de inconsistência entre capa, sumário e material no Piloto 1 (Achado #1).
+> **Distinção importante:** a palavra `FORMAL` **não é proibida globalmente**, pois possui significado legítimo como classificação epistemológica (`Área Formal` / `epistemicType: "formal"`). A proibição restringe-se estritamente ao uso de `FORMAL`, `EQUILIBRADO`, `ACADÊMICO` e outros metadados de configuração como identidade gráfica, logomarca, selo ou rótulo decorativo.
 
-**O que usar no lugar:** identificadores de série educacional (ex.: `mathlab-fracoes-6ano`), nomes de coleção, ou o nome do projeto em camelCase/kebab-case.
+**O que usar no lugar:** identificadores de coleção/unidade (ex.: `mathlab-fracoes-6ano`), nomes de unidade curricular ou o título pedagógico da aula.
 
 ---
 
@@ -152,7 +153,7 @@ BÁSICO · INTERMEDIÁRIO · CLÁSSICO · MODERNO · DINÂMICO
 
 - Esquerda: logomarca MathLab (versão horizontal compacta)
 - Centro: vazio
-- Direita: nome do capítulo em Montserrat SemiBold, `#0D2B5B`, 9 pt
+- Direita: nome do capítulo em Fredoka SemiBold, `#0D2B5B`, 9 pt
 
 Não exibir no Caderno do Aluno: informação de edição, versão do gerador, datas de auditoria.
 
@@ -173,9 +174,9 @@ Não exibir no Caderno do Aluno: informação de edição, versão do gerador, d
 
 | Nível | Estilo | Cor |
 |-------|--------|-----|
-| Capítulo (H1) | Montserrat Bold 18 pt, caixa alta | `#0D2B5B` sobre `#F7B500` |
-| Seção (H2) | Montserrat SemiBold 14 pt | `#0D2B5B` |
-| Subseção (H3) | Montserrat Medium 12 pt | `#333333` |
+| Capítulo (H1) | Fredoka Bold 18 pt, caixa alta | `#0D2B5B` sobre `#F7B500` |
+| Seção (H2) | Fredoka SemiBold 14 pt | `#0D2B5B` |
+| Subseção (H3) | Nunito Bold 12 pt | `#333333` |
 
 ### 6.6 Boxes conceituais (`box_conceitual`)
 
@@ -214,7 +215,7 @@ Resultado: ⬛ ...
 ### 6.8 Diagramas e ilustrações (`diagrama`)
 
 - Formato SVG ou PNG com fundo transparente
-- Legenda obrigatória em Montserrat Light 9 pt
+- Legenda obrigatória em Nunito Regular 9 pt
 - Alt-text obrigatório (DUA 3.0 — representação)
 - Nunca incorporar texto de auditoria como legenda
 
@@ -238,7 +239,7 @@ Achado `EDA05` verifica isso automaticamente (nível `bloqueante`).
 
 ### 6.11 Tabelas de síntese (`tabela_sintese`)
 
-- Cabeçalho: fundo `#0D2B5B`, texto branco, Montserrat SemiBold 10 pt
+- Cabeçalho: fundo `#0D2B5B`, texto branco, Fredoka SemiBold 10 pt
 - Linhas alternadas: `#F8F3E6` e `#FFFFFF`
 - Primeira coluna: destaque em `#F7B500` quando for identificador
 - Sempre incluir linha de legenda abaixo da tabela
@@ -264,13 +265,17 @@ Nunca incluir bibliografias no Caderno do Aluno.
 
 Este é o princípio mais crítico, responsável pelo **Achado #4** e **Achado #7** do Piloto 1.
 
-### 7.1 Três documentos distintos
+### 7.1 Cinco tipos documentais distintos
+
+A geração respeita o documento solicitado pelo professor — não é obrigatório produzir os cinco tipos quando apenas um deles for solicitado.
 
 | Documento | Destinatário | Conteúdo permitido | Conteúdo proibido |
 |-----------|-------------|-------------------|------------------|
-| **Caderno do Aluno** | Estudante | Conceitos, exemplos, exercícios, diagramas, abertura pedagógica | Gabarito, auditoria, versões, notas técnicas, referências |
-| **Guia do Professor** | Docente | Tudo do aluno + gabarito, mediação PHC, objetivos detalhados, referências | Código-fonte de auditoria, logs, datas de build |
-| **Relatório de Auditoria** | Equipe técnica | Achados EDA/HUM, versão do gerador, hashes, pendências | Conteúdo pedagógico de aluno |
+| **1. Apostila do Estudante (Caderno do Aluno)** | Estudante | Conceitos, exemplos, exercícios com espaço para resposta, diagramas, abertura pedagógica | Gabarito comentado, logs/auditoria, notas de reparo, metadados internos |
+| **2. Guia do Professor** | Docente | Orientações de mediação PHC, DUA 3.0, objetivos detalhados, erros previsíveis e gabarito comentado | Logs de processamento ou dump bruto de auditoria |
+| **3. Instrumentos de Avaliação** | Estudante / Docente | Questões avaliativas independentes, rubricas e gabarito próprio | Mistura não demarcada dentro da apostila de aula |
+| **4. Relatório Técnico de Auditoria** | Equipe / Revisão docente | Achados `EDA01–EDA09`, checklist `HUM01–HUM05`, versão curricular, cobertura/lacunas, hashes | Mistura com o texto entregue ao estudante |
+| **5. Registro de Fontes e Referências** | Docente / Curadoria | Fontes bibliográficas, documentos curriculares, nível de acesso e verificação | Referências inventadas ou não rastreadas |
 
 ### 7.2 Fluxo de exportação
 

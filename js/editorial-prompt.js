@@ -69,6 +69,10 @@
   function blocoIdentidade(cfg) {
     const autor = cfg.autor || 'Prof. Alê Barbosa';
     const proibidas = PALAVRAS_PROIBIDAS_GRAFICA.map(p => `"${p}"`).join(', ');
+    const usarPersonagem = cfg.personagem === 'sim' || cfg.personagem === true;
+    const regraPersonagem = usarPersonagem
+      ? 'Personagem Prof. Alê **solicitado expressamente**: seguir a ficha oficial (`assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg`), mantendo óculos, cabelo curto e camisa azul-marinho MathLab, sem repetir excessivamente nas páginas internas.'
+      : 'Personagem Prof. Alê **não solicitado** neste pedido: não criar personagens, mascotes ou avatares no material.';
 
     return `### A. Identidade Visual
 
@@ -77,18 +81,22 @@
 1. **Paleta oficial e apenas ela:**
    - Azul marinho ${PALETA_OFICIAL.azulMarinho} — cor principal
    - Amarelo ouro ${PALETA_OFICIAL.amareloOuro} — destaque
-   - Bege claro ${PALETA_OFICIAL.beigeclaro} — fundo de miolo
-   - Apoio: azul médio ${PALETA_OFICIAL.azulMedio}, laranja ${PALETA_OFICIAL.laranja}, verde ${PALETA_OFICIAL.verde}, roxo ${PALETA_OFICIAL.roxo}, vermelho ${PALETA_OFICIAL.vermelho}
+   - Azul de apoio #2F6FA8 e bege claro ${PALETA_OFICIAL.begeClaro} — superfícies e fundo de apoio
+   - Apoio semântico: azul médio ${PALETA_OFICIAL.azulMedio}, laranja ${PALETA_OFICIAL.laranja}, verde ${PALETA_OFICIAL.verde}, roxo ${PALETA_OFICIAL.roxo}, vermelho ${PALETA_OFICIAL.vermelho}
 
-2. **Logotipo sem alterações:** não modificar forma, cor, proporção ou tipografia.
+2. **Tipografia institucional implementada:**
+   - **Fredoka** para títulos, cabeçalhos e destaques editoriais
+   - **Nunito** para corpo de texto, enunciados, tabelas e legendas (fontes locais OFL embutidas em \`assets/fontes/\`)
 
-3. **Sem símbolos inventados:** não criar selos, emblemas ou símbolos de certificação. O único selo válido é o circular oficial MathLab (azul marinho e dourado). Símbolos genéricos de qualidade são proibidos.
+3. **Logomarca oficial preservada (não criar nova logomarca):** utilizar exclusivamente os ativos oficiais existentes (\`assets/logo-mathlab-clean.jpg\` e \`assets/logo-mathlab-selo.jpg\`) sem modificar forma, cor, proporção ou tipografia.
 
-4. **Palavras proibidas como identidade gráfica:** ${proibidas} são metadados internos de configuração — nunca devem aparecer na capa, no cabeçalho, como rótulo de estilo, como parte do logotipo ou em qualquer elemento visual do material produzido para o estudante.
+4. **Sem símbolos inventados:** não criar selos, emblemas ou símbolos de certificação genéricos. O único selo válido é o selo circular oficial MathLab.
 
-5. **Autoria obrigatória:** preservar a identificação **${autor}** exatamente como escrita. Não omitir, não abreviar, não substituir.
+5. **Metadados proibidos como identidade gráfica:** ${proibidas} são metadados internos de configuração — nunca devem ser usados como logomarcas, selos, assinaturas ou elementos gráficos decorativos não solicitados na capa ou no cabeçalho. **Atenção:** a palavra \`FORMAL\` continua válida como classificação epistemológica (\`Área Formal\` / \`epistemicType: "formal"\`), sendo vedado apenas seu uso como rótulo gráfico ou parte da logomarca.
 
-6. **Personagem Prof. Alê** (somente se solicitado): face a partir das fotos oficiais, óculos, cabelo curto, camisa azul marinho ou camiseta MathLab. Não criar personagem sem solicitação expressa.`;
+6. **Autoria obrigatória:** preservar a identificação **${autor}** exatamente como escrita. Não omitir, não abreviar, não substituir.
+
+7. **${regraPersonagem}**`;
   }
 
   /**
@@ -228,29 +236,35 @@ ${linhasPhc}${linhasDua}**Progressão e avaliação:**
    * @returns {string}
    */
   function blocoSeparacaoDocumental(cfg) {
-    const docs = cfg.documentos || [
+    const todosOsCinco = [
       'Apostila do Estudante',
       'Guia do Professor',
       'Instrumentos de Avaliação',
       'Relatório Técnico de Auditoria',
       'Registro de Fontes e Referências'
     ];
-
+    const docs = Array.isArray(cfg.documentos) && cfg.documentos.length > 0 ? cfg.documentos : todosOsCinco;
     const lista = docs.map((d, i) => `   ${i + 1}. ${d}`).join('\n');
+    const escopoNota = Array.isArray(cfg.documentos) && cfg.documentos.length > 0 && cfg.documentos.length < 5
+      ? '\n> **Escopo solicitado:** produza apenas o(s) documento(s) listado(s) acima, sem obrigar a geração dos cinco tipos documentais quando apenas parte deles foi solicitada.\n'
+      : '';
 
     return `### F. Separação Documental
 
-**Documentos esperados neste pedido:**
+**Tipos documentais do ecossistema MathLab (5 documentos distintos):**
+1. Apostila do Estudante (Caderno do Aluno) · 2. Guia do Professor · 3. Instrumentos de Avaliação · 4. Relatório Técnico de Auditoria · 5. Registro de Fontes e Referências.
+
+**Escopo solicitado neste pedido:**
 
 ${lista}
-
+${escopoNota}
 **Regras absolutas de separação:**
 
-1. **Nada de auditoria na apostila do estudante.**
+1. **Nada de auditoria na apostila do estudante (Caderno do Aluno).**
    Logs de processamento, avisos técnicos, códigos de regra (QM01, R18, EDA02…), hashes de rastreabilidade, campos JSON, notas de reparo de sintaxe — nada disso pode aparecer no material do estudante. Esses elementos vão exclusivamente no Relatório Técnico de Auditoria.
 
 2. **Gabarito pertence ao Guia do Professor.**
-   A apostila pode ter espaço para respostas (linhas, áreas em branco), mas não as respostas. O gabarito comentado fica no Guia.
+   A apostila do estudante pode ter espaço para respostas (linhas, áreas em branco), mas não as respostas comentadas. O gabarito exclusivo fica no Guia do Professor.
 
 3. **Guia do Professor inclui:**
    Intencionalidade pedagógica, mediação sugerida, intervenções para erros previsíveis, resoluções comentadas, critérios de avaliação formativa.
@@ -258,8 +272,8 @@ ${lista}
 4. **Relatório Técnico de Auditoria inclui:**
    Versão curricular, objetivos cobertos e lacunas, decisões de DUA (com referência ao ponto das Diretrizes DUA 3.0), rastreabilidade de blocos, limitações declaradas.
 
-5. **Instrumentos de Avaliação são arquivos independentes.**
-   Não são seções dentro da apostila — são documentos separados com instrução para o professor e gabarito próprio.`;
+5. **Instrumentos de Avaliação e Registro de Fontes e Referências:**
+   Instrumentos de Avaliação são documentos independentes com instrução docente e gabarito próprio; o Registro de Fontes e Referências reúne referências verificadas sem poluir a apostila do estudante.`;
   }
 
   /* ── Função principal ───────────────────────────────────────────── */

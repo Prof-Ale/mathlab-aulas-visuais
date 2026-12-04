@@ -304,6 +304,62 @@ describe('EDA04 – verificarFormulas()', () => {
     const r = verificarFormulas(materialBase());
     expect(temNivel(r, 'bloqueante')).toBe(false);
   });
+
+  test('negrito Markdown (**texto**) não gera falso positivo de operadores duplicados', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-01',
+          titulo: 'Frações equivalentes',
+          conteudo: [
+            { tipo: 'texto', valor: 'Chamamos essas representações de **frações equivalentes** e **fração irredutível**. ***Atenção*** ao denominador.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBe(0);
+  });
+
+  test('operadores matemáticos válidos não geram falso positivo', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-02',
+          titulo: 'Operações com frações',
+          conteudo: [
+            { tipo: 'texto', valor: 'Calcule $\\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4}$, $24 \\div 4 = 6$ e $3 \\times 6 = 18$.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBe(0);
+  });
+
+  test('operadores efetivamente duplicados continuam sendo detectados como aviso', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-03',
+          titulo: 'Expressões com erro',
+          conteudo: [
+            { tipo: 'texto', valor: 'Soma com erro: 2 + + 3 = 5.' },
+            { tipo: 'texto', valor: 'Produto com erro: 4 × ÷ 2 e 5 * * 3.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBeGreaterThanOrEqual(2);
+    r.forEach(a => {
+      expect(a.regra).toBe('EDA04');
+      expect(a.nivel).toBe('aviso');
+    });
+  });
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -613,5 +669,61 @@ describe('auditarEditorial() – robustez', () => {
     } catch (e) {
       expect(e.message).toBeTruthy();
     }
+  });
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 13. Regressão — Preservação de curriculum.versaoCurricular no adaptador v2
+// ══════════════════════════════════════════════════════════════════════════════
+
+describe('adaptarMaterialV2() – preservação da versão curricular (contrato material.v2 + Skill v2.6.0)', () => {
+  test('preserva curriculum.versaoCurricular e curriculum.objetivoIds do JSON real do piloto Frações (sem meta.curriculoVersao)', () => {
+    const pilotoClaudeV2 = {
+      schema: 'mathlab.material/2',
+      contractVersion: '2.1',
+      title: 'Frações — 6º Ano',
+      author: 'Prof. Alê Barbosa',
+      discipline: 'Matemática',
+      level: '6º ano do Ensino Fundamental',
+      topic: 'Frações',
+      epistemicType: 'formal',
+      curriculum: {
+        curriculoId: 'curriculo.sp.matematica.2027',
+        versaoCurricular: 'curriculo.sp.matematica.2027.v1.0',
+        ano: 6,
+        bimestres: [2],
+        objetivoIds: ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'],
+      },
+      blocks: [
+        { id: 'b1', type: 'conceito', title: 'Reta numérica e frações equivalentes', content: 'As frações **equivalentes** ocupam o mesmo ponto na reta numérica: $\\frac{1}{2} = \\frac{2}{4}$.' },
+      ],
+      poster: { title: 'Frações — 6º Ano', subtitle: 'Equivalência e reta numérica' },
+    };
+
+    const adaptado = ea.adaptarMaterialV2(pilotoClaudeV2);
+    expect(adaptado.metadados.versaoCurricular).toBe('curriculo.sp.matematica.2027.v1.0');
+    expect(adaptado.metadados.curriculoId).toBe('curriculo.sp.matematica.2027');
+    expect(adaptado.abertura.objetivosCurriculares).toEqual(['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007']);
+
+    const res = auditarEditorial(pilotoClaudeV2, { autorEsperado: 'Prof. Alê Barbosa' });
+    expect(res.resumo.bloqueantes).toBe(0);
+    expect(res.resumo.origemPaginacao).toBe('indisponivel');
+  });
+
+  test('mantém fallback para meta.curriculoVersao quando curriculum não estiver presente', () => {
+    const legadoMeta = {
+      schema: 'mathlab.material/2',
+      title: 'Frações',
+      author: 'Prof. Alê Barbosa',
+      discipline: 'Matemática',
+      level: '6º ano EF',
+      objectives: ['OBJ-004'],
+      blocks: [{ id: 'b1', type: 'conceito', title: 'Introdução', content: 'Fração como parte de um inteiro.' }],
+      meta: { curriculoVersao: 'curriculo.sp.matematica.2027.v1.0', curriculoIds: ['OBJ-004', 'OBJ-005'] },
+    };
+
+    const adaptado = ea.adaptarMaterialV2(legadoMeta);
+    expect(adaptado.metadados.versaoCurricular).toBe('curriculo.sp.matematica.2027.v1.0');
+    expect(adaptado.abertura.objetivosCurriculares).toEqual(['OBJ-004', 'OBJ-005']);
   });
 });

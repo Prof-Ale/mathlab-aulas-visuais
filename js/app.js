@@ -1121,6 +1121,33 @@
     }
   }
 
+  function editorialAuditExtHtml(d) {
+    const EA = window.MathLabEditorialAuditExt;
+    if (!EA || !d) return '';
+    const res = EA.auditarEditorial(d, { autorEsperado: d.author || C.DEFAULT_AUTHOR });
+    const r = res.resumo || {};
+    const ach = res.achados || [];
+    const hum = Array.isArray(r.verificacoesHumanas) ? r.verificacoesHumanas : (EA.listarVerificacoesHumanas ? EA.listarVerificacoesHumanas() : []);
+    const pagInfo = r.paginacaoRealVerificada
+      ? 'Paginação real verificada no PDF renderizado.'
+      : 'Paginação real ainda não disponível (somente estrutura lógica do JSON examinada).';
+    const ocupInfo = r.ocupacaoVisualVerificada
+      ? 'Ocupação visual verificada no PDF renderizado.'
+      : 'EDA06 opera aqui como heurística textual sobre o JSON (ocupação visual real requer PDF renderizado).';
+    const autoCard = '<div class="card" id="card-auditoria-editorial" style="border-left:5px solid ' + (r.bloqueantes ? 'var(--bad)' : r.avisos ? 'var(--warn)' : 'var(--ok)') + '">' +
+      '<h3>Auditoria Editorial Estendida (EDA01–EDA09 · verificações automatizadas)</h3>' +
+      '<p class="muted">' + (r.bloqueantes || 0) + ' bloqueante(s) · ' + (r.avisos || 0) + ' aviso(s) · ' + (r.pendencias || 0) + ' pendência(s) · ' + esc(pagInfo) + ' ' + esc(ocupInfo) + ' <b>Verificação automatizada não substitui nem declara aprovação editorial integral enquanto houver itens de revisão humana pendentes.</b></p>' +
+      (ach.length
+        ? ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : x.nivel === 'aviso' ? 'warn' : 'info') + '">' + (x.nivel === 'bloqueante' ? '⛔' : x.nivel === 'aviso' ? '⚠️' : '⏳') + ' <b>' + esc(x.regra) + '</b> (' + esc(x.onde) + '): ' + esc(x.msg) + '</div>').join('')
+        : '<div class="find ok">✅ Nenhum achado editorial automatizado (EDA01–EDA09). Prossiga com o checklist de revisão humana abaixo.</div>') +
+      '</div>';
+    const humCard = '<div class="card" id="card-revisao-humana">' +
+      '<h3>Checklist de Revisão Humana (HUM01–HUM05 · julgamento docente obrigatório)</h3>' +
+      '<p class="muted">As verificações abaixo dependem exclusivamente do julgamento pedagógico do professor e nunca são aprovadas automaticamente pelo sistema.</p>' +
+      '<ul style="margin:6px 0 0 18px;padding:0">' + hum.map((h) => '<li style="margin-bottom:6px"><b>' + esc(h.id || h.codigo) + ' — ' + esc(h.descricao) + ':</b> <span class="muted">' + esc(h.criterio || (Array.isArray(h.criterios) ? h.criterios.join(' ') : '')) + '</span></li>').join('') + '</ul></div>';
+    return autoCard + humCard;
+  }
+
   function vAud() {
     const d = S.draft, rec = mat(), a = C.audit(d), rv = C.estadoRevisao(d);
     d.meta = d.meta || {};
@@ -1136,6 +1163,7 @@
     }
     return '<div class="card"><h2>Auditoria de qualidade</h2><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><div><div class="score">' + a.score + '</div><span class="muted">de 100 · ' + a.words + ' palavras</span></div><div>' + lvlPill(a.level) + '<p class="muted" style="max-width:520px">' + esc(a.note) + '</p></div></div></div>' +
       v2Html +
+      editorialAuditExtHtml(d) +
       (a.hard.length ? '<div class="card" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Falhas graves (' + a.hard.length + ')</h3>' + a.hard.map((x) => '<div class="find hard">⛔ <b>' + esc(x.cat) + ':</b> ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
       dominioAud(d) +
       fonteAud(d) +
@@ -1545,7 +1573,31 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     copyreq: async () => {
       S.form.inclusivo = true;
       const extraCurrDua = buildCurricularAndDuaBlock(S.form);
-      const t = C.buildRequestText(S.form) + (extraCurrDua ? '\n\n' + extraCurrDua : '') + (D && packDoForm(S.form) ? '\n\n' + D.regrasTexto(packDoForm(S.form)) : '') + (FT && fontesEscolhidas().length ? '\n\n' + FT.blocoDeFontes(fontesEscolhidas()).texto : '');
+      let extraEditorial = '';
+      if (window.MathLabEditorialPrompt && typeof window.MathLabEditorialPrompt.gerarSecaoEditorial === 'function') {
+        const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+        const structured = hasStructuredCurriculum(S.form.discipline);
+        const versaoCurricular = structured && curr
+          ? (curr.versaoCurricular || curr.versao || 'SP-2027')
+          : ((S.form.currCustom && S.form.currCustom.documento) || 'Currículo configurável');
+        const objetivoIds = structured
+          ? (Array.isArray(S.form.currObjIds) ? S.form.currObjIds.slice() : [])
+          : (S.form.currCustom && S.form.currCustom.codigos ? String(S.form.currCustom.codigos).split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean) : []);
+        const cfgEd = {
+          autor: (S.form.author || C.DEFAULT_AUTHOR).trim(),
+          disciplina: (S.form.discipline || 'Geral').trim(),
+          etapa: (S.form.level || 'Não especificada').trim(),
+          versaoCurricular,
+          objetivoIds,
+          phc: true,
+          dua: true,
+          estilo: S.form.estilo || 'equilibrado',
+          personagem: S.form.personagem || 'nao'
+        };
+        if (Array.isArray(S.form.documentos) && S.form.documentos.length) cfgEd.documentos = S.form.documentos.slice();
+        try { extraEditorial = window.MathLabEditorialPrompt.gerarSecaoEditorial(cfgEd); } catch (e) { /* fallback seguro */ }
+      }
+      const t = C.buildRequestText(S.form) + (extraEditorial ? '\n\n' + extraEditorial : '') + (extraCurrDua ? '\n\n' + extraCurrDua : '') + (D && packDoForm(S.form) ? '\n\n' + D.regrasTexto(packDoForm(S.form)) : '') + (FT && fontesEscolhidas().length ? '\n\n' + FT.blocoDeFontes(fontesEscolhidas()).texto : '');
       S.form.lastPedido = t; S.form.externalConfirmed = false; S.form.aiState = 'pedido_preparado'; S.flowStep = 2; S.importError = null; saveFormDraft();
       const ok = await copy(t); render();
       toast(ok ? 'Pedido copiado e salvo abaixo. Cole no ChatGPT, Gemini ou Claude.' : 'Pedido salvo abaixo. Copie manualmente do rascunho.', !ok);

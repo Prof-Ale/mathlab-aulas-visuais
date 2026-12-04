@@ -84,3 +84,44 @@ test('acessibilidadePdf: reconhece PDF marcado e PDF comum', async () => {
   const ruim = acessibilidadePdf('%PDF-1.4 /Type /Catalog');
   assert.strictEqual(ruim.marcado, false); assert.strictEqual(ruim.idioma, null);
 });
+
+test('piloto Frações 6º ano (OBJ-004..007): PDF real sem transbordo, sem corte, com capa, sumário, autoria, frações KaTeX e auditoria PDF', { skip: !temPlaywright && 'playwright não instalado', timeout: 120000 }, async () => {
+  const { gerarPdf } = await ferramenta();
+  const EA = require('../js/editorial-audit-ext.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlpdf-piloto-'));
+  const piloto = C.normalize({
+    schema: 'mathlab.material/2',
+    title: 'Frações na reta numérica e equivalência',
+    author: 'Prof. Alê Barbosa',
+    discipline: 'Matemática',
+    level: '6º ano EF',
+    topic: 'Frações',
+    epistemicType: 'formal',
+    objectives: ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'],
+    blocks: [
+      { id: 'b1', type: 'problematizacao', title: 'Reta numérica e partilha', content: 'Em uma régua escolar de 1 unidade, onde localizar a fração $\\frac{1}{2}$ e $\\frac{3}{4}$ na reta numérica?' },
+      { id: 'b2', type: 'conceito', title: 'Fração como parte-todo e ponto na reta', content: 'Toda fração $\\frac{a}{b}$ com $b \\neq 0$ pode ser representada na reta numérica dividindo cada intervalo unitário em $b$ partes iguais e avançando $a$ partes.' },
+      { id: 'b3', type: 'exemplo', title: 'Frações equivalentes', content: 'As frações $\\frac{1}{2}$ e $\\frac{2}{4}$ ocupam o mesmo ponto na reta numérica, logo são equivalentes.' },
+      { id: 'b4', type: 'exercicios', title: 'Atividades graduadas', content: '1. Localize $\\frac{1}{4}$ na reta numérica.\n2. Escreva uma fração equivalente a $\\frac{2}{3}$.' },
+      { id: 'b5', type: 'gabarito', title: 'Gabarito comentado', content: '1. Primeiro marco após o zero quando o intervalo [0,1] é dividido em 4 partes iguais.\n2. $\\frac{4}{6}$.' },
+    ],
+    poster: { title: 'Frações no 6º ano', subtitle: 'Reta numérica e equivalência', sections: [{ label: 'Ideia', title: 'Reta numérica', text: 'Frações equivalentes ocupam o mesmo ponto.' }] },
+    meta: { curriculoVersao: 'curriculo.sp.matematica.2027.v1.0', curriculoIds: ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'] },
+  });
+
+  const outPdf = path.join(dir, 'piloto-fracoes-6ano.pdf');
+  const r = await gerarPdf(piloto, outPdf);
+  assert.ok(r.paginasNoPdf >= 2, 'PDF do piloto possui páginas reais geradas');
+  assert.strictEqual(r.paginasNoPdf, r.paginasNoDom, 'nenhuma página do piloto transbordou');
+  assert.deepStrictEqual(r.paginasCortadas, [], 'nenhuma página cortada no PDF do piloto');
+  assert.deepStrictEqual(r.bloqueados, [], 'nenhuma requisição externa bloqueada');
+  const txt = fs.readFileSync(outPdf).toString('latin1');
+  for (const fam of ['Fredoka', 'Nunito']) assert.ok(new RegExp('/BaseFont\\s*/[A-Z]{6}\\+' + fam).test(txt), fam + ' não está embutida no PDF do piloto');
+  const ed = EA.auditarEditorial(piloto, {
+    autorEsperado: 'Prof. Alê Barbosa',
+    pdfMetricas: { paginasNoPdf: r.paginasNoPdf, paginasNoDom: r.paginasNoDom, paginasCortadas: r.paginasCortadas },
+  });
+  assert.strictEqual(ed.resumo.origemPaginacao, 'pdf_renderizado');
+  assert.strictEqual(ed.resumo.paginacaoRealVerificada, true);
+  assert.strictEqual(ed.resumo.bloqueantes, 0);
+});
