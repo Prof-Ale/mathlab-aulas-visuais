@@ -125,3 +125,74 @@ test('piloto Frações 6º ano (OBJ-004..007): PDF real sem transbordo, sem cort
   assert.strictEqual(ed.resumo.paginacaoRealVerificada, true);
   assert.strictEqual(ed.resumo.bloqueantes, 0);
 });
+
+test('renderizador A4: separação rigorosa Estudante vs Professor, capa com 4 objetivos e regras anti-transbordo', () => {
+  const mat = C.normalize({
+    schema: 'mathlab.material/2',
+    title: 'Frações: partes iguais, equivalência e operações',
+    author: 'Prof. Alê Barbosa',
+    discipline: 'Matemática',
+    level: '6º ano do Ensino Fundamental',
+    topic: 'Frações',
+    epistemicType: 'formal',
+    objectives: [
+      'Representar frações como partes iguais (OBJ-004).',
+      'Comparar e ordenar frações (OBJ-005).',
+      'Calcular fração de uma quantidade (OBJ-006).',
+      'Resolver problemas de adição e subtração (OBJ-007).',
+    ],
+    limitations: ['Nenhuma fonte externa foi consultada.', 'revisaoProfessor não foi revisado.'],
+    blocks: [
+      { id: 'b1', type: 'problematizacao', title: 'Duas fatias', content: 'Quem comeu mais pizza?' },
+      { id: 'b2', type: 'conceito', title: 'Aula 1', content: 'Fração $\\frac{3}{4}$ e [Abrir no MathLab](https://prof-ale.github.io/MathLab/#fra).' },
+      { id: 'b3', type: 'exemplo', title: 'Aula 1 exemplos', content: 'Exemplo resolvido.' },
+      { id: 'b4', type: 'conceito', title: 'Aula 2', content: 'Frações equivalentes.' },
+      { id: 'b5', type: 'exemplo', title: 'Aula 2 exemplos', content: 'Mais exemplos.' },
+      { id: 'b6', type: 'conceito', title: 'Aula 3', content: 'Comparar e ordenar.' },
+      { id: 'b7', type: 'exercicios', title: 'Exercícios', content: '1. Calcule $\\frac{1}{2} + \\frac{1}{4}$.' },
+      { id: 'b8', type: 'gabarito', title: 'Gabarito comentado', content: '1. $\\frac{3}{4}$.' },
+      { id: 'b9', type: 'acessibilidade', title: 'Acessibilidade e DUA', content: 'Orientações docentes de DUA.' },
+    ],
+    poster: { title: 'Frações', subtitle: 'Do inteiro ao cálculo', sections: [{ label: 'Conceito', title: 'Fração', text: 'Partes iguais.' }] },
+  });
+
+  // epistemicType preservado intacto no registro científico
+  assert.strictEqual(mat.epistemicType, 'formal');
+
+  const htmlEst = C.toApostila(mat, { perfil: 'estudante' });
+  const htmlDoc = C.toApostila(mat, { perfil: 'docente' });
+
+  // Todos os 4 objetivos aparecem na capa
+  for (const obj of ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007']) {
+    assert.ok(htmlEst.includes(obj), 'capa do estudante deve incluir ' + obj);
+    assert.ok(htmlDoc.includes(obj), 'capa do professor deve incluir ' + obj);
+  }
+  // Trilha da capa limitada (6 itens quando >= 4 objetivos) com indicador de continuidade
+  assert.ok(htmlEst.includes('seções no sumário completo'), 'capa com muitos blocos deve indicar continuidade sem transbordar');
+
+  // Separação editorial do Caderno do Estudante
+  assert.ok(!htmlEst.includes('Gabarito comentado'), 'Estudante não deve conter gabarito');
+  assert.ok(!htmlEst.includes('Acessibilidade e DUA'), 'Estudante não deve conter bloco docente de acessibilidade');
+  assert.ok(!htmlEst.includes('Sobre este material'), 'Estudante não deve conter limitações técnicas/auditoria');
+  assert.ok(!htmlEst.includes('id="ml-colophon"'), 'Estudante não deve conter colofão técnico');
+  assert.ok(!htmlEst.includes('🧠 Formal'), 'Estudante não deve exibir pílula Formal');
+  assert.ok(htmlEst.includes('Caderno do Estudante'));
+
+  // Caderno do Professor preserva gabarito, DUA e notas sem pílula Formal
+  assert.ok(htmlDoc.includes('Gabarito comentado'), 'Professor deve manter gabarito');
+  assert.ok(htmlDoc.includes('Acessibilidade e DUA'), 'Professor deve manter orientações DUA');
+  assert.ok(htmlDoc.includes('Sobre este material'), 'Professor deve manter notas sobre o material');
+  assert.ok(htmlDoc.includes('id="ml-colophon"'), 'Professor deve manter colofão');
+  assert.ok(!htmlDoc.includes('🧠 Formal'), 'Professor não deve exibir etiqueta decorativa Formal');
+  assert.ok(htmlDoc.includes('Caderno do Professor'));
+
+  // Links Markdown renderizados como <a> e não sintaxe crua
+  assert.ok(htmlEst.includes('<a href="https://prof-ale.github.io/MathLab/#fra"'), 'link Markdown deve virar <a>');
+  assert.ok(!htmlEst.includes('[Abrir no MathLab]('), 'não deve vazar sintaxe Markdown de link');
+
+  // Regras CSS e paginação A4 real
+  assert.ok(htmlEst.includes('@media screen and (max-width:820px)'), 'media query responsiva deve estar isolada em screen');
+  assert.ok(htmlEst.includes('.mlco,.mlsynth,.fig,table,tr,.mlauthor-box,.mlcolophon{break-inside:avoid'), 'break-inside seletivo em elementos atômicos');
+  assert.ok(!htmlEst.includes('.mlc,.mlco,.mlsynth{break-inside:avoid'), 'não deve aplicar break-inside:avoid em .mlc inteiro');
+  assert.ok(htmlEst.includes('function splitSec('), 'BOOK_SCRIPT deve suportar divisão controlada de .mlc longo');
+});
