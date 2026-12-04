@@ -1128,9 +1128,15 @@
     const r = res.resumo || {};
     const ach = res.achados || [];
     const hum = Array.isArray(r.verificacoesHumanas) ? r.verificacoesHumanas : (EA.listarVerificacoesHumanas ? EA.listarVerificacoesHumanas() : []);
+    const pagInfo = r.paginacaoRealVerificada
+      ? 'Paginação real verificada no PDF renderizado.'
+      : 'Paginação real ainda não disponível (somente estrutura lógica do JSON examinada).';
+    const ocupInfo = r.ocupacaoVisualVerificada
+      ? 'Ocupação visual verificada no PDF renderizado.'
+      : 'EDA06 opera aqui como heurística textual sobre o JSON (ocupação visual real requer PDF renderizado).';
     const autoCard = '<div class="card" id="card-auditoria-editorial" style="border-left:5px solid ' + (r.bloqueantes ? 'var(--bad)' : r.avisos ? 'var(--warn)' : 'var(--ok)') + '">' +
       '<h3>Auditoria Editorial Estendida (EDA01–EDA09 · verificações automatizadas)</h3>' +
-      '<p class="muted">' + (r.bloqueantes || 0) + ' bloqueante(s) · ' + (r.avisos || 0) + ' aviso(s) · ' + (r.pendencias || 0) + ' pendência(s) · <b>Verificação automatizada não substitui nem declara aprovação editorial integral enquanto houver itens de revisão humana pendentes.</b></p>' +
+      '<p class="muted">' + (r.bloqueantes || 0) + ' bloqueante(s) · ' + (r.avisos || 0) + ' aviso(s) · ' + (r.pendencias || 0) + ' pendência(s) · ' + esc(pagInfo) + ' ' + esc(ocupInfo) + ' <b>Verificação automatizada não substitui nem declara aprovação editorial integral enquanto houver itens de revisão humana pendentes.</b></p>' +
       (ach.length
         ? ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : x.nivel === 'aviso' ? 'warn' : 'info') + '">' + (x.nivel === 'bloqueante' ? '⛔' : x.nivel === 'aviso' ? '⚠️' : '⏳') + ' <b>' + esc(x.regra) + '</b> (' + esc(x.onde) + '): ' + esc(x.msg) + '</div>').join('')
         : '<div class="find ok">✅ Nenhum achado editorial automatizado (EDA01–EDA09). Prossiga com o checklist de revisão humana abaixo.</div>') +

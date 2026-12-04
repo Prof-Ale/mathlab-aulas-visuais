@@ -103,11 +103,13 @@
    * Verifica se os títulos do sumário correspondem às seções declaradas na capa/abertura.
    * Nível: aviso (pode ser intencional em material em construção)
    */
-  function verificarCapaSumario(material) {
+  function verificarCapaSumario(material, opcoes) {
     const achados = [];
     const capa = get(material, 'capa') || get(material, 'abertura') || null;
     const sumario = get(material, 'sumario') || get(material, 'toc') || [];
     const aulas = get(material, 'aulas') || get(material, 'licoes') || get(material, 'lessons') || [];
+    const pdfMetricas = opcoes && opcoes.pdfMetricas;
+    const origemPag = get(material, '_metaAdaptacao.origemPaginacao');
 
     if (!capa || typeof capa !== 'object' || (!capa.titulo && !capa.title)) {
       achados.push(achado('aviso', 'EDA01', 'capa', 'EDA01: Capa ausente ou sem título declarado.'));
@@ -146,6 +148,23 @@
       if (sumarioTemOutroTitulo) {
         achados.push(achado('aviso', 'EDA01', 'capa / sumário', 'EDA01: Título na capa diverge do título declarado para o sumário.'));
       }
+    }
+
+    if (pdfMetricas && typeof pdfMetricas === 'object') {
+      if (typeof pdfMetricas.paginasNoPdf === 'number' && typeof pdfMetricas.paginasNoDom === 'number' && pdfMetricas.paginasNoPdf !== pdfMetricas.paginasNoDom) {
+        achados.push(achado('aviso', 'EDA01', 'paginação PDF',
+          `EDA01: Transbordo de paginação no PDF renderizado (${pdfMetricas.paginasNoPdf} páginas no PDF para ${pdfMetricas.paginasNoDom} páginas estruturais no DOM).`
+        ));
+      }
+      if (Array.isArray(pdfMetricas.paginasCortadas) && pdfMetricas.paginasCortadas.length > 0) {
+        achados.push(achado('aviso', 'EDA01', 'paginação PDF',
+          `EDA01: Páginas com corte/estouro detectado no PDF renderizado: ${pdfMetricas.paginasCortadas.join(', ')}.`
+        ));
+      }
+    } else if (origemPag === 'indisponivel') {
+      achados.push(achado('pendencia', 'EDA01', 'paginação',
+        'EDA01: Apenas a estrutura lógica do JSON foi verificada; a paginação real do PDF ainda não está disponível e não foi validada.'
+      ));
     }
 
     return achados;
@@ -403,16 +422,43 @@
   }
 
   /**
-   * EDA06 — Páginas com ocupação extremamente baixa
-   * Verifica se há páginas/seções com muito pouco conteúdo (< limiteOcupacao tokens).
+   * EDA06 — Ocupação de páginas / densidade textual
+   * - Quando `opcoes.pdfMetricas.paginas` é fornecido: avalia páginas reais do PDF renderizado
+   *   (páginas vazias/baixa ocupação, excessivamente ocupadas/cortadas e títulos isolados).
+   * - Quando apenas o JSON é fornecido: aplica heurística textual por seção (< limiteTokens),
+   *   sem afirmar que a ocupação visual das páginas foi verificada.
    * Nível: aviso
-   * @param {Object} material
-   * @param {Object} [opcoes]
-   * @param {number} [opcoes.limiteTokens=30] Tokens mínimos por página/bloco
    */
   function verificarOcupacaoPaginas(material, opcoes) {
     const achados = [];
     const limite = (opcoes && opcoes.limiteTokens) || 30;
+    const pdfPaginas = opcoes && opcoes.pdfMetricas && Array.isArray(opcoes.pdfMetricas.paginas)
+      ? opcoes.pdfMetricas.paginas
+      : null;
+
+    if (pdfPaginas) {
+      pdfPaginas.forEach((pg, idx) => {
+        const num = (pg && pg.numero != null) ? pg.numero : (idx + 1);
+        const palavras = typeof pg.palavras === 'number' ? pg.palavras : contarTokens(pg && pg.texto);
+        const ocup = typeof pg.ocupacaoEstimada === 'number' ? pg.ocupacaoEstimada : null;
+        if (pg && (pg.vazia === true || (ocup !== null && ocup < 0.25) || (ocup === null && palavras < 20))) {
+          achados.push(achado('aviso', 'EDA06', `PDF página ${num}`,
+            `EDA06 (PDF renderizado): Página ${num} com ocupação muito baixa (${ocup !== null ? Math.round(ocup * 100) + '%' : palavras + ' palavras'}).`
+          ));
+        }
+        if (pg && (pg.cortada === true || (ocup !== null && ocup > 0.95))) {
+          achados.push(achado('aviso', 'EDA06', `PDF página ${num}`,
+            `EDA06 (PDF renderizado): Página ${num} excessivamente ocupada ou com corte de conteúdo.`
+          ));
+        }
+        if (pg && pg.tituloIsolado === true) {
+          achados.push(achado('aviso', 'EDA06', `PDF página ${num}`,
+            `EDA06 (PDF renderizado): Possível título isolado no final da página ${num}.`
+          ));
+        }
+      });
+      return achados;
+    }
 
     function verificarBloco(bloco, contexto) {
       const texto = extrairTexto(bloco);
@@ -420,7 +466,7 @@
       if (tokens > 0 && tokens < limite) {
         achados.push(achado('aviso', 'EDA06',
           contexto,
-          `EDA06: Bloco "${contexto}" tem apenas ${tokens} palavras — pode indicar página com área vazia excessiva. Mínimo recomendado: ${limite} palavras por seção.`
+          `EDA06 (heurística textual sobre JSON): Bloco "${contexto}" tem apenas ${tokens} palavras (referência mínima: ${limite}). A ocupação visual real das páginas só pode ser verificada no PDF renderizado.`
         ));
       }
     }
@@ -751,22 +797,30 @@
         estilo: poster.interiorStyle || '',
         selo: ''
       },
-      sumario: contentBlocks.map((b, i) => ({ titulo: b.title || ('Seção ' + (i + 1)), pagina: i + 1 })),
+      // Estrutura lógica apenas — NÃO cria números artificiais de página a partir da posição dos blocos
+      sumario: contentBlocks.map((b, i) => ({ titulo: b.title || ('Seção ' + (i + 1)), ordemLogica: i + 1, pagina: null })),
       abertura: {
         objetivosCurriculares: objs,
         descricao: material.topic || ''
       },
       aulas,
-      gabarito: Object.keys(gabaritoMap).length > 0 ? gabaritoMap : (temGabaritoBloco ? { geral: gabaritoBlocks.map(b => b.content).join('\n') } : undefined)
+      gabarito: Object.keys(gabaritoMap).length > 0 ? gabaritoMap : (temGabaritoBloco ? { geral: gabaritoBlocks.map(b => b.content).join('\n') } : undefined),
+      _metaAdaptacao: {
+        formatoOriginal: 'mathlab.material/2',
+        origemPaginacao: 'indisponivel',
+        somenteEstruturaLogica: true
+      }
     };
   }
 
   /**
    * Executa todas as verificações editoriais automáticas.
+   * Distingue estrutura lógica (JSON), paginação declarada e paginação real do PDF renderizado.
    * @param {Object} material O material JSON a auditar (mathlab.material/2 ou formato estendido)
    * @param {Object} [opcoes]
    * @param {string}  [opcoes.autorEsperado] Nome do autor (parcial, para EDA09)
    * @param {number}  [opcoes.limiteTokens]  Mínimo de palavras por seção (para EDA06)
+   * @param {Object}  [opcoes.pdfMetricas]   Métricas reais extraídas do PDF renderizado (opcional)
    * @returns {{ achados: Array, resumo: Object }}
    */
   function auditarEditorial(material, opcoes) {
@@ -774,7 +828,7 @@
     const mat = adaptarMaterialV2(material);
 
     const todosAchados = [
-      ...verificarCapaSumario(mat),
+      ...verificarCapaSumario(mat, opts),
       ...verificarObjetivosCurriculares(mat),
       ...verificarNumeracao(mat),
       ...verificarFormulas(mat),
@@ -790,6 +844,18 @@
     const pendencias = todosAchados.filter(a => a.nivel === 'pendencia');
     const humanas = listarVerificacoesHumanas();
 
+    const temPdfMetricas = !!(opts.pdfMetricas && (
+      typeof opts.pdfMetricas.paginasNoPdf === 'number' ||
+      typeof opts.pdfMetricas.totalPaginas === 'number' ||
+      Array.isArray(opts.pdfMetricas.paginas)
+    ));
+    const temPagDeclaradaJson = !get(mat, '_metaAdaptacao.somenteEstruturaLogica') &&
+      Array.isArray(get(mat, 'sumario')) &&
+      get(mat, 'sumario').some(s => s && typeof s.pagina === 'number');
+    const origemPaginacao = temPdfMetricas
+      ? 'pdf_renderizado'
+      : (temPagDeclaradaJson ? 'declarada_no_json' : 'indisponivel');
+
     return {
       achados: todosAchados,
       resumo: {
@@ -798,6 +864,11 @@
         avisos: avisos.length,
         pendencias: pendencias.length,
         exportacaoPermitida: bloqueantes.length === 0,
+        origemPaginacao,
+        paginacaoRealVerificada: origemPaginacao === 'pdf_renderizado',
+        sumarioPaginacaoVerificada: origemPaginacao === 'pdf_renderizado',
+        ocupacaoVisualVerificada: origemPaginacao === 'pdf_renderizado',
+        naturezaEDA06: origemPaginacao === 'pdf_renderizado' ? 'verificacao_pdf_renderizado' : 'heuristica_textual_json',
         requerRevisaoHumana: humanas.length > 0,
         aprovacaoEditorialIntegral: false,
         verificacoesHumanas: humanas

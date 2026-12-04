@@ -604,12 +604,55 @@ test('Etapa 2 — Regressão Piloto Frações 6º ano (OBJ-004..007): pedido edi
   assert.equal(edRes.resumo.bloqueantes, 0, 'piloto limpo não gera bloqueantes em EDA01–EDA09');
   assert.equal(edRes.resumo.aprovacaoEditorialIntegral, false, 'nunca declara aprovação editorial integral enquanto há HUM01–HUM05');
   assert.equal(edRes.resumo.requerRevisaoHumana, true);
+  // Precisão técnica: sobre JSON puro, NÃO inventa paginação nem afirma ocupação visual verificada
+  const adaptado = h1.ctx.window.MathLabEditorialAuditExt.adaptarMaterialV2(h1.app.S.draft);
+  assert.ok(adaptado.sumario.every((s) => s.pagina === null && typeof s.ordemLogica === 'number'), 'adaptarMaterialV2 não inventa pagina: i+1');
+  assert.equal(edRes.resumo.origemPaginacao, 'indisponivel', 'paginação real indisponível quando apenas JSON é examinado');
+  assert.equal(edRes.resumo.paginacaoRealVerificada, false);
+  assert.equal(edRes.resumo.sumarioPaginacaoVerificada, false);
+  assert.equal(edRes.resumo.ocupacaoVisualVerificada, false);
+  assert.equal(edRes.resumo.naturezaEDA06, 'heuristica_textual_json');
+  assert.ok(edRes.achados.some((x) => x.regra === 'EDA01' && x.nivel === 'pendencia' && /paginação real/i.test(x.msg)), 'emite pendência EDA01 de paginação real indisponível');
 
-  // Renderizar aba Auditoria (vAud) e confirmar separação visual EDA01-EDA09 vs HUM01-HUM05
+  // Quando métricas reais do PDF renderizado são fornecidas, valida paginação, páginas vazias, cortes e títulos isolados
+  const edPdf = h1.ctx.window.MathLabEditorialAuditExt.auditarEditorial(h1.app.S.draft, {
+    autorEsperado: 'Prof. Alê Barbosa',
+    pdfMetricas: {
+      paginasNoPdf: 5,
+      paginasNoDom: 4,
+      paginasCortadas: [4],
+      paginas: [
+        { numero: 1, palavras: 120, ocupacaoEstimada: 0.65, tituloIsolado: false },
+        { numero: 2, palavras: 10, ocupacaoEstimada: 0.12, tituloIsolado: false },
+        { numero: 3, palavras: 220, ocupacaoEstimada: 0.72, tituloIsolado: true },
+        { numero: 4, palavras: 580, ocupacaoEstimada: 0.98, cortada: true },
+      ],
+    },
+  });
+  assert.equal(edPdf.resumo.origemPaginacao, 'pdf_renderizado');
+  assert.equal(edPdf.resumo.paginacaoRealVerificada, true);
+  assert.equal(edPdf.resumo.ocupacaoVisualVerificada, true);
+  assert.equal(edPdf.resumo.naturezaEDA06, 'verificacao_pdf_renderizado');
+  assert.ok(edPdf.achados.some((x) => x.regra === 'EDA01' && /Transbordo/i.test(x.msg)), 'detecta transbordo de página no PDF');
+  assert.ok(edPdf.achados.some((x) => x.regra === 'EDA06' && /ocupação muito baixa/i.test(x.msg)), 'detecta página vazia/baixa ocupação no PDF');
+  assert.ok(edPdf.achados.some((x) => x.regra === 'EDA06' && /título isolado/i.test(x.msg)), 'detecta título isolado no PDF');
+  assert.ok(edPdf.achados.some((x) => x.regra === 'EDA06' && /excessivamente ocupada/i.test(x.msg)), 'detecta página excessivamente ocupada/cortada no PDF');
+
+  // Verificação estrutural do HTML A4 da apostila do piloto (sem Playwright)
+  const apostilaHtml = h1.ctx.window.MathLabCore.toApostila(h1.app.S.draft);
+  assert.ok(apostilaHtml.includes('Frações na reta numérica e equivalência'), 'capa/título presentes no HTML A4');
+  assert.ok(apostilaHtml.includes('Prof. Alê Barbosa'), 'identificação autoral presente no HTML A4');
+  assert.ok(apostilaHtml.includes('class="katex"'), 'frações renderizadas com KaTeX no HTML A4');
+  const apostilaVisivel = apostilaHtml.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/g, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '');
+  assert.ok(!/\\frac\{/.test(apostilaVisivel), 'nenhum comando \\frac cru visível no HTML A4');
+  assert.ok(!/\b(EDA01|EDA07|QM01|R18|bloqueante)\b/.test(apostilaVisivel), 'sem vazamento de relatório técnico de auditoria na apostila');
+
+  // Renderizar aba Auditoria (vAud) e confirmar separação visual EDA01-EDA09 vs HUM01-HUM05 + aviso honesto de paginação/ocupação
   h1.app.S.tab = 'auditoria';
   h1.app.render();
   const audHtml = h1.byId.get('main').innerHTML;
   assert.ok(audHtml.includes('id="card-auditoria-editorial"') && audHtml.includes('EDA01–EDA09'), 'vAud exibe Auditoria Editorial Estendida EDA01–EDA09');
+  assert.ok(audHtml.includes('Paginação real ainda não disponível') && audHtml.includes('heurística textual sobre o JSON'), 'vAud declara explicitamente que paginação e ocupação visual não foram verificadas no PDF');
   assert.ok(audHtml.includes('id="card-revisao-humana"') && audHtml.includes('HUM01') && audHtml.includes('HUM05'), 'vAud exibe Checklist de Revisão Humana HUM01–HUM05 separado');
 
   // 9. Persistência dos dados (validação docente + metadados curriculares após salvamento e recarga)
