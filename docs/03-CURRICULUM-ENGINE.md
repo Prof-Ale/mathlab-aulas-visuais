@@ -48,3 +48,16 @@ Em 03/12/2026 o professor confirmou quatro linhas (CW-001, CW-003, CW-004 e CW-0
 ## Registro curricular em CSV
 
 `data/curriculo/REGISTRO_CURRICULAR_SP_MATEMATICA_2027_v1.0.csv` lista as 69 AEs (id, segmento, ordinal, status de cobertura no snapshot de 02/12/2026 e texto) para leitura e conferência humana. A fonte única é o JSON do cadastro. Para regenerar: `node tools/exportar-registro-csv.mjs`. Para conferir: `--check`, que também roda no `npm test`. Conferido em 03/12/2026 contra os dois volumes do Guia: os 69 textos aparecem nas fontes e os ordinais batem.
+
+## Guia como documento vivo
+
+O Guia do Currículo Priorizado muda. A versão curricular (`curriculo.sp.matematica.2027.v1.0`) é uma referência de trabalho, não uma verdade permanente. As regras:
+
+1. **Versão da fonte.** `data/curriculo/fontes-curriculares.json` registra cada edição usada: data de atualização impressa no Guia (25/11/2026), hash SHA-256 do texto extraído e quem conferiu. Cada linha do crosswalk aponta para a sua edição (`fonteVersaoId`). Regras FON01 a FON05 e CRW13.
+2. **Histórico.** Cada correspondência guarda `historico[]` com data, estado anterior e novo, responsável, justificativa e versão curricular. O último estado precisa bater com o atual (CRW15).
+3. **Revisão por alteração.** `node tools/comparar-versoes-curriculo.mjs antigo.json novo.json` lista AEs adicionadas, removidas e alteradas. Com `--crosswalk` e `--saida`, gera o crosswalk da nova versão e aponta as correspondências afetadas.
+4. **Validação explícita.** `migrarCrosswalk` nunca herda aprovação: toda `CONFIRMED` volta a `PENDING_REVIEW`, com `reviewedBy` vazio e a versão anterior registrada. Uma confirmação só vale para a versão em que foi dada (CRW14). AE que saiu do Guia vira `REJECTED`.
+5. **Integridade.** Texto oficial, rótulo impresso e código BNCC da fonte nunca são reescritos pelo sistema.
+6. **Reprodutibilidade.** O material leva `curriculum.versaoCurricular` (campo opcional do contrato 2.2) e o pedido à IA pede esse campo. Sem ele, pendência QC10. Versão diferente da vigente, aviso QC11.
+
+Para criar uma nova versão: atualizar o cadastro com `versaoCurricular` nova, registrar a fonte, comparar, migrar o crosswalk e reconfirmar linha a linha.

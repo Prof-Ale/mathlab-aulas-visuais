@@ -28,6 +28,9 @@
         "curriculoId": {
           "type": "string"
         },
+        "versaoCurricular": {
+          "type": "string"
+        },
         "serie": {
           "type": [
             "integer",

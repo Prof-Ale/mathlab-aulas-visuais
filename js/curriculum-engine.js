@@ -155,7 +155,7 @@
 
   /* Correspondencia entre rotulo AE impresso na sequencia de aulas e AE do cadastro.
      Nunca troca o rotulo original; so registra a leitura editorial e o estado dela. */
-  function validateCrosswalk(curr, cw) {
+  function validateCrosswalk(curr, cw, fontes) {
     const a = achados();
     if (!cw || typeof cw !== 'object') { a.bloq('CRW00', 'crosswalk', 'registro de correspondencia ausente.'); return a.list; }
     const porId = new Map(((curr && curr.objetivos) || []).map((o) => [o.id, o]));
@@ -168,12 +168,19 @@
       ['sourceId', 'page', 'lessonReference', 'printedAELabel', 'mappedAEId', 'evidence'].forEach((k) => { if (c[k] == null || String(c[k]).trim() === '') a.bloq('CRW01', onde, 'campo obrigatorio ausente: ' + k + '.'); });
       if (!ESTADOS_CW.includes(c.mappingStatus)) a.bloq('CRW03', onde, 'estado invalido "' + c.mappingStatus + '".');
       const o = porId.get(c.mappedAEId);
-      if (!o) a.bloq('CRW02', onde, 'AE mapeada inexistente "' + c.mappedAEId + '".');
+      if (!o && c.mappingStatus === 'REJECTED') { /* AE removida da nova versao: descartada com historico */ }
+      else if (!o) a.bloq('CRW02', onde, 'AE mapeada inexistente "' + c.mappedAEId + '".');
       else {
         if (c.mappedAELabel && !new RegExp('\\b' + c.mappedAELabel + '\\b').test(String(o.localizador || ''))) a.bloq('CRW09', onde, 'rotulo mapeado "' + c.mappedAELabel + '" nao confere com o localizador de ' + o.id + '.');
         if (c.bimestre != null && Array.isArray(o.bimestres) && !o.bimestres.includes(c.bimestre)) a.bloq('CRW10', onde, 'bimestre da linha nao pertence ao objetivo ' + o.id + '.');
       }
       if (c.mappingStatus === 'CONFIRMED' && (!c.reviewedBy || !c.reviewDate)) a.bloq('CRW04', onde, 'correspondencia confirmada exige reviewedBy e reviewDate.');
+      if (c.mappingStatus === 'CONFIRMED' && c.confirmadaNaVersao !== cw.versaoCurricular) a.bloq('CRW14', onde, 'confirmacao vale para a versao "' + (c.confirmadaNaVersao || '(sem versao)') + '", nao para "' + cw.versaoCurricular + '". Nova versao exige nova validacao.');
+      if (fontes && c.fonteVersaoId && !((fontes.fontes || []).some((f) => f.fonteVersaoId === c.fonteVersaoId))) a.bloq('CRW13', onde, 'fonteVersaoId "' + c.fonteVersaoId + '" nao consta no registro de fontes.');
+      if (fontes && !c.fonteVersaoId) a.pend('CRW13', onde, 'linha sem fonteVersaoId.');
+      const hist = Array.isArray(c.historico) ? c.historico : [];
+      if (!hist.length) a.pend('CRW15', onde, 'sem historico de decisoes.');
+      else if (hist[hist.length - 1].para !== c.mappingStatus) a.bloq('CRW15', onde, 'ultimo estado do historico ("' + hist[hist.length - 1].para + '") difere do estado atual ("' + c.mappingStatus + '").');
       if (c.mappingStatus === 'INFERRED' || c.mappingStatus === 'PENDING_REVIEW') a.pend('CRW05', onde, 'rotulo impresso ' + c.printedAELabel + ' (' + c.lessonReference + ') lido como ' + (c.mappedAELabel || c.mappedAEId) + ' sem confirmacao do professor.');
       if (c.mappingStatus === 'DISCREPANCY') a.aviso('CRW06', onde, 'divergencia registrada, aguarda decisao editorial.');
     });
@@ -186,6 +193,77 @@
     return a.list;
   }
 
+
+  /* Compara duas versoes do cadastro: o que entrou, saiu ou mudou. Nada e aprovado aqui. */
+  function compararCurriculos(antigo, novo) {
+    const A = new Map(((antigo && antigo.objetivos) || []).map((o) => [o.id, o]));
+    const B = new Map(((novo && novo.objetivos) || []).map((o) => [o.id, o]));
+    const campos = ['descricao', 'localizador', 'bimestre', 'paginaOrigem'];
+    const adicionados = [...B.keys()].filter((id) => !A.has(id));
+    const removidos = [...A.keys()].filter((id) => !B.has(id));
+    const alterados = [];
+    A.forEach((a, id) => {
+      const b = B.get(id); if (!b) return;
+      const mudou = campos.filter((k) => String(a[k]) !== String(b[k]));
+      if (JSON.stringify(a.bnccCodigos || []) !== JSON.stringify(b.bnccCodigos || [])) mudou.push('bnccCodigos');
+      if (JSON.stringify(a.bimestres || []) !== JSON.stringify(b.bimestres || [])) mudou.push('bimestres');
+      if (mudou.length) alterados.push({ id, campos: mudou });
+    });
+    return { de: antigo && antigo.versaoCurricular, para: novo && novo.versaoCurricular, adicionados, removidos, alterados, semMudanca: !adicionados.length && !removidos.length && !alterados.length };
+  }
+
+  /* Gera o crosswalk da nova versao SEM herdar aprovacoes: toda CONFIRMED volta a PENDING_REVIEW, com historico.
+     Linhas cuja AE saiu viram REJECTED; linhas cuja AE mudou ficam marcadas como afetadas. Quem reconfirma e o professor. */
+  function migrarCrosswalk(cw, diff, novaVersao, opts) {
+    const o = opts || {};
+    const data = o.data || new Date().toISOString().slice(0, 10);
+    const removidos = new Set(diff.removidos || []);
+    const alterados = new Map((diff.alterados || []).map((x) => [x.id, x.campos]));
+    const copia = JSON.parse(JSON.stringify(cw));
+    copia.versaoCurricular = novaVersao;
+    copia.correspondencias.forEach((c) => {
+      const antes = c.mappingStatus;
+      let para = antes; let just = 'Nova versao curricular: aprovacao anterior nao e herdada.';
+      if (removidos.has(c.mappedAEId)) { para = 'REJECTED'; just = 'A AE ' + c.mappedAEId + ' nao existe na nova versao.'; }
+      else if (antes === 'CONFIRMED') para = 'PENDING_REVIEW';
+      if (alterados.has(c.mappedAEId)) { c.afetadaPorMudanca = alterados.get(c.mappedAEId); just += ' A AE mudou em: ' + alterados.get(c.mappedAEId).join(', ') + '.'; }
+      delete c.confirmadaNaVersao;
+      if (antes === 'CONFIRMED') { c.confirmadaNaVersaoAnterior = cw.versaoCurricular; c.reviewedBy = null; c.reviewDate = null; }
+      c.mappingStatus = para;
+      c.historico = (c.historico || []).concat([{ data, de: antes, para, por: o.por || 'migracao automatica (sem aprovacao)', justificativa: just, versaoCurricular: novaVersao }]);
+    });
+    (copia.divergenciasNormativas || []).forEach((d) => { if (d.mappingStatus === 'CONFIRMED') { d.mappingStatus = 'DISCREPANCY'; d.reviewedBy = null; d.reviewDate = null; } });
+    return copia;
+  }
+
+  /* Registro de fontes: toda versao curricular aponta para edicoes do Guia que existem. */
+  function validateFontes(fontes, cw, curr) {
+    const a = achados();
+    const ids = new Set();
+    ((fontes && fontes.fontes) || []).forEach((f) => {
+      const onde = 'fontes.' + f.fonteVersaoId;
+      if (ids.has(f.fonteVersaoId)) a.bloq('FON01', onde, 'id de fonte duplicado.');
+      ids.add(f.fonteVersaoId);
+      ['documento', 'ultimaAtualizacaoNaFonte', 'sha256TextoExtraido', 'conferidoEm'].forEach((k) => { if (!f[k]) a.bloq('FON02', onde, 'campo obrigatorio ausente: ' + k + '.'); });
+      if (f.sha256TextoExtraido && !/^[0-9a-f]{64}$/.test(f.sha256TextoExtraido)) a.bloq('FON03', onde, 'hash SHA-256 invalido.');
+    });
+    const vig = ((fontes && fontes.versoesCurriculares) || []);
+    vig.forEach((v) => (v.fonteVersaoIds || []).forEach((id) => { if (!ids.has(id)) a.bloq('FON04', 'versoes.' + v.versaoCurricular, 'fonte inexistente "' + id + '".'); }));
+    const alvo = (curr && curr.versaoCurricular) || (cw && cw.versaoCurricular);
+    if (alvo && !vig.some((v) => v.versaoCurricular === alvo)) a.bloq('FON05', 'versoes', 'versao curricular "' + alvo + '" sem registro de fontes.');
+    return a.list;
+  }
+
+  /* Reprodutibilidade: material precisa dizer em qual versao curricular foi feito. */
+  function auditMaterialVersion(material, curr) {
+    const a = achados();
+    const c = material && material.curriculum;
+    if (!c || !(c.objetivoIds || []).length) return a.list;
+    if (!c.versaoCurricular) a.pend('QC10', 'curriculum', 'material com objetivos curriculares sem versaoCurricular registrada.');
+    else if (curr && curr.versaoCurricular && c.versaoCurricular !== curr.versaoCurricular) a.aviso('QC11', 'curriculum', 'material feito na versao "' + c.versaoCurricular + '"; a vigente e "' + curr.versaoCurricular + '". Revisar antes de reutilizar.');
+    return a.list;
+  }
+
   /* Uso em material: objetivos com correspondencia nao confirmada ou divergencia aberta nao valem como referencia oficial validada. */
   function usoDeCorrespondencias(cw, objetivoIds) {
     const a = achados();
@@ -195,5 +273,5 @@
     return a.list;
   }
 
-  return { RE_BNCC, ESTADOS_CW, validateCurriculum, validateCrosswalk, usoDeCorrespondencias, indexObjectives, coverageReport, assertChapterCompletable, chaptersOf };
+  return { RE_BNCC, ESTADOS_CW, validateCurriculum, validateCrosswalk, usoDeCorrespondencias, compararCurriculos, migrarCrosswalk, validateFontes, auditMaterialVersion, indexObjectives, coverageReport, assertChapterCompletable, chaptersOf };
 });
