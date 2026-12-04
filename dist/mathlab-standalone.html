@@ -6885,6 +6885,7 @@ ${escopoNota}
     const blocks = material.blocks.filter(Boolean);
     const poster = (material.poster && typeof material.poster === 'object') ? material.poster : {};
     const meta = (material.meta && typeof material.meta === 'object') ? material.meta : {};
+    const curriculum = (material.curriculum && typeof material.curriculum === 'object') ? material.curriculum : {};
     const gabaritoBlocks = blocks.filter(b => b.type === 'gabarito');
     const contentBlocks = blocks.filter(b => b.type !== 'gabarito');
 
@@ -6913,9 +6914,19 @@ ${escopoNota}
       };
     });
 
-    const objs = (Array.isArray(meta.curriculoIds) && meta.curriculoIds.length > 0)
-      ? meta.curriculoIds.slice()
-      : (Array.isArray(material.objectives) ? material.objectives.slice() : []);
+    const objs = (Array.isArray(curriculum.objetivoIds) && curriculum.objetivoIds.length > 0)
+      ? curriculum.objetivoIds.slice()
+      : ((Array.isArray(meta.curriculoIds) && meta.curriculoIds.length > 0)
+        ? meta.curriculoIds.slice()
+        : (Array.isArray(material.objectives) ? material.objectives.slice() : []));
+
+    const versaoCurricular = String(
+      curriculum.versaoCurricular ||
+      meta.curriculoVersao ||
+      meta.versaoCurricular ||
+      material.versaoCurricular ||
+      ''
+    ).trim();
 
     const temGabaritoBloco = gabaritoBlocks.length > 0;
     return {
@@ -6924,7 +6935,8 @@ ${escopoNota}
         autor: material.author || '',
         disciplina: material.discipline || '',
         etapa: material.level || '',
-        versaoCurricular: meta.curriculoVersao || '',
+        curriculoId: String(curriculum.curriculoId || '').trim(),
+        versaoCurricular,
         tipo_documento: temGabaritoBloco ? 'guia_professor' : 'caderno_aluno'
       },
       capa: {
