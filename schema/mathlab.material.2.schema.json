@@ -11,7 +11,7 @@
     "contractVersion": {
       "description": "Versão menor do contrato. Ausente equivale a 2.0. Subir a versão menor só quando se acrescenta campo opcional. Mudança que quebra o formato antigo exige material/3 e conversor.",
       "type": "string",
-      "pattern": "^2\\.\\d+$"
+      "pattern": "^2\\.\\d+(\\.\\d+)?$"
     },
     "title": { "type": "string", "minLength": 1 },
     "author": { "type": "string" },

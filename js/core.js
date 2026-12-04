@@ -1226,7 +1226,7 @@
     }
     if (!m.title) m.title = m.topic || (m.poster && m.poster.title) || 'Material sem título';
     // Contrato 2.1 (opcional): guarda o que veio, sem inventar nada.
-    if (/^2\.\d+$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
+    if (/^2\.\d+(\.\d+)?$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
@@ -1327,7 +1327,7 @@
     const w = [];
     const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
     if (d.schema && d.schema !== SCHEMA) w.push('O JSON declara o schema "' + d.schema + '", e este site espera "' + SCHEMA + '". Importei assim mesmo; confira o resultado.');
-    if (d.contractVersion !== undefined && !/^2\.\d+$/.test(String(d.contractVersion))) w.push('A versão de contrato "' + d.contractVersion + '" não é da família 2.x. Ignorei esse campo.');
+    if (d.contractVersion !== undefined && !/^2\.\d+(\.\d+)?$/.test(String(d.contractVersion))) w.push('A versão de contrato "' + d.contractVersion + '" não é da família 2.x. Ignorei esse campo.');
     if (d.epistemicType !== undefined && !EPISTEMIC[d.epistemicType]) w.push('Tipo de conhecimento "' + d.epistemicType + '" não existe. Detectei pela disciplina.');
     if (Array.isArray(d.blocks)) {
       const naoObj = d.blocks.filter((b) => !b || typeof b !== 'object').length;
@@ -1986,6 +1986,30 @@
       '</article>';
   }
 
+  /* Seções que falam com o professor, não com o estudante. No Caderno do Estudante saem do miolo;
+     no Caderno do Professor ficam. A lista é fechada de propósito: só títulos que o MathLab pede
+     nas instruções da skill para orientação docente. */
+  const SECAO_DOCENTE_RE = /^(tempo sugerido|perguntas? para a media[cç][aã]o|o que o erro revela|como usar com a turma|conversa em sala|para conversar em sala|fechamento oral|por que come[cç]ar por aqui|orienta[cç][aã]o( docente| ao professor)?|para o professor|nota (docente|ao professor))\s*:?$/i;
+  const LINHA_DOCENTE_RE = /^\s*(?:[-*+]|\d+[.)])?\s*\*{0,2}(pergunta do professor|orienta[cç][aã]o ao professor|nota ao professor)\b/i;
+  function semSecoesDocentes(md) {
+    const linhas = String(md || '').split('\n'), out = [];
+    let pula = false, nivel = 0;
+    linhas.forEach((ln) => {
+      const h = /^(#{1,6})\s+(.*?)\s*$/.exec(ln);
+      if (h) {
+        const n = h[1].length;
+        if (pula && n > nivel) return;
+        pula = SECAO_DOCENTE_RE.test(h[2].replace(/\*+/g, '').trim());
+        nivel = n;
+        if (pula) return;
+      }
+      if (pula) return;
+      if (LINHA_DOCENTE_RE.test(ln)) return;
+      out.push(ln);
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
   function toApostila(m, o) {
     m = normalize(m); o = o || {};
     const perfil = o.perfil || 'docente';
@@ -2035,7 +2059,7 @@
       if (!cur || (w > 0 && w + bw > BUDGET)) open();
       n += 1; w += bw;
       const co = b.callout ? calloutHtml(b.callout.kind, inline(b.callout.text), '') : '';
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, renderMarkdown(b.content) + (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, renderMarkdown(perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content) + (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '');
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -2451,5 +2475,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });
