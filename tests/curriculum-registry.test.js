@@ -197,3 +197,11 @@ test('contrato: normalização preserva curriculum.versaoCurricular', () => {
   assert.equal(Core.normalize(raw).curriculum.versaoCurricular, 'curriculo.sp.matematica.2027.v1.0');
   assert.equal(Core.normalize(studentRaw).curriculum.versaoCurricular, '');
 });
+
+test('contrato: questão mantém verificacao (codigo, conceitual, humano) e descarta modo inválido', () => {
+  const raw = JSON.parse(JSON.stringify(studentRaw));
+  raw.questions = [{ id: 'q1', texto: 'x', resposta: '1', verificacao: { modo: 'codigo', calculoId: 'c1' } }, { id: 'q2', texto: 'y', resposta: '2', verificacao: { modo: 'magico' } }];
+  const m = Core.normalize(raw);
+  assert.deepEqual(m.questions[0].verificacao, { modo: 'codigo', calculoId: 'c1', revisadoPor: '', hash: '' });
+  assert.equal(m.questions[1].verificacao, undefined);
+});
