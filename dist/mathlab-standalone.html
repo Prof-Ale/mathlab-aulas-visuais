@@ -2452,6 +2452,8 @@ function montarFlipbook(d, cfg, opts = {}) {
       texto: String(q.texto || q.enunciado || ''),
       resposta: String(q.resposta || q.gabarito || ''),
       resolucao: String(q.resolucao || ''),
+      verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
+        ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
