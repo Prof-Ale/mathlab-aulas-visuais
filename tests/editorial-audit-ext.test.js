@@ -304,6 +304,62 @@ describe('EDA04 – verificarFormulas()', () => {
     const r = verificarFormulas(materialBase());
     expect(temNivel(r, 'bloqueante')).toBe(false);
   });
+
+  test('negrito Markdown (**texto**) não gera falso positivo de operadores duplicados', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-01',
+          titulo: 'Frações equivalentes',
+          conteudo: [
+            { tipo: 'texto', valor: 'Chamamos essas representações de **frações equivalentes** e **fração irredutível**. ***Atenção*** ao denominador.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBe(0);
+  });
+
+  test('operadores matemáticos válidos não geram falso positivo', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-02',
+          titulo: 'Operações com frações',
+          conteudo: [
+            { tipo: 'texto', valor: 'Calcule $\\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4}$, $24 \\div 4 = 6$ e $3 \\times 6 = 18$.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBe(0);
+  });
+
+  test('operadores efetivamente duplicados continuam sendo detectados como aviso', () => {
+    const m = materialBase({
+      aulas: [
+        {
+          id: 'aula-03',
+          titulo: 'Expressões com erro',
+          conteudo: [
+            { tipo: 'texto', valor: 'Soma com erro: 2 + + 3 = 5.' },
+            { tipo: 'texto', valor: 'Produto com erro: 4 × ÷ 2 e 5 * * 3.' },
+          ],
+          exercicios: [],
+        },
+      ],
+    });
+    const r = verificarFormulas(m);
+    expect(r.length).toBeGreaterThanOrEqual(2);
+    r.forEach(a => {
+      expect(a.regra).toBe('EDA04');
+      expect(a.nivel).toBe('aviso');
+    });
+  });
 });
 
 // ══════════════════════════════════════════════════════════════════════════════

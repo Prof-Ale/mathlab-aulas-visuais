@@ -6422,10 +6422,20 @@ ${escopoNota}
       { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla — verifique se a notação é intencional' },
     ];
 
+    function limparFormatacaoMarkdown(s) {
+      return String(s || '')
+        // Remove delimitadores de negrito/negrito-itálico Markdown (**texto**, ***texto***)
+        // preservando expressões com operadores separados por espaço (ex.: "5 * * 3", "2 ** 3")
+        .replace(/\*{2,3}([^\s*](?:[^*]*[^\s*])?)\*{2,3}/g, '$1')
+        // Remove regras horizontais Markdown isoladas (--- ou ***)
+        .replace(/^\s*(?:-{3,}|\*{3,})\s*$/gm, '');
+    }
+
     function verificarTexto(texto, contexto) {
       const str = String(texto || '');
+      const strSemMd = limparFormatacaoMarkdown(str);
       padroes.forEach(({ re, msg }) => {
-        if (re.test(str)) {
+        if (re.test(strSemMd)) {
           achados.push(achado('aviso', 'EDA04',
             contexto,
             `EDA04: Possível fórmula malformada em "${contexto}": ${msg}. Trecho: "${str.slice(0, 60)}…"`
