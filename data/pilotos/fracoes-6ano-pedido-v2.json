@@ -1,0 +1,150 @@
+{
+  "_comentario": "Pedido-modelo v2 para o Piloto Frações 6º Ano EF II. Demonstra a seção editorial obrigatória em ação. Comparar com o pedido original (v1) para ver as melhorias editoriais.",
+  "_versao": "2.0.0",
+  "_piloto": "fracoes-6ano",
+  "_objetivos": ["OBJ-004", "OBJ-005", "OBJ-006", "OBJ-007"],
+
+  "requisicao": {
+    "tipo": "caderno_do_aluno",
+    "titulo": "Frações e Números Mistos",
+    "subtitulo": "Caderno do Aluno",
+    "disciplina": "Matemática",
+    "etapa": "6º Ano – EF II",
+    "versaoCurricular": "SP-2027",
+    "autor": "Prof. Alê Barbosa",
+    "colecao": "mathlab-fracoes-6ano",
+    "numeroAulas": 5,
+    "objetivosIds": ["OBJ-004", "OBJ-005", "OBJ-006", "OBJ-007"]
+  },
+
+  "secao_editorial_obrigatoria": {
+    "_nota": "Esta seção deve ser incluída literalmente em todo prompt enviado a uma IA de apoio à produção.",
+    "_gerado_por": "MathLabEditorialPrompt.gerarSecaoEditorial() v1.0.0",
+    "conteudo_markdown": "## ⚠️ SEÇÃO EDITORIAL OBRIGATÓRIA — MathLab Aulas Visuais\n\nEsta seção define as regras editoriais que DEVEM ser respeitadas em toda resposta gerada.\n\n---\n\n### A. Identidade Visual\n\n**Paleta oficial (use APENAS estas cores):**\n- Azul Marinho `#0D2B5B` — cor principal (cabeçalhos, fundo de capa)\n- Amarelo Ouro `#F7B500` — destaques (títulos de seção, boxes)\n- Bege Claro `#F8F3E6` — fundo de miolo\n\n**JAMAIS incorporar como identidade visual:** FORMAL · EQUILIBRADO · ACADÊMICO · PREMIUM · AVANÇADO · BÁSICO · INTERMEDIÁRIO · CLÁSSICO · MODERNO · DINÂMICO\n\nUse identificadores de série como `mathlab-fracoes-6ano` no lugar de adjetivos.\n\n---\n\n### B. Diagramação e Ocupação de Página\n\n- Mínimo 40% de ocupação por página: evitar páginas com excesso de espaço em branco\n- Sumário deve seguir o padrão do **miolo** (não da capa): títulos idênticos aos do conteúdo\n- Nenhuma página pode ter texto de auditoria, versão de software ou data de build visível\n\n---\n\n### C. Matemática e Fórmulas\n\n- Frações SEMPRE em formato LaTeX vertical: `\\frac{numerador}{denominador}`\n- NUNCA escrever frações inline como `3/4` em contexto matemático\n- Equações com passo a passo: cada linha é um bloco LaTeX separado\n- Resultado final sempre destacado com `\\boxed{}`\n- Ambientes LaTeX devem ser corretamente fechados (sem `{` aberto sem fechar)\n\n---\n\n### D. Currículo\n\n**Versão protegida:** SP-2027 — NÃO MODIFICAR os objetivos curriculares\n\n**IDs dos objetivos EXATOS para este material:**\n- OBJ-004 — Compreender o conceito de fração como parte de um inteiro\n- OBJ-005 — Representar frações na reta numérica\n- OBJ-006 — Comparar e ordenar frações com denominadores diferentes\n- OBJ-007 — Converter frações impróprias em números mistos e vice-versa\n\nUsando `versaoCurricular: \"SP-2027\"` nos metadados.\n\n---\n\n### E. Pedagogia\n\n**Psicologia Histórico-Cultural (PHC):**\n- Abertura de cada aula: situação-problema desencadeadora (contexto real do aluno)\n- Conceito matemático: ascensão do abstrato ao concreto (definição → exemplos → síntese)\n- Síntese coletiva ao final da unidade em tabela\n\n**Design Universal para Aprendizagem (DUA 3.0):**\n- Engajamento: situação-problema contextualizada + 3 níveis de exercício\n- Representação: alt-text em imagens + LaTeX + descrição em texto\n- Ação e Expressão: múltiplas formas de resposta (escrita, gráfica, discussão)\n\n---\n\n### F. Separação Documental\n\n**JAMAIS incluir no Caderno do Aluno:**\n- Gabarito (campo `gabarito` deve ser ausente ou `null`)\n- Códigos de auditoria (ex.: `QM01`, `EDA07`, `R04`)\n- Fragmentos JSON literais ou código JavaScript\n- Versões de software (`v2.2`, `1.0.0`, `mathlab-aulas-visuais`)\n- Datas de geração ou metadados técnicos\n- Termos: `bloqueante`, `achado`, `pendencia`, `auditoria`\n\nAuditoria e metadados técnicos ficam EXCLUSIVAMENTE no Relatório de Auditoria.\n"
+  },
+
+  "estrutura_aulas": [
+    {
+      "id": "aula-01",
+      "objetivo": "OBJ-004",
+      "titulo": "Aula 1 — O Conceito de Fração",
+      "situacao_problema": "Uma turma de 24 alunos vai dividir 6 pizzas igualmente. Como cada aluno sabe qual parte da pizza receberá?",
+      "conceitos": ["fração como parte de um inteiro", "numerador e denominador", "representação simbólica"],
+      "tipos_exercicios": ["representação em diagrama", "escrita simbólica", "situação-problema contextualizada"],
+      "num_exercicios": 6,
+      "dua_engajamento": "Situação real de divisão de alimento (contexto do cotidiano do aluno)"
+    },
+    {
+      "id": "aula-02",
+      "objetivo": "OBJ-005",
+      "titulo": "Aula 2 — Frações na Reta Numérica",
+      "situacao_problema": "Marcos percorreu ¾ de um trajeto de 1 km. Onde ele está na reta que representa o trajeto?",
+      "conceitos": ["reta numérica unitária", "posicionamento de frações", "frações entre 0 e 1"],
+      "tipos_exercicios": ["posicionar fração dada na reta", "identificar fração dado ponto na reta", "comparação visual"],
+      "num_exercicios": 6,
+      "dua_representacao": "Diagrama da reta numérica com alt-text descritivo"
+    },
+    {
+      "id": "aula-03",
+      "objetivo": "OBJ-006",
+      "titulo": "Aula 3 — Comparando Frações",
+      "situacao_problema": "Duas receitas usam farinha: a primeira usa ⅔ de xícara, a segunda usa ¾. Qual receita usa mais farinha?",
+      "conceitos": ["mínimo múltiplo comum", "frações equivalentes", "comparação de frações com denominadores diferentes"],
+      "tipos_exercicios": ["comparação direta", "ordenação crescente e decrescente", "situação-problema"],
+      "num_exercicios": 8,
+      "dua_acao": "Exercícios em 3 níveis: representação visual, cálculo, aplicação em contexto"
+    },
+    {
+      "id": "aula-04",
+      "objetivo": "OBJ-007",
+      "titulo": "Aula 4 — Frações Impróprias e Números Mistos",
+      "situacao_problema": "Uma embalagem contém 7 meias laranjas. Como escrever isso como fração e como número misto?",
+      "conceitos": ["fração imprópria", "número misto", "conversão entre os dois formatos"],
+      "tipos_exercicios": ["conversão fração → número misto", "conversão número misto → fração", "identificação no cotidiano"],
+      "num_exercicios": 8,
+      "latex_exemplo": "\\frac{7}{2} = 3\\frac{1}{2}"
+    },
+    {
+      "id": "aula-05",
+      "objetivo": ["OBJ-004", "OBJ-005", "OBJ-006", "OBJ-007"],
+      "titulo": "Aula 5 — Sistematização: Frações em Contexto",
+      "situacao_problema": "Projeto integrador: pesquisa de proporções em receitas, medidas de construção e divisão de terrenos.",
+      "conceitos": ["revisão integrada de todos os conceitos da unidade"],
+      "tipos_exercicios": ["situação-problema multietapas", "tabela de síntese", "reflexão metacognitiva"],
+      "num_exercicios": 10,
+      "phc_sintese": "Tabela coletiva relacionando cada conceito a uma situação real identificada pelos alunos",
+      "dua_completo": true
+    }
+  ],
+
+  "regras_de_geracao": {
+    "capa": {
+      "titulo": "Frações e Números Mistos",
+      "subtitulo": "Caderno do Aluno",
+      "estilo": "mathlab-fracoes-6ano",
+      "autor": "Prof. Alê Barbosa",
+      "versaoCurricular": "SP-2027",
+      "selo": "",
+      "_proibido": "Não usar: FORMAL, EQUILIBRADO, ACADÊMICO, PREMIUM, AVANÇADO, BÁSICO, INTERMEDIÁRIO, CLÁSSICO, MODERNO, DINÂMICO"
+    },
+    "gabarito": {
+      "_regra": "AUSENTE no Caderno do Aluno. Presente apenas no Guia do Professor."
+    },
+    "personagem_prof_ale": {
+      "usar": false,
+      "_motivo": "Prof. Alê aparece apenas em aberturas de unidade e dicas processuais, nunca em capa ou exercícios"
+    },
+    "formulas": {
+      "formato_obrigatorio": "LaTeX vertical com \\frac{}{}",
+      "proibido": "frações inline como 3/4 em contexto matemático"
+    },
+    "ocupacao_pagina": {
+      "minimo_percent": 40,
+      "_acao": "Adicionar diagrama ou exercício complementar se a página tiver espaço excessivo"
+    }
+  },
+
+  "auditoria_pre_envio": {
+    "_descricao": "Checklist que a IA deve verificar antes de finalizar cada resposta",
+    "itens": [
+      "[ ] Capa não contém palavras da lista proibida (FORMAL, EQUILIBRADO, etc.)",
+      "[ ] Sumário lista os mesmos títulos do miolo",
+      "[ ] Objetivos OBJ-004 a OBJ-007 estão corretamente referenciados",
+      "[ ] Nenhuma fração escrita como a/b em contexto matemático",
+      "[ ] Campo gabarito ausente ou null no Caderno do Aluno",
+      "[ ] Nenhum código de auditoria, fragmento JSON ou versão de software no conteúdo",
+      "[ ] Pelo menos 40% de ocupação por página"
+    ]
+  },
+
+  "_comparacao_v1_v2": {
+    "problema_1_logomarca": {
+      "v1": "Campo estilo com valor 'FORMAL' incorporado na identidade visual",
+      "v2": "Campo estilo usa identificador de série: 'mathlab-fracoes-6ano'"
+    },
+    "problema_2_simbolo": {
+      "v1": "Selo genérico não relacionado à identidade MathLab",
+      "v2": "Campo selo vazio para Caderno do Aluno; código de edição apenas no Guia do Professor"
+    },
+    "problema_3_espacos": {
+      "v1": "Sem controle de ocupação de página; páginas com até 70% de espaço em branco",
+      "v2": "Mínimo 40% de ocupação obrigatório; diagrama complementar quando necessário"
+    },
+    "problema_4_auditoria": {
+      "v1": "Dados de auditoria e versões de software aparecendo no conteúdo do aluno",
+      "v2": "Seção F da seção editorial proíbe explicitamente todo conteúdo técnico no Caderno do Aluno"
+    },
+    "problema_5_inconsistencia": {
+      "v1": "Títulos da capa e sumário divergentes; objetivos curriculares incompletos",
+      "v2": "IDs exatos dos objetivos listados; regra de consistência capa ↔ sumário explicitada"
+    },
+    "problema_6_formulas": {
+      "v1": "Frações escritas como '3/4' em texto corrido",
+      "v2": "Seção C exige LaTeX vertical \\frac{}{} em todos os contextos matemáticos"
+    },
+    "problema_7_separacao": {
+      "v1": "Gabarito e notas do professor misturados no material do aluno",
+      "v2": "Campo gabarito ausente ou null; separação documental explicitada na seção F"
+    }
+  }
+}

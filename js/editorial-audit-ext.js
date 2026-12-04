@@ -1,0 +1,748 @@
+/**
+ * editorial-audit-ext.js — MathLab Aulas Visuais v2.2+
+ *
+ * Extensão de auditoria editorial: 9 novas regras automáticas (EDA01–EDA09)
+ * que complementam as regras existentes em auditar-v2.js (R01–R18).
+ *
+ * Foca nos 7 problemas editoriais do primeiro piloto:
+ *   1. Palavra proibida no logotipo (EDA08)
+ *   2. Símbolo genérico de certificação (EDA08)
+ *   3. Páginas com grande área vazia (EDA06)
+ *   4. Informações técnicas de auditoria no material do estudante (EDA07)
+ *   5. Inconsistência entre capa, sumário e objetivos (EDA01, EDA02)
+ *   6. Fórmulas e frações sem controle (EDA04)
+ *   7. Ausência de separação documental (EDA07)
+ *
+ * Achado: { nivel: 'bloqueante'|'aviso'|'pendencia', regra: string, onde: string, msg: string }
+ *
+ * Sem dependências externas. UMD: Node.js e navegador.
+ *
+ * @module MathLabEditorialAuditExt
+ * @version 1.0.0
+ */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = factory();
+  } else if (typeof define === 'function' && define.amd) {
+    define([], factory);
+  } else {
+    root.MathLabEditorialAuditExt = factory();
+  }
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ── Constantes ─────────────────────────────────────────────────── */
+
+  const PALAVRAS_PROIBIDAS = [
+    'FORMAL', 'EQUILIBRADO', 'ACADÊMICO', 'ACADEMICO',
+    'PREMIUM', 'AVANÇADO', 'AVANCADO', 'BÁSICO', 'BASICO',
+    'INTERMEDIÁRIO', 'INTERMEDIARIO', 'CLÁSSICO', 'CLASSICO',
+    'MODERNO', 'DINÂMICO', 'DINAMICO'
+  ];
+
+  /**
+   * Padrões que denunciam conteúdo de auditoria técnica no texto.
+   * Estas strings jamais devem aparecer no material do estudante.
+   */
+  const PADROES_AUDITORIA = [
+    /\b(QM|QA|QC|R|EDA|ED)\d{2,3}\b/,          // códigos de regra
+    /\b(bloqueante|aviso|pendencia|achado)\b/i,  // terminologia de auditoria
+    /\b(mathlab\.repair|mathlab\.material)\b/i,  // contratos JSON
+    /\b(auditoria|audit|hash|checksum)\b/i,
+    /\b(schema|payload|contrato)\b/i,
+    /\{".*"\s*:/,                                // fragmento JSON
+    /\b(null|undefined|NaN|Infinity)\b/,         // literais JS
+    /\btrue\b.*\bfalse\b|\bfalse\b.*\btrue\b/   // valores booleanos
+  ];
+
+  const PALAVRAS_AUTORIA = ['Prof.', 'prof.', 'Professor', 'Professora'];
+
+  /* ── Utilitários internos ───────────────────────────────────────── */
+
+  function achado(nivel, regra, onde, msg) {
+    return { nivel, regra, onde, msg };
+  }
+
+  /**
+   * Extrai texto puro recursivamente de um bloco de conteúdo.
+   * Suporta strings e objetos {texto, text, conteudo, content, label, titulo, title}.
+   */
+  function extrairTexto(bloco) {
+    if (!bloco) return '';
+    if (typeof bloco === 'string') return bloco;
+    if (Array.isArray(bloco)) return bloco.map(extrairTexto).join(' ');
+    if (typeof bloco === 'object') {
+      const campos = ['texto', 'text', 'conteudo', 'content', 'label', 'titulo', 'title', 'descricao', 'description'];
+      return campos
+        .filter(c => bloco[c])
+        .map(c => extrairTexto(bloco[c]))
+        .join(' ');
+    }
+    return String(bloco);
+  }
+
+  /**
+   * Conta tokens de texto de forma aproximada (palavras + pontuação).
+   */
+  function contarTokens(texto) {
+    return String(texto || '').trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  /**
+   * Acessa caminhos aninhados com segurança.
+   * get(obj, 'a.b.c') equivale a obj?.a?.b?.c
+   */
+  function get(obj, caminho) {
+    return caminho.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  }
+
+  /* ── Regras individuais ─────────────────────────────────────────── */
+
+  /**
+   * EDA01 — Inconsistência entre capa e sumário
+   * Verifica se os títulos do sumário correspondem às seções declaradas na capa/abertura.
+   * Nível: aviso (pode ser intencional em material em construção)
+   */
+  function verificarCapaSumario(material) {
+    const achados = [];
+    const capa = get(material, 'capa') || get(material, 'abertura') || null;
+    const sumario = get(material, 'sumario') || get(material, 'toc') || [];
+    const aulas = get(material, 'aulas') || get(material, 'licoes') || get(material, 'lessons') || [];
+
+    if (!capa || typeof capa !== 'object' || (!capa.titulo && !capa.title)) {
+      achados.push(achado('aviso', 'EDA01', 'capa', 'EDA01: Capa ausente ou sem título declarado.'));
+    }
+
+    // Se não há sumário declarado, não há inconsistência verificável
+    if (!Array.isArray(sumario) || sumario.length === 0) {
+      if (aulas.length > 0) {
+        achados.push(achado('pendencia', 'EDA01',
+          'sumário',
+          `EDA01: Sumário ausente ou vazio, mas o material possui ${aulas.length} aula(s). Sumário deve listar todas as aulas.`
+        ));
+      }
+      return achados;
+    }
+
+    const norm = (s) => String(s || '').trim().toLowerCase();
+    const titulosAulas = aulas.map(a => norm(get(a, 'titulo') || get(a, 'title'))).filter(Boolean);
+    const titulosSumario = sumario.map(item => norm(get(item, 'titulo') || get(item, 'title') || (typeof item === 'string' ? item : ''))).filter(Boolean);
+    const combina = (a, b) => a === b || a.includes(b) || b.includes(a);
+
+    if (titulosAulas.length > 0) {
+      titulosAulas.forEach((tituloAula, i) => {
+        if (!titulosSumario.some(ts => combina(ts, tituloAula))) {
+          achados.push(achado('aviso', 'EDA01',
+            `aulas[${i}]`,
+            `EDA01: Aula "${tituloAula}" não aparece no sumário.`
+          ));
+        }
+      });
+    }
+
+    if (capa && (capa.titulo || capa.title)) {
+      const tituloCapa = norm(capa.titulo || capa.title);
+      const sumarioTemOutroTitulo = capa.tituloSumario && norm(capa.tituloSumario) !== tituloCapa;
+      if (sumarioTemOutroTitulo) {
+        achados.push(achado('aviso', 'EDA01', 'capa / sumário', 'EDA01: Título na capa diverge do título declarado para o sumário.'));
+      }
+    }
+
+    return achados;
+  }
+
+  /**
+   * EDA02 — Objetivos curriculares ausentes
+   * Verifica se o material (abertura ou aulas) possui objetivos curriculares declarados.
+   * Nível: bloqueante (material sem objetivo curricular é inválido)
+   */
+  function verificarObjetivosCurriculares(material) {
+    const achados = [];
+    const abertura = get(material, 'abertura');
+    const objAbertura = abertura && typeof abertura === 'object'
+      ? (abertura.objetivosCurriculares ?? abertura.objetivos ?? abertura.objectives)
+      : undefined;
+
+    if (objAbertura !== undefined) {
+      if (!Array.isArray(objAbertura) || objAbertura.length === 0) {
+        achados.push(achado('bloqueante', 'EDA02',
+          'abertura.objetivosCurriculares',
+          'EDA02: abertura.objetivosCurriculares deve ser um array não-vazio de objetivos curriculares.'
+        ));
+      }
+      return achados;
+    }
+
+    const aulas = get(material, 'aulas') || get(material, 'licoes') || get(material, 'lessons') || [];
+    if (aulas.length === 0) {
+      achados.push(achado('bloqueante', 'EDA02',
+        'abertura',
+        'EDA02: Nenhum objetivo curricular encontrado em abertura nem nas aulas.'
+      ));
+      return achados;
+    }
+
+    aulas.forEach((aula, i) => {
+      const objetivos = get(aula, 'objetivos') || get(aula, 'objectives') || get(aula, 'habilidades') || [];
+      const temObjetivo = Array.isArray(objetivos) && objetivos.length > 0;
+      if (!temObjetivo) {
+        const titulo = get(aula, 'titulo') || get(aula, 'title') || `aula ${i + 1}`;
+        achados.push(achado('bloqueante', 'EDA02',
+          `aulas[${i}] "${titulo}"`,
+          `EDA02: Aula "${titulo}" não possui objetivos curriculares declarados. Vinculação ao currículo SP-2027 é obrigatória.`
+        ));
+      }
+    });
+
+    return achados;
+  }
+
+  /**
+   * EDA03 — Numeração incorreta de questões
+   * Verifica se as questões são numeradas sequencialmente, sem saltos ou duplicatas.
+   * Nível: aviso
+   */
+  function verificarNumeracao(material) {
+    const achados = [];
+
+    function verificarQuestoes(questoes, contexto) {
+      if (!Array.isArray(questoes) || questoes.length === 0) return;
+
+      const numerosEncontrados = [];
+      questoes.forEach((q, i) => {
+        const num = get(q, 'numero') || get(q, 'number') || get(q, 'id');
+        if (num != null) {
+          numerosEncontrados.push({ num: parseInt(num, 10) || num, indice: i });
+        }
+      });
+
+      if (numerosEncontrados.length === 0) return;
+
+      // Detecta duplicatas
+      const nums = numerosEncontrados.map(n => n.num);
+      const duplicatas = nums.filter((n, i) => nums.indexOf(n) !== i);
+      if (duplicatas.length > 0) {
+        achados.push(achado('aviso', 'EDA03',
+          contexto,
+          `EDA03: Numeração duplicada em ${contexto}: ${[...new Set(duplicatas)].join(', ')}. Questões devem ter números únicos.`
+        ));
+      }
+
+      // Detecta saltos em sequências numéricas
+      const numericos = nums.filter(n => typeof n === 'number').sort((a, b) => a - b);
+      for (let i = 1; i < numericos.length; i++) {
+        if (numericos[i] - numericos[i - 1] > 1) {
+          achados.push(achado('aviso', 'EDA03',
+            contexto,
+            `EDA03: Salto na numeração de questões em ${contexto}: falta(m) questão(ões) entre ${numericos[i - 1]} e ${numericos[i]}.`
+          ));
+        }
+      }
+    }
+
+    // Verifica IDs duplicados entre aulas e questões em cada aula
+    const aulas = get(material, 'aulas') || get(material, 'licoes') || [];
+    const idsAulas = aulas.map(a => get(a, 'id')).filter(Boolean);
+    const aulasDup = idsAulas.filter((id, i) => idsAulas.indexOf(id) !== i);
+    if (aulasDup.length > 0) {
+      achados.push(achado('aviso', 'EDA03', 'aulas', `EDA03: IDs de aula duplicados: ${[...new Set(aulasDup)].join(', ')}.`));
+    }
+    aulas.forEach((aula, i) => {
+      const titulo = get(aula, 'titulo') || `aula ${i + 1}`;
+      const questoes = get(aula, 'questoes') || get(aula, 'exercicios') || get(aula, 'activities') || [];
+      verificarQuestoes(questoes, `aulas[${i}] "${titulo}"`);
+    });
+
+    // Verifica questões no nível raiz do material
+    const questoesRaiz = get(material, 'questoes') || get(material, 'exercicios') || [];
+    verificarQuestoes(questoesRaiz, 'material (nível raiz)');
+
+    return achados;
+  }
+
+  /**
+   * EDA04 — Fórmulas malformadas (heurística de texto)
+   * Detecta padrões comuns de fórmulas incorretas ou ambíguas.
+   * Nível: aviso (revisão humana obrigatória)
+   */
+  function verificarFormulas(material) {
+    const achados = [];
+
+    // Padrões de fórmula potencialmente problemáticos
+    const padroes = [
+      { re: /\d\s*\/\s*0\b/,                     msg: 'divisão por zero detectada' },
+      { re: /[+\-×÷*]\s*[+\-×÷*]/,              msg: 'operadores duplicados consecutivos' },
+      { re: /\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/,   msg: 'fração mista sem separador explícito (ex: "2 3/4")' },
+      { re: /=\s*=\s*=/,                          msg: 'múltiplos sinais de igual consecutivos' },
+      { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla — verifique se a notação é intencional' },
+    ];
+
+    function verificarTexto(texto, contexto) {
+      const str = String(texto || '');
+      padroes.forEach(({ re, msg }) => {
+        if (re.test(str)) {
+          achados.push(achado('aviso', 'EDA04',
+            contexto,
+            `EDA04: Possível fórmula malformada em "${contexto}": ${msg}. Trecho: "${str.slice(0, 60)}…"`
+          ));
+        }
+      });
+    }
+
+    function percorrer(obj, caminho) {
+      if (!obj || typeof obj !== 'object') {
+        if (typeof obj === 'string') verificarTexto(obj, caminho);
+        return;
+      }
+      if (Array.isArray(obj)) {
+        obj.forEach((item, i) => percorrer(item, `${caminho}[${i}]`));
+        return;
+      }
+      Object.entries(obj).forEach(([k, v]) => {
+        const campoBloqueado = ['objetivos', 'schema', 'type', 'nivel', 'id'].includes(k);
+        if (!campoBloqueado) percorrer(v, `${caminho}.${k}`);
+      });
+    }
+
+    percorrer(material, 'material');
+    return achados;
+  }
+
+  /**
+   * EDA05 — Questões sem correspondência no gabarito
+   * Verifica se cada questão numerada tem uma entrada no gabarito.
+   * Nível: bloqueante
+   */
+  function verificarGabarito(material) {
+    const achados = [];
+    const gabarito = get(material, 'gabarito') || get(material, 'respostas') || get(material, 'answers') || null;
+    const tipoDoc = String(get(material, 'metadados.tipo_documento') || get(material, 'metadados.tipoDocumento') || '').toLowerCase();
+    const subtitulo = String(get(material, 'capa.subtitulo') || '').toLowerCase();
+    const ehGuiaProfessor = /professor|docente/.test(tipoDoc) || /professor|docente/.test(subtitulo);
+    const ehCadernoAluno = !ehGuiaProfessor && (/aluno|estudante/.test(tipoDoc) || /aluno|estudante/.test(subtitulo));
+
+    const temGabarito = gabarito && (Array.isArray(gabarito) ? gabarito.length > 0 : (typeof gabarito === 'object' ? Object.keys(gabarito).length > 0 : String(gabarito).trim().length > 0));
+
+    if (ehCadernoAluno && temGabarito) {
+      achados.push(achado('bloqueante', 'EDA05',
+        'gabarito',
+        'EDA05: Caderno do Aluno contém gabarito embutido. O gabarito deve ficar separado no Guia do Professor.'
+      ));
+      return achados;
+    }
+
+    if (ehCadernoAluno && !temGabarito) {
+      return achados;
+    }
+
+    if (ehGuiaProfessor && temGabarito) {
+      return achados;
+    }
+
+    function coletarQuestoes(aulas) {
+      const questoes = [];
+      aulas.forEach((aula, i) => {
+        const titulo = get(aula, 'titulo') || `aula ${i + 1}`;
+        const qs = get(aula, 'questoes') || get(aula, 'exercicios') || get(aula, 'activities') || [];
+        qs.forEach(q => {
+          const id = get(q, 'id') || get(q, 'numero') || get(q, 'number');
+          if (id != null) questoes.push({ id, contexto: titulo });
+        });
+      });
+      return questoes;
+    }
+
+    const aulas = get(material, 'aulas') || get(material, 'licoes') || [];
+    const questoesRaiz = get(material, 'questoes') || get(material, 'exercicios') || [];
+    const todasQuestoes = [
+      ...coletarQuestoes(aulas),
+      ...questoesRaiz.map(q => ({
+        id: get(q, 'id') || get(q, 'numero'),
+        contexto: 'raiz'
+      }))
+    ].filter(q => q.id != null);
+
+    if (todasQuestoes.length === 0) return achados;
+
+    // Sem gabarito e há questões
+    if (!temGabarito) {
+      if (todasQuestoes.length > 0) {
+        achados.push(achado('bloqueante', 'EDA05',
+          'gabarito',
+          `EDA05: Gabarito ausente. O material possui ${todasQuestoes.length} questão(ões) com ID, mas nenhuma resposta declarada em "gabarito".`
+        ));
+      }
+      return achados;
+    }
+
+    // Verifica questões sem resposta
+    todasQuestoes.forEach(({ id, contexto }) => {
+      const chaves = [String(id), `q${id}`, `questao${id}`, `questão${id}`];
+      const temResposta = chaves.some(c => gabarito[c] != null);
+      if (!temResposta) {
+        achados.push(achado('bloqueante', 'EDA05',
+          `questao ${id} em "${contexto}"`,
+          `EDA05: Questão ${id} (em "${contexto}") não possui entrada no gabarito. Correspondência biunívoca questão ↔ gabarito é obrigatória.`
+        ));
+      }
+    });
+
+    // Verifica respostas sem questão correspondente (gabarito fantasma)
+    const idsQuestoes = new Set(todasQuestoes.map(q => String(q.id)));
+    Object.keys(gabarito).forEach(chave => {
+      const idNormalizado = chave.replace(/^(q|questao|questão)/i, '');
+      if (!idsQuestoes.has(chave) && !idsQuestoes.has(idNormalizado)) {
+        achados.push(achado('aviso', 'EDA05',
+          `gabarito["${chave}"]`,
+          `EDA05: Entrada de gabarito "${chave}" não corresponde a nenhuma questão do material. Verificar se questão foi removida.`
+        ));
+      }
+    });
+
+    return achados;
+  }
+
+  /**
+   * EDA06 — Páginas com ocupação extremamente baixa
+   * Verifica se há páginas/seções com muito pouco conteúdo (< limiteOcupacao tokens).
+   * Nível: aviso
+   * @param {Object} material
+   * @param {Object} [opcoes]
+   * @param {number} [opcoes.limiteTokens=30] Tokens mínimos por página/bloco
+   */
+  function verificarOcupacaoPaginas(material, opcoes) {
+    const achados = [];
+    const limite = (opcoes && opcoes.limiteTokens) || 30;
+
+    function verificarBloco(bloco, contexto) {
+      const texto = extrairTexto(bloco);
+      const tokens = contarTokens(texto);
+      if (tokens > 0 && tokens < limite) {
+        achados.push(achado('aviso', 'EDA06',
+          contexto,
+          `EDA06: Bloco "${contexto}" tem apenas ${tokens} palavras — pode indicar página com área vazia excessiva. Mínimo recomendado: ${limite} palavras por seção.`
+        ));
+      }
+    }
+
+    // Verifica cada aula
+    const aulas = get(material, 'aulas') || get(material, 'licoes') || [];
+    aulas.forEach((aula, i) => {
+      const titulo = get(aula, 'titulo') || `aula ${i + 1}`;
+
+      // Verifica seções dentro da aula
+      const secoes = get(aula, 'secoes') || get(aula, 'sections') || get(aula, 'conteudo') || [];
+      if (Array.isArray(secoes)) {
+        secoes.forEach((s, j) => verificarBloco(s, `aulas[${i}] "${titulo}" > seção[${j}]`));
+      } else if (secoes) {
+        verificarBloco(secoes, `aulas[${i}] "${titulo}" > conteúdo`);
+      }
+
+      // A aula em si, sem seções internas
+      if (!Array.isArray(secoes) || secoes.length === 0) {
+        const textoAula = extrairTexto({
+          ...aula,
+          questoes: undefined,
+          exercicios: undefined
+        });
+        if (contarTokens(textoAula) < limite) {
+          verificarBloco(aula, `aulas[${i}] "${titulo}"`);
+        }
+      }
+    });
+
+    return achados;
+  }
+
+  /**
+   * EDA07 — Elementos de auditoria no documento do estudante
+   * Verifica se há códigos de regra, terminologia técnica ou fragmentos JSON
+   * que não deveriam aparecer no material do estudante.
+   * Nível: bloqueante
+   */
+  function verificarAuditoriaNaMaterial(material) {
+    const achados = [];
+
+    function verificarTexto(texto, contexto) {
+      const str = String(texto || '');
+      PADROES_AUDITORIA.forEach(padrao => {
+        if (padrao.test(str)) {
+          const trecho = str.slice(0, 80).replace(/\n/g, ' ');
+          achados.push(achado('bloqueante', 'EDA07',
+            contexto,
+            `EDA07: Conteúdo técnico de auditoria detectado em "${contexto}". Trecho: "${trecho}…". Informações de auditoria pertencem ao Relatório Técnico, não ao material do estudante.`
+          ));
+        }
+      });
+    }
+
+    // Percorre recursivamente evitando campos técnicos conhecidos
+    const CAMPOS_TECNICOS = new Set(['schema', 'tipo', 'type', 'nivel', 'id', '_meta', 'audit', 'debug']);
+
+    function percorrer(obj, caminho) {
+      if (!obj) return;
+      if (typeof obj === 'string') {
+        verificarTexto(obj, caminho);
+        return;
+      }
+      if (Array.isArray(obj)) {
+        obj.forEach((item, i) => percorrer(item, `${caminho}[${i}]`));
+        return;
+      }
+      if (typeof obj === 'object') {
+        Object.entries(obj).forEach(([k, v]) => {
+          if (!CAMPOS_TECNICOS.has(k)) percorrer(v, `${caminho}.${k}`);
+        });
+      }
+    }
+
+    // Verifica apenas o conteúdo textual (aulas, capa, sumário, objetivos)
+    percorrer(get(material, 'aulas'), 'material.aulas');
+    percorrer(get(material, 'capa'), 'material.capa');
+    percorrer(get(material, 'sumario'), 'material.sumario');
+    percorrer(get(material, 'abertura'), 'material.abertura');
+
+    return achados;
+  }
+
+  /**
+   * EDA08 — Palavras proibidas como identidade gráfica
+   * Verifica se palavras de configuração interna aparecem em campos de identidade visual.
+   * Nível: bloqueante
+   */
+  function verificarPalavrasProibidas(material) {
+    const achados = [];
+
+    // Campos onde palavras proibidas NÃO devem aparecer
+    const camposIdentidade = [
+      'capa.titulo', 'capa.subtitulo', 'capa.estilo', 'capa.selo',
+      'capa.logo', 'capa.etiqueta',
+      'abertura.titulo', 'abertura.subtitulo',
+      'metadados.estilo', 'metadados.colecao', 'metadados.volume',
+      'config.estilo', 'config.perfil', 'config.nivel'
+    ];
+
+    camposIdentidade.forEach(caminho => {
+      const valor = get(material, caminho);
+      if (!valor) return;
+      const texto = String(valor).toUpperCase();
+      PALAVRAS_PROIBIDAS.forEach(palavra => {
+        if (texto.includes(palavra)) {
+          achados.push(achado('bloqueante', 'EDA08',
+            caminho,
+            `EDA08: Palavra proibida "${palavra}" encontrada em campo de identidade visual "${caminho}". Esta palavra é metadado interno de configuração e não pode aparecer em elementos gráficos do material.`
+          ));
+        }
+      });
+    });
+
+    // Verifica também em campos de texto livre da capa e abertura
+    ['capa', 'abertura'].forEach(campo => {
+      const bloco = get(material, campo);
+      if (!bloco || typeof bloco !== 'object') return;
+      const textoCompleto = extrairTexto(bloco).toUpperCase();
+      PALAVRAS_PROIBIDAS.forEach(palavra => {
+        if (textoCompleto.includes(palavra)) {
+          achados.push(achado('bloqueante', 'EDA08',
+            campo,
+            `EDA08: Palavra proibida "${palavra}" encontrada em "${campo}". Verificar toda a seção — metadados internos não podem aparecer como elementos visuais.`
+          ));
+        }
+      });
+    });
+
+    return achados;
+  }
+
+  /**
+   * EDA09 — Ausência de identificação autoral
+   * Verifica se o material declara o nome do autor em campos obrigatórios.
+   * Nível: aviso
+   * @param {Object} material
+   * @param {Object} [opcoes]
+   * @param {string} [opcoes.autorEsperado] Nome do autor a verificar (parcial)
+   */
+  function verificarIdentificacaoAutoral(material, opcoes) {
+    const achados = [];
+    const autorEsperado = (opcoes && opcoes.autorEsperado) || 'Alê Barbosa';
+
+    // Campos onde o autor deve aparecer
+    const camposAutoria = [
+      get(material, 'metadados.autor'),
+      get(material, 'metadados.autores'),
+      get(material, 'capa.autor'),
+      get(material, 'abertura.autor'),
+      get(material, 'autor'),
+      get(material, 'author')
+    ];
+
+    const textoAutoria = camposAutoria
+      .filter(Boolean)
+      .map(a => Array.isArray(a) ? a.join(' ') : String(a))
+      .join(' ');
+
+    if (!textoAutoria.trim()) {
+      achados.push(achado('aviso', 'EDA09',
+        'metadados / capa',
+        `EDA09: Nenhum campo de autoria encontrado no material. A identificação do autor (esperado: "${autorEsperado}") deve aparecer nos metadados e na capa.`
+      ));
+      return achados;
+    }
+
+    // Verifica se o nome esperado aparece (ignorando prefixos genéricos como Prof./Professor)
+    const partes = autorEsperado
+      .split(/\s+/)
+      .filter(p => p.length > 2 && !/^prof\.?$|^professor(a)?$/i.test(p));
+    const encontrado = partes.length === 0 || partes.every(parte =>
+      textoAutoria.toLowerCase().includes(parte.toLowerCase())
+    );
+
+    if (!encontrado) {
+      achados.push(achado('aviso', 'EDA09',
+        'metadados.autor',
+        `EDA09: Autor declarado não corresponde ao esperado. Encontrado: "${textoAutoria.slice(0, 60)}". Esperado (parcial): "${autorEsperado}". Verificar se o nome está correto e completo.`
+      ));
+    }
+
+    // Verifica prefixo de títulos acadêmicos
+    const temPrefixo = PALAVRAS_AUTORIA.some(p => textoAutoria.includes(p));
+    if (!temPrefixo) {
+      achados.push(achado('pendencia', 'EDA09',
+        'metadados.autor',
+        `EDA09: Identificação autoral pode estar sem prefixo de título (Prof., Professor). Verificar se o formato está correto.`
+      ));
+    }
+
+    return achados;
+  }
+
+  /* ── Verificações não automatizáveis (HUM) ──────────────────────── */
+
+  /**
+   * Retorna a lista de verificações que requerem julgamento humano.
+   * Essas verificações são documentadas mas não executadas automaticamente.
+   * @returns {Array<{codigo: string, descricao: string, criterios: string[]}>}
+   */
+  function listarVerificacoesHumanas() {
+    return [
+      {
+        id: 'HUM01',
+        codigo: 'HUM01',
+        descricao: 'Adequação da linguagem ao nível etário',
+        criterio: 'Vocabulário adequado à faixa etária, mediação clara e instruções compreensíveis.',
+        criterios: [
+          'O vocabulário é adequado para o 6º ano (11-12 anos)?',
+          'Há conceitos que precisam de mais mediação?',
+          'As instruções das atividades são claras para o estudante?'
+        ]
+      },
+      {
+        id: 'HUM02',
+        codigo: 'HUM02',
+        descricao: 'Qualidade pedagógica das mediações (PHC)',
+        criterio: 'Aprendizagem parte do social para o individual com mediações estruturais na ZDP.',
+        criterios: [
+          'A aprendizagem parte do social para o individual?',
+          'A ZDP (zona de desenvolvimento proximal) é trabalhada?',
+          'As mediações são estruturais ou apenas decorativas?'
+        ]
+      },
+      {
+        id: 'HUM03',
+        codigo: 'HUM03',
+        descricao: 'Coerência visual geral do layout',
+        criterio: 'Diagramação consistente entre aulas, respeitando paleta oficial e equilíbrio visual.',
+        criterios: [
+          'A diagramação é visualmente consistente entre as aulas?',
+          'Os elementos gráficos respeitam a paleta MathLab?',
+          'Há páginas que parecem sobrecarregadas ou vazias?'
+        ]
+      },
+      {
+        id: 'HUM04',
+        codigo: 'HUM04',
+        descricao: 'Adequação das representações matemáticas',
+        criterio: 'Frações verticais quando possível, diagramas precisos e exemplos matematicamente corretos.',
+        criterios: [
+          'As frações estão representadas verticalmente quando possível?',
+          'Os diagramas matemáticos são precisos e não apenas ilustrativos?',
+          'Os exemplos resolvidos são matematicamente corretos?'
+        ]
+      },
+      {
+        id: 'HUM05',
+        codigo: 'HUM05',
+        descricao: 'DUA integrado no design (não como lista de adaptações)',
+        criterio: 'Múltiplas representações, engajamento e ação/expressão integrados na arquitetura das atividades.',
+        criterios: [
+          'Múltiplas representações estão integradas nas atividades?',
+          'O engajamento é construído na arquitetura, não em notas laterais?',
+          'A ação e expressão do estudante está prevista em todas as aulas?'
+        ]
+      }
+    ];
+  }
+
+  /* ── Função principal ───────────────────────────────────────────── */
+
+  /**
+   * Executa todas as verificações editoriais automáticas.
+   * @param {Object} material O material JSON a auditar
+   * @param {Object} [opcoes]
+   * @param {string}  [opcoes.autorEsperado] Nome do autor (parcial, para EDA09)
+   * @param {number}  [opcoes.limiteTokens]  Mínimo de palavras por seção (para EDA06)
+   * @returns {{ achados: Array, resumo: Object }}
+   */
+  function auditarEditorial(material, opcoes) {
+    const opts = opcoes || {};
+
+    const todosAchados = [
+      ...verificarCapaSumario(material),
+      ...verificarObjetivosCurriculares(material),
+      ...verificarNumeracao(material),
+      ...verificarFormulas(material),
+      ...verificarGabarito(material),
+      ...verificarOcupacaoPaginas(material, opts),
+      ...verificarAuditoriaNaMaterial(material),
+      ...verificarPalavrasProibidas(material),
+      ...verificarIdentificacaoAutoral(material, opts)
+    ];
+
+    const bloqueantes = todosAchados.filter(a => a.nivel === 'bloqueante');
+    const avisos = todosAchados.filter(a => a.nivel === 'aviso');
+    const pendencias = todosAchados.filter(a => a.nivel === 'pendencia');
+
+    return {
+      achados: todosAchados,
+      resumo: {
+        total: todosAchados.length,
+        bloqueantes: bloqueantes.length,
+        avisos: avisos.length,
+        pendencias: pendencias.length,
+        exportacaoPermitida: bloqueantes.length === 0,
+        verificacoesHumanas: listarVerificacoesHumanas()
+      }
+    };
+  }
+
+  /* ── API pública ────────────────────────────────────────────────── */
+
+  return {
+    /** Auditoria editorial completa */
+    auditarEditorial,
+    /** Regras individuais (para testes) */
+    verificarCapaSumario,
+    verificarObjetivosCurriculares,
+    verificarNumeracao,
+    verificarFormulas,
+    verificarGabarito,
+    verificarOcupacaoPaginas,
+    verificarAuditoriaNaMaterial,
+    verificarPalavrasProibidas,
+    verificarIdentificacaoAutoral,
+    /** Verificações humanas documentadas */
+    listarVerificacoesHumanas,
+    /** Versão do módulo */
+    VERSION: '1.0.0'
+  };
+}));
