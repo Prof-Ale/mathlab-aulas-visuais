@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'          # ← CORRIGIDO: era '20' (fim de vida em abr/2026)
       - name: Instalar Playwright/Chromium (testes de navegador e PDF)
         run: |
           npm install --no-save playwright
