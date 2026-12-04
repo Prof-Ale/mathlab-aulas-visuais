@@ -1176,14 +1176,15 @@
   function vApostila() {
     const d = S.draft;
     const style = (d.poster && d.poster.interiorStyle) || 'editorial';
-    const pg = (C.toApostila(d).match(/class="mlpage/g) || []).length;
+    const pg = (C.toApostila(d, { perfil: 'estudante' }).match(/class="mlpage/g) || []).length;
     return '<div class="card"><h2>Apostila completa</h2><p class="muted">Capa Clean + Folha de Rosto + miolo em páginas A4 (' + pg + ' páginas neste material). O arquivo HTML baixado embute as imagens para funcionar offline. Para PDF, use “Imprimir / salvar PDF”.</p>' +
       '<div class="style-grid">' +
       '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
       '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button></div>' +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
-      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Baixar apostila (HTML autocontido)</button><button class="b" data-a="printbook">🖨️ Imprimir / salvar PDF</button></div></div>' +
-      '<div class="card"><iframe id="bookFrame" title="Prévia da apostila completa" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d)) + '"></iframe></div>';
+      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante — Imprimir / PDF</button></div>' +
+      '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor — Imprimir / PDF</button></div></div>' +
+      '<div class="card"><iframe id="bookFrame" title="Prévia da apostila do estudante" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d, { perfil: 'estudante' })) + '"></iframe></div>';
   }
 
   /* ---------- Exportar (organizado por intenção — F-08) ---------- */
@@ -1191,7 +1192,8 @@
     const d = S.draft, svgs = d.blocks.map((b, i) => [b, i]).filter((x) => x[0].svg);
     return '<div class="card"><h2>Exportar material</h2><p class="muted">Escolha pelo objetivo de uso. Exporta o que está aberto no Editor agora.</p>' +
       '<div class="exp-group"><h3>🖨️ Para imprimir (entregar à turma)</h3>' +
-      '<div class="exp-row"><div class="exp-meta"><b>Apostila completa em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Capa, folha de rosto, sumário e miolo pronto para imprimir ou salvar em PDF.</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlbook">📘 Baixar apostila (HTML)</button><button class="b sm" data-a="printbook">🖨️ Imprimir / salvar PDF</button></div></div>' +
+      '<div class="exp-row"><div class="exp-meta"><b>Apostila do Estudante em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Capa, folha de rosto, sumário e miolo sem gabarito, pronto para imprimir ou salvar em PDF.</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlbook">📘 Estudante (HTML)</button><button class="b sm" data-a="printbook">🖨️ Estudante PDF</button></div></div>' +
+      '<div class="exp-row"><div class="exp-meta"><b>Caderno do Professor em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão completa com gabarito e notas didáticas para uso exclusivo do docente.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlbookdoc">📗 Professor (HTML)</button><button class="b ghost sm" data-a="printbookdoc">🖨️ Professor PDF</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>Material simples em página corrida</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão leve para impressão econômica sem capa em pôster.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlhtml">📄 Baixar HTML</button><button class="b ghost sm" data-a="printall">🖨️ Imprimir</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>PDF acessível marcado ou livro editorial (LaTeX/EPUB)</b> <span class="exp-badge cli">Requer programa no computador</span><br><span class="muted">PDF acessível: requer Node + Playwright (<code>npm run pdf</code>). Livro editorial via Pandoc/XeLaTeX: <b>atenção — o PDF gerado via LaTeX não é PDF/UA acessível para leitores de tela</b>; use a apostila ou o EPUB3 quando acessibilidade digital for prioridade.</span></div></div></div>' +
       '<div class="exp-group"><h3>📽️ Para projetar em sala</h3>' +
@@ -1833,8 +1835,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
-    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-completa.html', 'text/html', await inlineAssets(C.toApostila(S.draft))); markExported('html-apostila'); render(); },
-    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft))),
+    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
+    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
+    dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
+    printbookdoc: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))),
     dlposter: async () => { dl(slug(S.draft.title) + '-apostila-visual.html', 'text/html', await inlineAssets(C.toHTML(S.draft, { material: false }))); markExported('html-visual'); render(); },
     printposter: async () => exportPdf(inlineAssets(C.toHTML(S.draft, { material: false }))),
     dlhtml: async () => { dl(slug(S.draft.title) + '.html', 'text/html', await inlineAssets(C.toHTML(S.draft))); markExported('html'); render(); },
