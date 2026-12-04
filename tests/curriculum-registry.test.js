@@ -59,6 +59,7 @@ test('base real é válida e reporta cobertura como planejada até haver evidên
 test('bundle de navegador permanece sincronizado com os arquivos-fonte', () => {
   assert.deepEqual(bundle.curriculum, curriculum);
   assert.deepEqual(bundle.blueprint, blueprint);
+  assert.deepEqual(bundle.crosswalk, require('../data/curriculo/crosswalk-sequencias-2027.json'));
   const packageJson = require('../package.json');
   assert.equal(packageJson.scripts['curriculum:build'], 'node tools/build-curriculum-registry.mjs');
   assert.ok(fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('js/curriculo-sp-2027.js'));
