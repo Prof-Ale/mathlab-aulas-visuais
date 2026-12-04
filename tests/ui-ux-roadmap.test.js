@@ -492,3 +492,146 @@ test('P0.4: workflow GitHub Pages inclui manifest.json e build standalone é aut
   assert.equal(stApp.deriveAiState(), 'documento_exportado');
   assert.equal(stApp.S.draft.meta.lastExportFormat, 'markdown');
 });
+
+test('Etapa 2 — Regressão Piloto Frações 6º ano (OBJ-004..007): pedido editorial, auditoria material.v2, persistência e exportação', async () => {
+  const vm = require('vm');
+  const standalone = fs.readFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), 'utf8');
+  const scripts = [...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const sharedStore = new Map();
+
+  function bootStandaloneWithStore(store) {
+    const downloads = [];
+    const blobs = new Map();
+    let seq = 0;
+    const makeEl = (tag) => ({
+      tagName: String(tag || 'div').toUpperCase(), style: { cssText: '' }, dataset: {}, className: '',
+      classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      textContent: '', innerHTML: '', value: '', checked: false, attributes: {},
+      setAttribute(k, v) { this.attributes[k] = String(v); }, getAttribute(k) { return this.attributes[k] || null; },
+      removeAttribute(k) { delete this.attributes[k]; }, addEventListener() {}, remove() {}, focus() {}, scrollIntoView() {},
+      click() { if (this.tagName === 'A' && this.download) downloads.push({ name: this.download, href: this.href }); },
+      appendChild(c) { return c; }, querySelector() { return null; }, querySelectorAll() { return []; },
+    });
+    const byId = new Map();
+    ['main', 'view', 'tabs', 'groups', 'groupDesc', 'toast', 'verTop', 'ver', 'themeBtn', 'revisao-estado', 'dirtymark'].forEach((id) => byId.set(id, makeEl('div')));
+    const ctx = {
+      console, setTimeout, clearTimeout, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Map, Set, Error,
+      URL: { createObjectURL: (b) => { const u = 'blob:p-' + (++seq); blobs.set(u, b); return u; }, revokeObjectURL: () => {} },
+      Blob: class { constructor(p, o) { this.text = p.map(String).join(''); this.o = o; } },
+      navigator: { clipboard: { writeText: async () => true } },
+      confirm: () => true, prompt: () => '', addEventListener: () => {}, matchMedia: () => ({ matches: false }),
+      location: { protocol: 'https:' },
+      document: {
+        documentElement: makeEl('html'), head: makeEl('head'), body: makeEl('body'), createElement: makeEl,
+        getElementById: (id) => byId.get(id) || null,
+        querySelector: (s) => (s && s[0] === '#' ? byId.get(s.slice(1)) || null : null),
+        querySelectorAll: () => [], addEventListener: () => {},
+      },
+      localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    };
+    ctx.window = ctx; ctx.self = ctx;
+    vm.createContext(ctx);
+    scripts.forEach((code, i) => vm.runInContext(code, ctx, { filename: 'piloto-' + i + '.js' }));
+    return { ctx, app: ctx.window.__mathlab, byId, downloads, blobs };
+  }
+
+  const h1 = bootStandaloneWithStore(sharedStore);
+  // Configuração exata do Piloto Frações 6º ano
+  Object.assign(h1.app.S.form, {
+    author: 'Prof. Alê Barbosa',
+    discipline: 'Matemática',
+    level: '6º ano EF',
+    topic: 'Frações',
+    duration: '5 aulas de 50 minutos',
+    estilo: 'equilibrado',
+    personagem: 'nao',
+    currAno: '6',
+    currBim: '2',
+    currObjIds: ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'],
+  });
+
+  // Comparativo antes (buildRequestText puro) vs depois (A.copyreq integrado)
+  const pedidoAntes = h1.ctx.window.MathLabCore.buildRequestText(h1.app.S.form);
+  assert.ok(!pedidoAntes.includes('SEÇÃO EDITORIAL OBRIGATÓRIA'), 'pedido anterior não continha Seção Editorial Obrigatória');
+
+  await h1.app.A.copyreq();
+  const pedidoDepois = h1.app.S.form.lastPedido;
+
+  // 1. Presença dos 4 objetivos
+  ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'].forEach((id) => {
+    assert.ok(pedidoDepois.includes(id), 'pedido piloto inclui ' + id);
+  });
+  // 2. Preservação da versão curricular
+  assert.ok(pedidoDepois.includes('curriculo.sp.matematica.2027.v1.0'), 'versão curricular SP 2027 preservada');
+  // 3. Presença explícita da reta numérica (nos descritores oficiais de OBJ-004..007)
+  assert.ok(/reta numérica/i.test(pedidoDepois), 'pedido piloto explicita reta numérica');
+  // 4. Separação dos 5 documentos e respeito ao escopo quando solicitado apenas 1
+  assert.ok(pedidoDepois.includes('Apostila do Estudante') && pedidoDepois.includes('Guia do Professor') && pedidoDepois.includes('Instrumentos de Avaliação') && pedidoDepois.includes('Relatório Técnico de Auditoria') && pedidoDepois.includes('Registro de Fontes e Referências'), 'cinco tipos documentais documentados');
+  const secUmDoc = h1.ctx.window.MathLabEditorialPrompt.gerarSecaoEditorial({
+    autor: 'Prof. Alê Barbosa', disciplina: 'Matemática', etapa: '6º ano EF', versaoCurricular: 'curriculo.sp.matematica.2027.v1.0',
+    objetivoIds: ['OBJ-004'], documentos: ['Apostila do Estudante'],
+  });
+  assert.ok(secUmDoc.includes('sem obrigar a geração dos cinco tipos documentais'), 'respeita escopo quando solicitado apenas 1 documento');
+  // 5. Identidade visual real (Nunito/Fredoka, sem personagem, FORMAL válido como classificação epistemológica e proibido como logo)
+  assert.ok(pedidoDepois.includes('Fredoka') && pedidoDepois.includes('Nunito'), 'tipografias institucionais Fredoka e Nunito presentes');
+  assert.ok(pedidoDepois.includes('classificação epistemológica'), 'distingue FORMAL epistemológico de uso gráfico proibido');
+  assert.ok(pedidoDepois.includes('não solicitado'), 'respeita personagem=nao');
+
+  // 6, 7 e 8. Importação de material piloto mathlab.material/2, integridade de fórmulas, gabarito e Auditoria Editorial em vAud()
+  const pilotoMaterial = {
+    schema: 'mathlab.material/2',
+    title: 'Frações na reta numérica e equivalência',
+    author: 'Prof. Alê Barbosa',
+    discipline: 'Matemática',
+    level: '6º ano EF',
+    topic: 'Frações',
+    epistemicType: 'formal',
+    objectives: ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'],
+    blocks: [
+      { id: 'b1', type: 'problematizacao', title: 'Reta numérica e partilha', content: 'Em uma régua escolar de 1 unidade, onde localizar a fração $\\frac{1}{2}$ e $\\frac{3}{4}$ na reta numérica?' },
+      { id: 'b2', type: 'conceito', title: 'Fração como parte-todo e ponto na reta', content: 'Toda fração $\\frac{a}{b}$ com $b \\neq 0$ pode ser representada na reta numérica dividindo cada intervalo unitário em $b$ partes iguais e avançando $a$ partes.' },
+      { id: 'b3', type: 'exemplo', title: 'Frações equivalentes', content: 'As frações $\\frac{1}{2}$ e $\\frac{2}{4}$ ocupam o mesmo ponto na reta numérica, logo são equivalentes.' },
+      { id: 'b4', type: 'exercicios', title: 'Atividades graduadas', content: '1. Localize $\\frac{1}{4}$ na reta numérica.\n2. Escreva uma fração equivalente a $\\frac{2}{3}$.' },
+      { id: 'b5', type: 'gabarito', title: 'Gabarito comentado', content: '1. Primeiro marco após o zero quando o intervalo [0,1] é dividido em 4 partes iguais.\n2. $\\frac{4}{6}$.' },
+    ],
+    poster: { title: 'Frações no 6º ano', subtitle: 'Reta numérica e equivalência', sections: [{ label: 'Ideia', title: 'Reta numérica', text: 'Frações equivalentes ocupam o mesmo ponto.' }] },
+  };
+  h1.app.S.form.pasted = JSON.stringify(pilotoMaterial);
+  h1.app.A.importjson();
+
+  const edRes = h1.ctx.window.MathLabEditorialAuditExt.auditarEditorial(h1.app.S.draft, { autorEsperado: 'Prof. Alê Barbosa' });
+  assert.equal(edRes.resumo.bloqueantes, 0, 'piloto limpo não gera bloqueantes em EDA01–EDA09');
+  assert.equal(edRes.resumo.aprovacaoEditorialIntegral, false, 'nunca declara aprovação editorial integral enquanto há HUM01–HUM05');
+  assert.equal(edRes.resumo.requerRevisaoHumana, true);
+
+  // Renderizar aba Auditoria (vAud) e confirmar separação visual EDA01-EDA09 vs HUM01-HUM05
+  h1.app.S.tab = 'auditoria';
+  h1.app.render();
+  const audHtml = h1.byId.get('main').innerHTML;
+  assert.ok(audHtml.includes('id="card-auditoria-editorial"') && audHtml.includes('EDA01–EDA09'), 'vAud exibe Auditoria Editorial Estendida EDA01–EDA09');
+  assert.ok(audHtml.includes('id="card-revisao-humana"') && audHtml.includes('HUM01') && audHtml.includes('HUM05'), 'vAud exibe Checklist de Revisão Humana HUM01–HUM05 separado');
+
+  // 9. Persistência dos dados (validação docente + metadados curriculares após salvamento e recarga)
+  h1.app.S.draft.revisao = {
+    aprovado: true,
+    revisadoPor: 'Prof. Alê Barbosa',
+    data: '2026-12-04',
+    hash: h1.ctx.window.MathLabCore.hashConteudo(h1.app.S.draft),
+  };
+  h1.app.A.save();
+  const pid = h1.app.S.pid, mid = h1.app.S.mid;
+
+  // 10. Exportação Markdown
+  h1.app.A.dlmd();
+  assert.equal(h1.app.deriveAiState(), 'documento_exportado');
+  assert.equal(h1.app.S.draft.meta.lastExportFormat, 'markdown');
+  assert.equal(h1.downloads.length, 1);
+
+  // Recarga completa (nova instância lendo sharedStore)
+  const h2 = bootStandaloneWithStore(sharedStore);
+  h2.app.A.openmat({ dataset: { p: pid, m: mid } });
+  assert.equal(h2.ctx.window.MathLabCore.estadoRevisao(h2.app.S.draft).validado, true, 'revisão docente sobrevive à recarga no piloto');
+  assert.deepEqual(h2.app.S.draft.meta.curriculoIds, ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'], 'OBJ-004..007 sobrevivem à recarga');
+  assert.equal(h2.app.S.draft.meta.curriculoVersao, 'curriculo.sp.matematica.2027.v1.0', 'versão curricular sobrevive à recarga');
+});

@@ -527,6 +527,9 @@
       if (!valor) return;
       const texto = String(valor).toUpperCase();
       PALAVRAS_PROIBIDAS.forEach(palavra => {
+        if (palavra === 'FORMAL' && /\bÁREA\s+FORMAL\b|\bEPISTEMOLOGIA\s+FORMAL\b|\bCLASSIFICA[ÇC][ÃA]O\s+FORMAL\b/i.test(texto) && !/\bFORMAL\b/.test(texto.replace(/\b(ÁREA|EPISTEMOLOGIA|CLASSIFICA[ÇC][ÃA]O)\s+FORMAL\b/gi, ''))) {
+          return;
+        }
         if (texto.includes(palavra)) {
           achados.push(achado('bloqueante', 'EDA08',
             caminho,
@@ -686,8 +689,81 @@
   /* ── Função principal ───────────────────────────────────────────── */
 
   /**
+   * Adapta um material no formato nativo mathlab.material/2 (blocks, poster, meta, author, objectives)
+   * para a visão normalizada esperada pelas regras EDA01–EDA09, sem mutar o objeto original.
+   * Se o material já estiver na estrutura editorial estendida (aulas/capa/metadados), devolve-o intacto.
+   */
+  function adaptarMaterialV2(material) {
+    if (!material || typeof material !== 'object') return material;
+    if (Array.isArray(material.aulas) || Array.isArray(material.licoes) || material.capa || material.metadados) {
+      return material;
+    }
+    if (!Array.isArray(material.blocks)) return material;
+
+    const blocks = material.blocks.filter(Boolean);
+    const poster = (material.poster && typeof material.poster === 'object') ? material.poster : {};
+    const meta = (material.meta && typeof material.meta === 'object') ? material.meta : {};
+    const gabaritoBlocks = blocks.filter(b => b.type === 'gabarito');
+    const contentBlocks = blocks.filter(b => b.type !== 'gabarito');
+
+    // Extrai gabarito numerado (ex.: "1. resposta") quando houver bloco de gabarito
+    const gabaritoMap = {};
+    gabaritoBlocks.forEach((gb) => {
+      String(gb.content || '').split(/\r?\n/).forEach((ln) => {
+        const m = ln.trim().match(/^(\d+)[\)\.\-:]\s*(.+)$/);
+        if (m) gabaritoMap[m[1]] = m[2].trim();
+      });
+    });
+
+    const aulas = contentBlocks.map((b, idx) => {
+      const questoes = [];
+      if (['exercicios', 'atividade', 'avaliacao'].includes(b.type)) {
+        String(b.content || '').split(/\r?\n/).forEach((ln) => {
+          const m = ln.trim().match(/^(\d+)[\)\.\-:]\s*(.+)$/);
+          if (m) questoes.push({ id: m[1], numero: parseInt(m[1], 10), enunciado: m[2].trim() });
+        });
+      }
+      return {
+        id: b.id || ('bloco-' + (idx + 1)),
+        titulo: b.title || ('Seção ' + (idx + 1)),
+        conteudo: [{ tipo: b.type || 'texto', valor: String(b.content || '') }],
+        exercicios: questoes
+      };
+    });
+
+    const objs = (Array.isArray(meta.curriculoIds) && meta.curriculoIds.length > 0)
+      ? meta.curriculoIds.slice()
+      : (Array.isArray(material.objectives) ? material.objectives.slice() : []);
+
+    const temGabaritoBloco = gabaritoBlocks.length > 0;
+    return {
+      tipo: material.schema || 'mathlab.material/2',
+      metadados: {
+        autor: material.author || '',
+        disciplina: material.discipline || '',
+        etapa: material.level || '',
+        versaoCurricular: meta.curriculoVersao || '',
+        tipo_documento: temGabaritoBloco ? 'guia_professor' : 'caderno_aluno'
+      },
+      capa: {
+        titulo: poster.title || material.title || '',
+        subtitulo: poster.subtitle || '',
+        estilo: poster.interiorStyle || '',
+        selo: ''
+      },
+      sumario: contentBlocks.map((b, i) => ({ titulo: b.title || ('Seção ' + (i + 1)), pagina: i + 1 })),
+      abertura: {
+        objetivosCurriculares: objs,
+        descricao: material.topic || ''
+      },
+      aulas,
+      gabarito: Object.keys(gabaritoMap).length > 0 ? gabaritoMap : (temGabaritoBloco ? { geral: gabaritoBlocks.map(b => b.content).join('\n') } : undefined)
+    };
+  }
+
+  /**
    * Executa todas as verificações editoriais automáticas.
-   * @param {Object} material O material JSON a auditar
+   * @param {Object} material O material JSON a auditar (mathlab.material/2 ou formato estendido)
    * @param {Object} [opcoes]
    * @param {string}  [opcoes.autorEsperado] Nome do autor (parcial, para EDA09)
    * @param {number}  [opcoes.limiteTokens]  Mínimo de palavras por seção (para EDA06)
@@ -695,22 +771,24 @@
    */
   function auditarEditorial(material, opcoes) {
     const opts = opcoes || {};
+    const mat = adaptarMaterialV2(material);
 
     const todosAchados = [
-      ...verificarCapaSumario(material),
-      ...verificarObjetivosCurriculares(material),
-      ...verificarNumeracao(material),
-      ...verificarFormulas(material),
-      ...verificarGabarito(material),
-      ...verificarOcupacaoPaginas(material, opts),
-      ...verificarAuditoriaNaMaterial(material),
-      ...verificarPalavrasProibidas(material),
-      ...verificarIdentificacaoAutoral(material, opts)
+      ...verificarCapaSumario(mat),
+      ...verificarObjetivosCurriculares(mat),
+      ...verificarNumeracao(mat),
+      ...verificarFormulas(mat),
+      ...verificarGabarito(mat),
+      ...verificarOcupacaoPaginas(mat, opts),
+      ...verificarAuditoriaNaMaterial(mat),
+      ...verificarPalavrasProibidas(mat),
+      ...verificarIdentificacaoAutoral(mat, opts)
     ];
 
     const bloqueantes = todosAchados.filter(a => a.nivel === 'bloqueante');
     const avisos = todosAchados.filter(a => a.nivel === 'aviso');
     const pendencias = todosAchados.filter(a => a.nivel === 'pendencia');
+    const humanas = listarVerificacoesHumanas();
 
     return {
       achados: todosAchados,
@@ -720,7 +798,9 @@
         avisos: avisos.length,
         pendencias: pendencias.length,
         exportacaoPermitida: bloqueantes.length === 0,
-        verificacoesHumanas: listarVerificacoesHumanas()
+        requerRevisaoHumana: humanas.length > 0,
+        aprovacaoEditorialIntegral: false,
+        verificacoesHumanas: humanas
       }
     };
   }
@@ -730,6 +810,8 @@
   return {
     /** Auditoria editorial completa */
     auditarEditorial,
+    /** Adaptador para contrato mathlab.material/2 */
+    adaptarMaterialV2,
     /** Regras individuais (para testes) */
     verificarCapaSumario,
     verificarObjetivosCurriculares,
