@@ -95,3 +95,400 @@ test('F-13, F-14 e F-15: privacidade 100% local sem Google Fonts, versão motor 
   const aud = C.audit(hist);
   assert.equal(aud.hard.length, 0, 'demoHistoria() passa na auditoria sem falhas graves');
 });
+
+test('P0.1: foco acessível, contraste modo escuro, links a.b, radiogroup ARIA, dragover e erro persistente na importação JSON', () => {
+  assert.equal(a11y.rawLabelsWithoutFor, 0, 'nenhum <label> sem atributo for= em js/app.js');
+  assert.equal(a11y.failures.length, 0, 'nenhuma falha na auditoria expandida (claro + escuro + foco): ' + JSON.stringify(a11y.failures));
+  assert.ok(stylesCss.includes('--focus-ring:#0d2b5b') && stylesCss.includes('--focus-ring:#f7b500'), 'tokens de foco distintos para claro e escuro');
+  assert.ok(stylesCss.includes('--bad-solid:#b3261e') && stylesCss.includes('#toast.err{background:var(--bad-solid);color:#fff}'), 'token sólido de erro com contraste AA no claro e escuro');
+  assert.ok(stylesCss.includes('button.b,a.b,label.b') && stylesCss.includes('button.b.ghost,a.b.ghost,label.b.ghost'), 'links a.b estilizados como botões');
+  assert.ok(stylesCss.includes('.dropzone.over,.dropzone.dragover'), 'classe dragover estilizada na dropzone');
+  assert.ok(stylesCss.includes('.sr-only{') && stylesCss.includes('.find.hard,.find.err') && stylesCss.includes('.find.ok'), 'classes utilitárias e semânticas presentes no CSS');
+  assert.ok(!stylesCss.includes('float:right'), 'summary::after usa margin-left:auto em vez de float:right em flex');
+  assert.ok(appJs.includes('MAX_IMPORT_BYTES') && appJs.includes('id="importFeedback"') && appJs.includes('copyimporterror:'), 'importação valida limite de 5 MB e exibe erro persistente inline com cópia de instrução');
+  assert.ok(appJs.includes('https://chatgpt.com/') && appJs.includes('https://gemini.google.com/') && appJs.includes('https://claude.ai/'), 'atalhos para ChatGPT, Gemini e Claude presentes');
+  assert.ok(appJs.includes('aria-labelledby="') && appJs.includes("'cr-estilo-lbl'") && appJs.includes("closest('[role=\"radio\"]')"), 'radiogroups com aria-labelledby e navegação por teclado');
+});
+
+test('P0.2: quatro grupos progressivos, base curricular adaptativa (SP 2027 + configurável), DUA 3.0 transversal e resumo com ação única', () => {
+  assert.ok(stylesCss.includes('--blue-support:#2f6fa8'), 'token azul de apoio #2F6FA8 presente');
+  assert.ok(stylesCss.includes('.cr-layout') && stylesCss.includes('.cr-id-grid') && stylesCss.includes('.cr-summary') && stylesCss.includes('.dua-pillars'), 'classes de layout progressivo, resumo e DUA 3.0 presentes');
+  assert.ok(appJs.includes('id="cr-grp-1"') && appJs.includes('id="cr-grp-2"') && appJs.includes('id="cr-grp-3"') && appJs.includes('id="cr-grp-4"'), 'quatro grupos progressivos na primeira tela');
+  assert.ok(appJs.includes('function hasStructuredCurriculum(') && appJs.includes('function currBaseHtml('), 'base curricular adaptativa implementada');
+  assert.ok(appJs.includes('crae_toggle:') && appJs.includes('crae_rm:') && appJs.includes('versaoCurricular'), 'seleção/remoção de objetivos SP 2027 com versão curricular e IDs estáveis');
+  assert.ok(appJs.includes('id="cr-curr-doc"') && appJs.includes('id="cr-curr-cod"') && appJs.includes('id="cr-curr-hab"') && appJs.includes('id="cr-curr-ref"'), 'campos curriculares configuráveis para disciplinas sem cadastro estruturado');
+  assert.ok(appJs.includes('function pedagogiaDuaHtml(') && appJs.includes('window.MathLabDUA') && appJs.includes('crdua_toggle:'), 'PHC e DUA 3.0 transversais consumindo js/dua-diretrizes.js');
+  assert.ok(!appJs.includes('Inclusiva (DUA) nos exercícios'), 'checkbox redutor de DUA nos exercícios removido da interface');
+  assert.ok(appJs.includes('Gerar pedido para a IA externa') && appJs.includes("FORM_DRAFT_KEY = 'mathlab.form.v1'"), 'ação única explícita e persistência de rascunho de criação');
+});
+
+test('P0.3: stepper único, 7 estados explícitos do retorno da IA, revisão docente unificada e preservação de metadados', () => {
+  assert.ok(!appJs.includes('card steps" id="card-fluxo-ia"'), 'stepper secundário duplicado removido de #card-fluxo-ia');
+  assert.ok(appJs.includes('class="cr-steps" aria-label="Progresso da criação da unidade"'), 'stepper único presente em heroCriar');
+  const states = ['pedido_preparado', 'execucao_externa', 'resposta_recebida', 'validacao_em_andamento', 'material_com_pendencias', 'material_aprovado', 'documento_exportado'];
+  for (const st of states) assert.ok(appJs.includes("'" + st + "'"), 'estado explícito ausente: ' + st);
+  assert.ok(!appJs.includes("'pdf_gerado'"), 'estado genérico documento_exportado substituiu pdf_gerado');
+  assert.ok(appJs.includes('function deriveAiState()') && appJs.includes('function fluxoIaRetornoHtml('), 'máquina de estados e painel unificado implementados');
+  assert.ok(appJs.includes('function revisaoDocenteCardHtml(') && !appJs.includes('meta.teacherReview') && !appJs.includes('data-a="review"'), 'revisão docente unificada em d.revisao (fonte única de verdade, sem meta.teacherReview)');
+  assert.ok(!appJs.includes('Assinatura docente') && appJs.includes('não comprova identidade nem constitui assinatura digital criptográfica'), 'revisão docente não é apresentada como assinatura digital e documenta o limite do hash');
+  assert.ok(appJs.includes('curriculoIds:') && appJs.includes('curriculoVersao:') && appJs.includes('duaDiretrizes:'), 'importação preserva metadados curriculares e DUA 3.0 em m.meta');
+});
+
+/* ---------- Harness leve em memória (vm) para testar comportamento real de js/app.js ---------- */
+function bootAppHarness(opts = {}) {
+  const vm = require('vm');
+  const store = opts.store || new Map();
+  const downloads = [];
+  const printBehavior = opts.printBehavior || (() => true);
+  const makeEl = (tag) => {
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(),
+      style: { cssText: '' },
+      dataset: {},
+      className: '',
+      classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+      textContent: '',
+      innerHTML: '',
+      value: '',
+      checked: false,
+      attributes: {},
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return this.attributes[k] || null; },
+      removeAttribute(k) { delete this.attributes[k]; },
+      addEventListener() {},
+      remove() {},
+      focus() {},
+      scrollIntoView() {},
+      click() {
+        if (this.tagName === 'A' && this.download) downloads.push({ name: this.download, href: this.href });
+      },
+      appendChild(child) {
+        if (child && child.tagName === 'IFRAME') {
+          child.contentWindow = { focus() {}, print: () => printBehavior() };
+          setTimeout(() => { if (typeof child.onload === 'function') child.onload(); }, 5);
+        }
+        return child;
+      },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+    };
+    return el;
+  };
+  const byId = new Map();
+  const ensureId = (id) => { if (!byId.has(id)) byId.set(id, makeEl('div')); return byId.get(id); };
+  ['main', 'view', 'tabs', 'groups', 'groupDesc', 'toast', 'verTop', 'ver', 'themeBtn', 'revisao-estado', 'dirtymark'].forEach(ensureId);
+  const docListeners = {};
+  const document = {
+    documentElement: makeEl('html'),
+    head: makeEl('head'),
+    body: makeEl('body'),
+    createElement: (tag) => makeEl(tag),
+    getElementById: (id) => byId.get(id) || null,
+    querySelector: (sel) => (sel && sel[0] === '#' ? byId.get(sel.slice(1)) || null : null),
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+  };
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  const sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const blobs = new Map();
+  let blobSeq = 0;
+  class FakeBlob {
+    constructor(parts, o) { this.parts = parts; this.type = (o && o.type) || ''; this.textContent = parts.map(String).join(''); }
+  }
+  const URLObj = {
+    createObjectURL: (b) => { const u = 'blob:test-' + (++blobSeq); blobs.set(u, b); return u; },
+    revokeObjectURL: () => {},
+  };
+  const ctx = {
+    console, setTimeout, clearTimeout, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Map, Set, Error,
+    window: null,
+    addEventListener: () => {},
+    matchMedia: () => ({ matches: false }),
+    document,
+    localStorage,
+    sessionStorage,
+    Blob: FakeBlob,
+    URL: URLObj,
+    navigator: { clipboard: { writeText: async () => true } },
+    confirm: () => true,
+    prompt: () => '',
+    MathLabCore: C,
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(appJs, ctx, { filename: 'js/app.js' });
+  return {
+    app: ctx.window.__mathlab,
+    store,
+    downloads,
+    blobs,
+    docListeners,
+    lastDownloadedText() {
+      const last = downloads[downloads.length - 1];
+      return last && blobs.get(last.href) ? blobs.get(last.href).textContent : '';
+    },
+  };
+}
+
+test('P0.3-a: exportação Markdown registra documento_exportado com formato markdown (sem marcar PDF gerado)', () => {
+  const { app, downloads } = bootAppHarness();
+  app.A.demo();
+  app.S.draft.revisao = { aprovado: true, revisadoPor: 'Prof. Alê Barbosa', data: '2026-12-03', hash: C.hashConteudo(app.S.draft) };
+  assert.equal(app.deriveAiState(), 'material_aprovado');
+  app.A.dlmd();
+  assert.equal(downloads.length, 1);
+  assert.ok(downloads[0].name.endsWith('.md'), 'arquivo baixado tem extensão .md');
+  assert.equal(app.deriveAiState(), 'documento_exportado', 'estado final genérico é documento_exportado');
+  assert.equal(app.S.draft.meta.lastExportFormat, 'markdown', 'formato efetivamente exportado é markdown');
+  assert.equal(app.S.draft.meta.lastPdfExportedAt, undefined, 'não deve registrar lastPdfExportedAt em exportação Markdown');
+  assert.ok(!/PDF gerado/i.test(app.exportBadgeText()), 'badge não deve dizer PDF gerado após Baixar Markdown');
+  assert.ok(/Markdown/i.test(app.exportBadgeText()), 'badge informa formato Markdown');
+});
+
+test('P0.3-b: distingue impressão solicitada (window.print) de PDF efetivamente gerado', async () => {
+  let printed = 0;
+  const { app } = bootAppHarness({ printBehavior: () => { printed += 1; return true; } });
+  app.A.demo();
+  app.S.draft.revisao = { aprovado: true, revisadoPor: 'Prof. Alê Barbosa', data: '2026-12-03', hash: C.hashConteudo(app.S.draft) };
+
+  // 1. Fluxo real do navegador via window.print(): registra apenas solicitação de impressão, NÃO PDF salvo
+  const printRes = await app.exportPdf(Promise.resolve('<!doctype html><html><body>OK</body></html>'));
+  assert.equal(printRes.ok, true);
+  assert.equal(printRes.status, 'impressao_solicitada');
+  assert.equal(printRes.pdfConfirmed, false, 'window.print() não comprova salvamento de PDF');
+  assert.equal(printed, 1, 'print() foi invocado exatamente uma vez');
+  assert.ok(app.S.draft.meta.lastPreparedPrintAt, 'registra preparação do documento');
+  assert.ok(app.S.draft.meta.lastPrintRequestedAt, 'registra solicitação de impressão separadamente');
+  assert.equal(app.S.draft.meta.printStatus, 'impressao_solicitada');
+  assert.equal(app.S.draft.meta.lastPdfExportedAt, undefined, 'não deve registrar lastPdfExportedAt sem confirmação real de PDF');
+  assert.equal(app.S.draft.meta.lastExportedAt, undefined, 'não deve registrar documento_exportado via diálogo de impressão');
+  assert.equal(app.deriveAiState(), 'material_aprovado', 'mantém material_aprovado enquanto PDF não for efetivamente confirmado');
+
+  // 2. Mecanismo com geração real e confirmação do arquivo PDF disponibilizado
+  const pdfRes = await app.exportPdf(Promise.resolve('<!doctype html><html><body>OK</body></html>'), {
+    pdfGenerator: async (html) => {
+      assert.ok(html.includes('OK'));
+      return { ok: true, pdfConfirmed: true, fileName: 'aula.pdf' };
+    },
+  });
+  assert.equal(pdfRes.ok, true);
+  assert.equal(pdfRes.status, 'pdf_efetivamente_gerado');
+  assert.equal(pdfRes.pdfConfirmed, true);
+  assert.equal(app.deriveAiState(), 'documento_exportado');
+  assert.equal(app.S.draft.meta.lastExportFormat, 'pdf');
+  assert.equal(app.S.draft.meta.printStatus, 'pdf_efetivamente_gerado');
+  assert.ok(app.S.draft.meta.lastPdfExportedAt, 'lastPdfExportedAt gravado apenas quando PDF é efetivamente confirmado');
+  assert.ok(/PDF gerado/i.test(app.exportBadgeText()), 'badge exibe PDF gerado apenas após confirmação real');
+});
+
+test('P0.3-c: falha ou cancelamento na geração de PDF não registra exportação bem-sucedida', async () => {
+  const { app } = bootAppHarness({ printBehavior: () => { throw new Error('Impressora indisponível'); } });
+  app.A.demo();
+  app.S.draft.revisao = { aprovado: true, revisadoPor: 'Prof. Alê Barbosa', data: '2026-12-03', hash: C.hashConteudo(app.S.draft) };
+  const failRes = await app.exportPdf(Promise.resolve('<html><body>OK</body></html>'));
+  assert.equal(failRes.ok, false);
+  assert.equal(app.deriveAiState(), 'material_aprovado', 'permanece em material_aprovado após falha de PDF');
+  assert.equal(app.S.draft.meta.lastExportedAt, undefined);
+  assert.equal(app.S.draft.meta.lastPdfExportedAt, undefined);
+  assert.ok(/Impressora indisponível/.test(app.S.draft.meta.lastExportError));
+
+  const cancelHarness = bootAppHarness({ printBehavior: () => false });
+  cancelHarness.app.A.demo();
+  cancelHarness.app.S.draft.revisao = { aprovado: true, revisadoPor: 'Prof. Alê Barbosa', data: '2026-12-03', hash: C.hashConteudo(cancelHarness.app.S.draft) };
+  const cancelRes = await cancelHarness.app.exportPdf(Promise.resolve('<html><body>OK</body></html>'));
+  assert.equal(cancelRes.ok, false);
+  assert.equal(cancelRes.cancelled, true);
+  assert.equal(cancelHarness.app.deriveAiState(), 'material_aprovado', 'permanece em material_aprovado quando PDF é cancelado');
+  assert.equal(cancelHarness.app.S.draft.meta.lastExportedAt, undefined);
+});
+
+test('P0.3-d: persistência da revisão docente após salvamento, reabertura e recarga completa da página', () => {
+  const sharedStore = new Map();
+  const h1 = bootAppHarness({ store: sharedStore });
+  h1.app.A.demo();
+  h1.app.S.draft.revisao = {
+    aprovado: true,
+    revisadoPor: 'Prof. Alê Barbosa',
+    data: '2026-12-03',
+    hash: C.hashConteudo(h1.app.S.draft),
+  };
+  h1.app.A.save();
+  const pid = h1.app.S.pid;
+  const mid = h1.app.S.mid;
+
+  // Reabertura na mesma sessão
+  h1.app.S.draft = null;
+  h1.app.A.openmat({ dataset: { p: pid, m: mid } });
+  assert.equal(h1.app.S.draft.revisao.aprovado, true);
+  assert.equal(h1.app.S.draft.revisao.revisadoPor, 'Prof. Alê Barbosa');
+  assert.equal(h1.app.S.draft.revisao.data, '2026-12-03');
+  assert.equal(C.estadoRevisao(h1.app.S.draft).validado, true);
+
+  // Recarga completa da página (nova instância de js/app.js lendo o mesmo localStorage)
+  const h2 = bootAppHarness({ store: sharedStore });
+  h2.app.A.openmat({ dataset: { p: pid, m: mid } });
+  assert.equal(h2.app.S.draft.revisao.aprovado, true, 'revisao.aprovado sobrevive à recarga');
+  assert.equal(h2.app.S.draft.revisao.revisadoPor, 'Prof. Alê Barbosa', 'revisadoPor sobrevive à recarga');
+  assert.equal(h2.app.S.draft.revisao.data, '2026-12-03', 'data da revisão sobrevive à recarga');
+  assert.equal(C.estadoRevisao(h2.app.S.draft).validado, true, 'hash permanece íntegro após recarga');
+});
+
+test('P0.3-e: round-trip de exportação e reimportação JSON preserva d.revisao íntegra e bloqueia auto-aprovação sem hash válido', () => {
+  const h = bootAppHarness();
+  h.app.A.demo();
+  h.app.S.draft.revisao = {
+    aprovado: true,
+    revisadoPor: 'Prof. Alê Barbosa',
+    data: '2026-12-03',
+    hash: C.hashConteudo(h.app.S.draft),
+  };
+  h.app.A.dljson();
+  const exportedJson = h.lastDownloadedText();
+  assert.ok(exportedJson.includes('Prof. Alê Barbosa'), 'JSON exportado inclui revisadoPor');
+
+  // Reimportação do JSON exportado pelo MathLab (round-trip)
+  h.app.S.form.pasted = exportedJson;
+  h.app.A.importjson();
+  assert.equal(h.app.S.draft.revisao.aprovado, true, 'revisao.aprovado preservada no round-trip JSON íntegro');
+  assert.equal(h.app.S.draft.revisao.revisadoPor, 'Prof. Alê Barbosa');
+  assert.equal(h.app.S.draft.revisao.data, '2026-12-03');
+  assert.equal(C.estadoRevisao(h.app.S.draft).validado, true);
+
+  // JSON de IA tentando auto-aprovar sem hash íntegro deve ser bloqueado
+  const forged = JSON.parse(exportedJson);
+  forged.revisao = { aprovado: true, revisadoPor: 'IA Externa', data: '2026-12-03', hash: '00000000' };
+  h.app.S.form.pasted = JSON.stringify(forged);
+  h.app.A.importjson();
+  assert.equal(h.app.S.draft.revisao.aprovado, false, 'auto-aprovação sem hash íntegro é rejeitada');
+  assert.equal(C.estadoRevisao(h.app.S.draft).validado, false);
+});
+
+test('P0.3-f: nova execução da auditoria preserva revisão existente e nunca auto-aprova material não validado', () => {
+  const h = bootAppHarness();
+  h.app.A.demo();
+  // Antes da revisão docente: auditoria automática não aprova revisão docente
+  assert.equal(h.app.S.draft.revisao.aprovado, false);
+  h.app.A.auditagain();
+  assert.equal(h.app.S.draft.revisao.aprovado, false, 'auditoria técnica nunca marca revisao.aprovado = true');
+  assert.equal(C.estadoRevisao(h.app.S.draft).validado, false);
+
+  // Depois da revisão docente: nova auditoria preserva integralmente d.revisao
+  h.app.S.draft.revisao = {
+    aprovado: true,
+    revisadoPor: 'Prof. Alê Barbosa',
+    data: '2026-12-03',
+    hash: C.hashConteudo(h.app.S.draft),
+  };
+  h.app.A.auditagain();
+  assert.equal(h.app.S.draft.revisao.aprovado, true);
+  assert.equal(h.app.S.draft.revisao.revisadoPor, 'Prof. Alê Barbosa');
+  assert.equal(h.app.S.draft.revisao.data, '2026-12-03');
+  assert.equal(C.estadoRevisao(h.app.S.draft).validado, true);
+});
+
+test('P0.3-g: transição entre execução externa e resposta recebida mantém execucao_externa sem voltar a pedido_preparado', async () => {
+  const h = bootAppHarness();
+  h.app.S.form.discipline = 'Matemática';
+  h.app.S.form.level = '7º ano EF';
+  h.app.S.form.topic = 'Equações do 1º grau';
+  await h.app.A.copyreq();
+  assert.equal(h.app.deriveAiState(), 'pedido_preparado');
+
+  h.app.A.gotoexternal();
+  assert.equal(h.app.deriveAiState(), 'execucao_externa');
+
+  // Ir para o passo 3 com campo ainda vazio NÃO deve regredir para pedido_preparado
+  h.app.S.form.pasted = '';
+  h.app.A.gotostep3();
+  assert.equal(h.app.deriveAiState(), 'execucao_externa', 'campo vazio após execução externa permanece em execucao_externa');
+
+  // Ao receber texto no campo de resposta, transita para resposta_recebida
+  h.app.S.form.pasted = '{"schema":"mathlab.material/2","title":"Teste","blocks":[]}';
+  assert.equal(h.app.deriveAiState(), 'resposta_recebida');
+
+  // Se o usuário limpar temporariamente o campo antes de colar novamente, permanece em execucao_externa
+  h.app.S.form.pasted = '   ';
+  assert.equal(h.app.deriveAiState(), 'execucao_externa', 'ausência temporária de texto não regride para pedido_preparado');
+});
+
+test('P0.4: workflow GitHub Pages inclui manifest.json e build standalone é autocontido e consistente', () => {
+  const pagesYml = fs.readFileSync(path.join(root, '.github', 'workflows', 'pages.yml'), 'utf8');
+  assert.ok(pagesYml.includes('npm run build'), 'workflow executa npm run build');
+  assert.ok(pagesYml.indexOf('npm run build') < pagesYml.indexOf('npm test'), 'workflow executa npm run build antes de npm test');
+  assert.ok(pagesYml.includes('node tools/audit-a11y.js') && pagesYml.indexOf('npm test') < pagesYml.indexOf('node tools/audit-a11y.js'), 'workflow executa auditoria de acessibilidade após npm test');
+  assert.ok(pagesYml.includes('manifest.json') && pagesYml.includes('test -f _site/manifest.json'), 'workflow copia e valida _site/manifest.json');
+  assert.ok(pagesYml.includes('test -f _site/assets/logo-mathlab-selo.jpg'), 'workflow valida selo do cabeçalho');
+  assert.ok(pagesYml.includes('test -f _site/assets/vendor/katex/katex.min.css') && pagesYml.includes('test -f _site/assets/vendor/katex/katex.min.js'), 'workflow valida KaTeX local');
+  assert.ok(pagesYml.includes('test -f _site/dist/mathlab-standalone.html'), 'workflow valida standalone');
+
+  const standalonePath = path.join(root, 'dist', 'mathlab-standalone.html');
+  assert.ok(fs.existsSync(standalonePath), 'dist/mathlab-standalone.html existe');
+  const standalone = fs.readFileSync(standalonePath, 'utf8');
+  const standaloneHead = standalone.slice(0, standalone.indexOf('</head>'));
+  const standaloneMarkup = standalone.slice(0, standalone.indexOf('<main '));
+  assert.ok(!/<script\s+src="/i.test(standalone), 'standalone não possui <script src= externo');
+  assert.ok(!/<link\s+rel="stylesheet"\s+href="/i.test(standaloneHead), 'head do standalone não possui <link rel="stylesheet" href= externo');
+  assert.ok(!standalone.includes('../assets/fontes/'), 'nenhum caminho relativo ../assets/fontes/ restante no CSS do standalone');
+  assert.ok(!standaloneMarkup.includes('assets/logo-mathlab-selo.jpg'), 'logo do cabeçalho e favicon embutidos em data URI no standalone');
+  assert.ok(!standalone.includes('fonts.googleapis.com') && !standalone.includes('fonts.gstatic.com'), 'zero dependências externas de fontes');
+  assert.ok(standalone.includes('data:image/jpeg;base64,') && standalone.includes('data:font/woff2;base64,'), 'imagens e fontes woff2 embutidas');
+  assert.ok(standalone.includes('window.MATHLAB_INLINE_FONTS=') && standalone.includes('window.MATHLAB_MANIFEST='), 'fontes de exportação e manifesto embutidos no standalone');
+  const manifestObj = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  assert.ok(standalone.includes('"motor":"' + manifestObj.motor + '"') && standalone.includes('"pacote":"' + manifestObj.pacote + '"'), 'manifesto embutido bate com manifest.json');
+  ['MathLabCurriculumData', 'MathLabDUA', 'cr-grp-1', 'cr-grp-4', 'documento_exportado', 'markPrintRequested', 'revisaoDocenteCardHtml'].forEach((tok) => {
+    assert.ok(standalone.includes(tok), 'standalone inclui ' + tok);
+  });
+
+  // Execução 100% offline dos scripts inline do standalone (zero chamadas de rede)
+  const vm = require('vm');
+  const scripts = [...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(scripts.length >= 20, 'todos os módulos embutidos no standalone');
+  const store = new Map();
+  const makeEl = (tag) => ({
+    tagName: String(tag || 'div').toUpperCase(), style: { cssText: '' }, dataset: {}, className: '',
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    textContent: '', innerHTML: '', value: '', checked: false, attributes: {},
+    setAttribute(k, v) { this.attributes[k] = String(v); }, getAttribute(k) { return this.attributes[k] || null; },
+    removeAttribute(k) { delete this.attributes[k]; }, addEventListener() {}, remove() {}, focus() {}, scrollIntoView() {},
+    click() {}, appendChild(c) { return c; }, querySelector() { return null; }, querySelectorAll() { return []; },
+  });
+  const byId = new Map();
+  ['main', 'view', 'tabs', 'groups', 'groupDesc', 'toast', 'verTop', 'ver', 'themeBtn', 'revisao-estado', 'dirtymark'].forEach((id) => byId.set(id, makeEl('div')));
+  let fetchCalls = 0;
+  const ctx = {
+    console, setTimeout, clearTimeout, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Map, Set, Error,
+    URL: { createObjectURL: () => 'blob:offline', revokeObjectURL: () => {} },
+    Blob: class { constructor(p, o) { this.p = p; this.o = o; } },
+    navigator: { clipboard: { writeText: async () => true } },
+    confirm: () => true, prompt: () => '', addEventListener: () => {}, matchMedia: () => ({ matches: false }),
+    fetch: () => { fetchCalls += 1; throw new Error('offline'); },
+    document: {
+      documentElement: makeEl('html'), head: makeEl('head'), body: makeEl('body'), createElement: makeEl,
+      getElementById: (id) => byId.get(id) || null,
+      querySelector: (s) => (s && s[0] === '#' ? byId.get(s.slice(1)) || null : null),
+      querySelectorAll: () => [], addEventListener: () => {},
+    },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  };
+  ctx.window = ctx; ctx.self = ctx;
+  vm.createContext(ctx);
+  scripts.forEach((code, i) => vm.runInContext(code, ctx, { filename: 'standalone-' + i + '.js' }));
+  assert.equal(fetchCalls, 0, 'standalone não realiza fetch() de rede na inicialização offline');
+  assert.equal(byId.get('verTop').textContent, 'motor v' + manifestObj.motor);
+  assert.ok(byId.get('ver').textContent.includes('pacote ' + manifestObj.pacote));
+  assert.equal(ctx.window.MathLabCurriculumData.curriculum.objetivos.length, 69, '69 objetivos SP 2027 carregados no standalone');
+  assert.ok(ctx.window.MathLabDUA, 'diretrizes DUA 3.0 carregadas no standalone');
+  const stApp = ctx.window.__mathlab;
+  stApp.A.demo();
+  stApp.S.draft.revisao = { aprovado: true, revisadoPor: 'Prof. Alê Barbosa', data: '2026-12-03', hash: ctx.window.MathLabCore.hashConteudo(stApp.S.draft) };
+  stApp.A.auditagain();
+  assert.equal(ctx.window.MathLabCore.estadoRevisao(stApp.S.draft).validado, true);
+  stApp.A.dlmd();
+  assert.equal(stApp.deriveAiState(), 'documento_exportado');
+  assert.equal(stApp.S.draft.meta.lastExportFormat, 'markdown');
+});

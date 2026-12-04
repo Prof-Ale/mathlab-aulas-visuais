@@ -4,6 +4,7 @@
   const C = window.MathLabCore, esc = C.esc, D = window.MathLabDominios || null, LV = window.MathLabLivro || null, FT = window.MathLabFontes || null;
   const KEY = 'mathlab.lib.v2';
   const AUTOSAVE_KEY = 'mathlab.autosave.v1';
+  const FORM_DRAFT_KEY = 'mathlab.form.v1';
   const $ = (s, r) => (r || document).querySelector(s);
 
   /* ---------- armazenamento + telemetria de cota e backup (F-06) ---------- */
@@ -44,13 +45,32 @@
     } catch (e) { return null; }
   }
   function clearAutosave() { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignora */ } }
+  const FORM_DEFAULTS = { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', aiState: '', externalConfirmed: false, domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' }, currAno: '', currBim: '', currBusca: '', currObjIds: [], currCustom: { documento: '', habilidades: '', codigos: '', fonte: '' }, duaDiretrizes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], duaNotas: '' };
+  function loadFormDraft() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FORM_DRAFT_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        const merged = Object.assign({}, FORM_DEFAULTS, raw);
+        merged.currCustom = Object.assign({}, FORM_DEFAULTS.currCustom, raw.currCustom || {});
+        merged.srcDraft = Object.assign({}, FORM_DEFAULTS.srcDraft, raw.srcDraft || {});
+        if (!Array.isArray(merged.currObjIds)) merged.currObjIds = [];
+        if (!Array.isArray(merged.duaDiretrizes) || !merged.duaDiretrizes.length) merged.duaDiretrizes = FORM_DEFAULTS.duaDiretrizes.slice();
+        merged.inclusivo = true;
+        return merged;
+      }
+    } catch (e) { /* ignora */ }
+    return C.clone(FORM_DEFAULTS);
+  }
+  function saveFormDraft() {
+    try { localStorage.setItem(FORM_DRAFT_KEY, JSON.stringify(S.form)); } catch (e) { /* ignora */ }
+  }
 
-  const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, libQuery: '', showPrev: false, showVers: false, showArch: false,
+  const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, aiBusy: false, importError: null, libQuery: '', showPrev: false, showVers: false, showArch: false,
     curriculumFilter: { segmento: '', bimestre: '', busca: '' },
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
     apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
-    form: { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' } }, vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
+    form: loadFormDraft(), vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
   /* ---------- modelo: projetos > materiais > versões ---------- */
   const proj = (id) => lib.projects.find((p) => p.id === (id || S.pid));
@@ -120,9 +140,51 @@
     try { await navigator.clipboard.writeText(text); return true; }
     catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) { /* ignora */ } t.remove(); return ok; }
   }
-  function printHTML(html) {
-    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
-    f.onload = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 3000); }, 300); f.srcdoc = html;
+  function printHTML(html, opts) {
+    return new Promise((resolve) => {
+      if (!html || !String(html).trim()) {
+        resolve({ ok: false, error: 'Conteúdo vazio para geração de PDF.' });
+        return;
+      }
+      if (opts && opts.signal && opts.signal.aborted) {
+        resolve({ ok: false, cancelled: true, error: 'Geração de PDF cancelada.' });
+        return;
+      }
+      let settled = false;
+      const done = (res) => { if (!settled) { settled = true; resolve(res); } };
+      try {
+        const f = document.createElement('iframe');
+        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+        f.onerror = () => { try { f.remove(); } catch (_) { /* ignora */ } done({ ok: false, error: 'Falha ao carregar o documento para impressão/PDF.' }); };
+        f.onload = () => setTimeout(() => {
+          try {
+            const win = f.contentWindow;
+            if (!win || typeof win.print !== 'function') throw new Error('Impressão/PDF indisponível neste navegador.');
+            if (opts && opts.signal && opts.signal.aborted) {
+              try { f.remove(); } catch (_) { /* ignora */ }
+              done({ ok: false, cancelled: true, error: 'Geração de PDF cancelada.' });
+              return;
+            }
+            win.focus();
+            const r = win.print();
+            if (r === false) {
+              try { f.remove(); } catch (_) { /* ignora */ }
+              done({ ok: false, cancelled: true, error: 'Geração de PDF cancelada.' });
+              return;
+            }
+            setTimeout(() => { try { f.remove(); } catch (_) { /* ignora */ } }, 3000);
+            done({ ok: true, mode: 'print_dialog', pdfConfirmed: false });
+          } catch (e) {
+            try { f.remove(); } catch (_) { /* ignora */ }
+            done({ ok: false, error: (e && e.message) || 'Falha ao gerar PDF.' });
+          }
+        }, 300);
+        document.body.appendChild(f);
+        f.srcdoc = html;
+      } catch (e) {
+        done({ ok: false, error: (e && e.message) || 'Falha ao preparar impressão/PDF.' });
+      }
+    });
   }
   const assetCache = {};
   async function fetchDataUri(path) {
@@ -447,11 +509,11 @@
   }
   function videoCardHtml(a) {
     const v = a.vid; const res = v.res;
-    const seg = (c, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    const seg = (c, val, itens, lblId) => '<div class="seg" role="radiogroup"' + (lblId ? ' aria-labelledby="' + lblId + '"' : '') + '>' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
     let h = '<div class="card" id="vid-card" tabindex="-1"><h2>Gerar pacote de roteiro para o estúdio de vídeo</h2><p class="muted">O MathLab gera e confere o roteiro (30 a 45 s) e empacota os arquivos em <code>.zip</code>. <b>O vídeo (MP4) não é renderizado aqui:</b> ele é montado no <a href="https://github.com/Prof-Ale/studio-animacao-2d" target="_blank" rel="noopener noreferrer">Estúdio Animação 2D</a>.</p>' +
       '<ol class="muted" style="margin:6px 0 12px 18px;padding:0"><li>Copie o pedido e cole na sua IA (ChatGPT, Gemini ou Claude) para gerar o JSON do roteiro.</li><li>Cole o JSON abaixo para o MathLab conferir narração e rastreio dos fatos no material.</li><li>Baixe o pacote <code>.zip</code> (com <code>LEIA-ME.txt</code>) e descompacte no Estúdio Animação 2D para criar as cenas e renderizar o vídeo.</li></ol>' +
-      '<label>Duração</label>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']]) +
-      '<label>Personagem Prof. Alê</label>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']]) +
+      '<span id="vid-dur-lbl" class="field-label">Duração</span>' + seg('palavras', v.palavras, [[90, 'Curto', 'cerca de 30 s'], [115, 'Padrão', 'cerca de 38 s'], [135, 'Longo', 'cerca de 45 s']], 'vid-dur-lbl') +
+      '<span id="vid-av-lbl" class="field-label">Personagem Prof. Alê</span>' + seg('avatar', v.avatar, [['sim', 'Usar avatar', 'Pose escolhida por frase'], ['nao', 'Sem personagem', 'Só cenas e texto']], 'vid-av-lbl') +
       '<div class="btns"><button class="b gold" data-a="vidpedido">1. Copiar pedido para a IA</button></div>' +
       '<label for="vid-txt">2. Cole aqui o JSON que a IA devolveu</label><textarea id="vid-txt" data-vid="txt" rows="8" placeholder="{&quot;schema&quot;:&quot;mathlab.video/2&quot;, ...}">' + esc(v.txt) + '</textarea>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:auto" data-a="vidlivre"' + (v.livre ? ' checked' : '') + '> Permitir roteiro sem rastreio (não recomendado)</label>' +
@@ -623,25 +685,269 @@
       '<div class="calib-cell"><b>Exemplos</b>' + esc(cal.exemplos) + '</div>' +
       '<div class="calib-cell"><b>Complexidade das atividades</b>' + esc(cal.atividades) + '</div></div>';
   }
+  /* ---------- Máquina de 7 estados explícitos do retorno da IA + Stepper único ---------- */
+  const EXPORT_FORMAT_LABELS = {
+    pdf: 'PDF',
+    markdown: 'Markdown (.md)',
+    json: 'JSON (.json)',
+    'html-apostila': 'Apostila HTML',
+    'html-visual': 'Apostila visual HTML',
+    html: 'HTML',
+    'slides-html': 'Slides HTML',
+    pptx: 'PowerPoint (.pptx)',
+    'banco-json': 'Banco de questões (.json)',
+    'lista-html': 'Lista de exercícios (.html)',
+  };
+  function exportFormatLabel(fmt) {
+    return EXPORT_FORMAT_LABELS[fmt] || (fmt ? String(fmt) : 'Documento');
+  }
+  const AI_STATES = [
+    { id: 'pedido_preparado', label: 'Pedido preparado', icon: '📋', stage: 2, tone: 'ok', desc: 'Pedido gerado e salvo localmente. Revise ou copie para a ferramenta de IA escolhida.' },
+    { id: 'execucao_externa', label: 'Execução externa', icon: '↗️', stage: 2, tone: 'warn', desc: 'A geração acontece fora do MathLab (ChatGPT, Gemini ou Claude). Retorne com o JSON completo.' },
+    { id: 'resposta_recebida', label: 'Resposta recebida', icon: '📥', stage: 3, tone: 'ok', desc: 'Arquivo ou texto recebido no campo abaixo. Ainda não foi validado nem aprovado.' },
+    { id: 'validacao_em_andamento', label: 'Validação em andamento', icon: '⏳', stage: 3, tone: 'warn', desc: 'Verificando estrutura JSON, contrato, critérios pedagógicos e integridade.' },
+    { id: 'material_com_pendencias', label: 'Material com pendências', icon: '⚠️', stage: 3, tone: 'bad', desc: 'Há erros ou pendências que exigem correção antes da aprovação. Nenhum conteúdo foi descartado.' },
+    { id: 'material_aprovado', label: 'Material aprovado', icon: '✅', stage: 4, tone: 'ok', desc: 'Sem falhas graves e validado explicitamente pelo professor (nome, data e hash íntegro).' },
+    { id: 'documento_exportado', label: 'Documento exportado', icon: '📄', stage: 4, tone: 'ok', desc: 'Documento exportado com sucesso a partir da versão atual, com formato e rastreabilidade registrados.' },
+  ];
+  function deriveAiState() {
+    if (S.aiBusy) return 'validacao_em_andamento';
+    if (S.importError) return 'material_com_pendencias';
+    if (S.draft && !S.isPreviewExample) {
+      const rv = C.estadoRevisao(S.draft);
+      if (S.draft.meta && S.draft.meta.lastExportedAt) return 'documento_exportado';
+      if (rv.validado) return 'material_aprovado';
+      const probs = C.problemasParaReparo(S.draft, avisosAtuais());
+      if (probs.length) return 'material_com_pendencias';
+      return 'resposta_recebida';
+    }
+    if (String(S.form.pasted || '').trim()) return 'resposta_recebida';
+    if ((S.form.aiState === 'execucao_externa' || S.form.externalConfirmed) && S.form.lastPedido) return 'execucao_externa';
+    if (S.form.lastPedido) return 'pedido_preparado';
+    return '';
+  }
+  function exportBadgeText() {
+    const meta = S.draft && S.draft.meta;
+    if (!meta || !meta.lastExportedAt) return 'Documento exportado';
+    if (meta.lastExportFormat === 'pdf' && meta.lastPdfExportedAt) return 'Documento exportado · PDF gerado';
+    return 'Documento exportado · ' + exportFormatLabel(meta.lastExportFormat);
+  }
   function heroCriar() {
-    const st = S.flowStep || 1;
-    const passo = (n, t, sub) => '<li class="' + (st === n ? 'now' : st > n ? 'done' : '') + '"><span class="n">' + (st > n ? '✓' : n) + '</span><span><strong>' + t + '</strong><small>' + (st === n ? 'Você está aqui' : sub) + '</small></span></li>';
-    return '<ol class="cr-steps">' + passo(1, 'Descrever a aula', 'Quatro campos') + passo(2, 'Gerar na IA', 'ChatGPT, Gemini ou Claude') + passo(3, 'Importar e revisar', 'Depois do passo 2') + '</ol>';
+    const aiId = deriveAiState();
+    const aiObj = AI_STATES.find((x) => x.id === aiId);
+    const st = aiObj ? aiObj.stage : 1;
+    const activeLabel = aiId === 'documento_exportado' ? exportBadgeText() : (aiObj ? aiObj.label : 'Você está aqui');
+    const passo = (n, t, sub) => '<li class="' + (st === n ? 'now' : st > n ? 'done' : '') + '"' + (st === n ? ' aria-current="step"' : '') + '><span class="n">' + (st > n ? '✓' : n) + '</span><span><strong>' + t + '</strong><small>' + (st === n ? activeLabel : sub) + '</small></span></li>';
+    return '<ol class="cr-steps" aria-label="Progresso da criação da unidade">' +
+      passo(1, 'Configurar unidade', '4 grupos progressivos') +
+      passo(2, 'Gerar na IA externa', 'ChatGPT, Gemini ou Claude') +
+      passo(3, 'Retorno e validação', 'Upload ou colagem JSON') +
+      passo(4, 'Revisar e documentos', 'Revisão docente e exportação') + '</ol>';
+  }
+  function fluxoIaRetornoHtml(f) {
+    const aiId = deriveAiState();
+    const aiObj = AI_STATES.find((x) => x.id === aiId) || null;
+    const curIdx = aiObj ? AI_STATES.indexOf(aiObj) : -1;
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    const track = '<ol class="ai-state-track" aria-label="Estados do fluxo com IA externa">' + AI_STATES.map((st, idx) => {
+      let cls = '';
+      if (st.id === aiId) cls = st.id === 'material_com_pendencias' ? 'err' : 'now';
+      else if (curIdx > idx && st.id !== 'material_com_pendencias') cls = 'done';
+      return '<li class="' + cls + '"' + (st.id === aiId ? ' aria-current="step"' : '') + '><span>' + st.icon + '</span> ' + esc(st.label) + '</li>';
+    }).join('') + '</ol>';
+    const statusLabel = aiId === 'documento_exportado' ? exportBadgeText() : (aiObj ? aiObj.label : '');
+    const statusPill = aiObj
+      ? '<span class="pill ' + (aiObj.tone === 'bad' ? 'bad' : aiObj.tone === 'warn' ? 'warn' : 'ok') + '" id="aiStateBadge">' + aiObj.icon + ' ' + esc(statusLabel) + '</span>'
+      : '<span class="pill" id="aiStateBadge">Aguardando geração do pedido</span>';
+    const verMeta = '<p class="muted" style="margin:4px 0 0;font-size:.82rem">Contrato: <code>' + esc(C.SCHEMA) + '</code>' + (hasStructuredCurriculum(f.discipline) && curr ? ' · Cadastro curricular: <code>' + esc(curr.versaoCurricular || curr.versao) + '</code>' : '') + '</p>';
+    const pedidoHtml = f.lastPedido
+      ? '<div class="ai-panel"><h4>Pedido preparado (' + f.lastPedido.length + ' caracteres)</h4><div class="btns"><button class="b ghost sm" type="button" data-a="copyreq">📋 Copiar pedido novamente</button>' + (aiId === 'pedido_preparado' ? '<button class="b sm" type="button" data-a="gotoexternal">Confirmar ida para IA externa →</button>' : '') + '</div><details class="pedido-box"' + (aiId === 'pedido_preparado' ? ' open' : '') + '><summary>Ver rascunho completo do pedido salvo</summary><pre>' + esc(f.lastPedido) + '</pre></details></div>'
+      : '';
+    const extHtml = '<div class="ai-panel"><h4>Execução na IA externa (fora do MathLab)</h4><p class="muted" style="margin:0 0 8px">A geração do texto ocorre na ferramenta externa que você escolher. Cole o pedido copiado e traga de volta o bloco JSON completo.</p>' +
+      '<div class="ext-links"><a class="b ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT ↗</a><a class="b ghost sm" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><a class="b ghost sm" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Abrir Claude ↗</a><button class="b sm" type="button" data-a="gotostep3">Já copiei o JSON, entregar resposta ↓</button></div></div>';
+    const busyHtml = S.aiBusy ? '<div class="ai-busy" role="status" aria-live="polite">⏳ Validando JSON, estrutura pedagógica e metadados…</div>' : '';
+    const errHtml = S.importError
+      ? '<div id="importFeedback" class="import-error" role="alert"><b>Material com pendências — não foi possível importar</b><p>' + esc(S.importError) + '</p><p class="muted">Seu conteúdo, os objetivos curriculares e as configurações acima foram preservados. Corrija ou peça à IA externa para reenviar o JSON completo.</p><div class="btns"><button class="b ghost sm" type="button" data-a="copyimporterror">Copiar instrução de correção para a IA</button><button class="b ghost sm" type="button" data-a="clearimporterror">Fechar aviso</button></div></div>'
+      : '';
+    const expInfo = S.draft && S.draft.meta && S.draft.meta.lastExportedAt
+      ? ' · Exportado em ' + esc(fmt(S.draft.meta.lastExportedAt)) + ' (' + esc(exportFormatLabel(S.draft.meta.lastExportFormat)) + ')'
+      : '';
+    const printInfo = S.draft && S.draft.meta && S.draft.meta.lastPrintRequestedAt
+      ? ' · Impressão solicitada em ' + esc(fmt(S.draft.meta.lastPrintRequestedAt)) + ' (o navegador não confirma se o PDF foi salvo)'
+      : '';
+    const expErr = S.draft && S.draft.meta && S.draft.meta.lastExportError
+      ? '<div class="find warn" role="alert">Última tentativa de exportação não concluída: ' + esc(S.draft.meta.lastExportError) + '</div>'
+      : '';
+    const draftBanner = (S.draft && !S.isPreviewExample)
+      ? '<div class="ai-panel"><h4>Material ativo: “' + esc(S.draft.title) + '”</h4><p class="muted" style="margin:0 0 8px">' + esc(C.estadoRevisao(S.draft).texto) + expInfo + printInfo + '</p>' + expErr + '<div class="btns"><button class="b gold sm" type="button" data-a="tab" data-t="editor">Abrir no Editor</button><button class="b ghost sm" type="button" data-a="tab" data-t="auditoria">Abrir Auditoria e Revisão</button><button class="b ghost sm" type="button" data-a="tab" data-t="exportar">Documentos / Exportar</button></div></div>'
+      : '';
+    const retHtml = '<div class="ai-panel"><h4>Retorno do JSON e validação</h4>' +
+      '<div class="dropzone" id="importDropzone"><p class="muted" style="margin:0 0 8px">Arraste um arquivo <code>.json</code> (até 5 MB) aqui ou selecione do seu dispositivo (mesma validação e avisos da colagem).</p><label class="b ghost sm" style="display:inline-flex;margin:0;cursor:pointer">📂 Escolher arquivo .json<input type="file" accept=".json,application/json" data-a="importfile" style="display:none"></label></div>' +
+      '<label for="cr-pasted">Resposta JSON devolvida pela IA</label><textarea id="cr-pasted" data-form="pasted" rows="6"' + (S.importError ? ' aria-invalid="true" aria-describedby="importFeedback"' : '') + ' placeholder="Ou cole aqui a resposta completa devolvida pela IA…">' + esc(f.pasted) + '</textarea>' +
+      busyHtml + errHtml +
+      '<div class="btns"><button class="b" type="button" data-a="importjson"' + (S.aiBusy ? ' disabled aria-busy="true"' : '') + '>' + (S.aiBusy ? '⏳ Validando…' : 'Validar e importar material') + '</button></div></div>';
+    return '<section class="card ai-flow-card" id="card-fluxo-ia" aria-labelledby="ai-flow-title">' +
+      '<div class="ai-state-head"><div><h3 id="ai-flow-title" style="margin:0">Retorno e validação da IA externa</h3>' + verMeta + '</div>' + statusPill + '</div>' +
+      '<p class="muted" style="margin:0 0 6px">' + esc(aiObj ? aiObj.desc : 'Preencha os grupos acima e clique em "Gerar pedido para a IA externa" para iniciar o ciclo.') + '</p>' +
+      track + pedidoHtml + extHtml + retHtml + draftBanner + '</section>';
   }
   function estiloHtml(f) {
-    const seg = (campo, val, itens) => '<div class="seg" role="radiogroup">' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (val === x[0]) + '" class="' + (val === x[0] ? 'on' : '') + '" data-a="crset" data-c="' + campo + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
-    return '<div class="cr-estilo"><label>Estilo da apostila</label>' +
-      seg('estilo', f.estilo || 'equilibrado', [['ludico', 'Lúdico', 'Exemplos concretos do dia a dia'], ['equilibrado', 'Equilibrado', 'Claro e correto'], ['academico', 'Acadêmico', 'Técnico e profissional']]) +
-      '<div class="cr-estilo-linha"><label class="chk"><input type="checkbox" style="width:auto" data-a="crinclusivo"' + (f.inclusivo !== false ? ' checked' : '') + '> Inclusiva (DUA) nos exercícios</label>' +
-      '<div><label>Personagem Prof. Alê</label>' + seg('personagem', f.personagem || 'nao', [['sim', 'Usar avatar', 'Falas e capa com o personagem'], ['nao', 'Sem personagem', 'Visual limpo']]) + '</div></div></div>';
+    const seg = (campo, val, itens, lblId) => '<div class="seg" role="radiogroup"' + (lblId ? ' aria-labelledby="' + lblId + '"' : '') + '>' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (val === x[0]) + '" class="' + (val === x[0] ? 'on' : '') + '" data-a="crset" data-c="' + campo + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
+    return '<div class="cr-estilo"><span id="cr-estilo-lbl" class="field-label">Estilo da apostila</span>' +
+      seg('estilo', f.estilo || 'equilibrado', [['ludico', 'Lúdico', 'Exemplos concretos do dia a dia'], ['equilibrado', 'Equilibrado', 'Claro e rigoroso'], ['academico', 'Acadêmico', 'Técnico e formal']], 'cr-estilo-lbl') +
+      '<div class="cr-estilo-linha"><div><span id="cr-pers-lbl" class="field-label">Personagem Prof. Alê</span>' +
+      seg('personagem', f.personagem || 'nao', [['sim', 'Usar avatar', 'Caixa do autor, infográfico e balões (sem avatar na Capa Clean)'], ['nao', 'Sem personagem', 'Visual editorial limpo']], 'cr-pers-lbl') + '</div></div></div>';
+  }
+  const CURR_YEARS = [[6, '6º ano EF'], [7, '7º ano EF'], [8, '8º ano EF'], [9, '9º ano EF'], [10, '1ª série EM'], [11, '2ª série EM'], [12, '3ª série EM']];
+  function hasStructuredCurriculum(disc) {
+    const norm = String(disc || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return !!(window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum && /matem/.test(norm));
+  }
+  function selectedCurriculumObjs(f) {
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    if (!curr || !Array.isArray(f.currObjIds) || !f.currObjIds.length) return [];
+    const byId = new Map(curr.objetivos.map((o) => [o.id, o]));
+    return f.currObjIds.map((id) => byId.get(id)).filter(Boolean);
+  }
+  function currBaseHtml(f) {
+    const structured = hasStructuredCurriculum(f.discipline);
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    if (structured && curr) {
+      const anoSel = f.currAno || String(C.anoDoNivel(f.level) || '');
+      const bimSel = String(f.currBim || '');
+      const q = String(f.currBusca || '').trim().toLocaleLowerCase('pt-BR');
+      const objs = curr.objetivos.filter((o) => {
+        if (anoSel && String(o.ano) !== String(anoSel)) return false;
+        if (bimSel && !(o.bimestres || [o.bimestre]).includes(Number(bimSel))) return false;
+        if (!q) return true;
+        return [o.id, o.localizador, o.descricao, ...(o.bnccCodigos || [])].join(' ').toLocaleLowerCase('pt-BR').includes(q);
+      });
+      const selObjs = selectedCurriculumObjs(f);
+      const customNote = (f.currCustom && (f.currCustom.documento || f.currCustom.codigos || f.currCustom.habilidades))
+        ? '<p class="muted" style="margin:6px 0 0">Seus dados curriculares de outra disciplina continuam preservados caso você troque a disciplina novamente.</p>' : '';
+      return '<div class="cr-curr-box">' +
+        '<div class="ae-heading"><span class="pill ok">Cadastro estruturado ativo</span><span class="pill">' + esc(curr.versaoCurricular || curr.versao) + '</span><span class="pill">Versão ' + esc(curr.versao) + '</span></div>' +
+        '<p class="muted" style="margin:6px 0">Selecione os objetivos oficiais do Currículo Priorizado SP 2027. Os estados de rastreabilidade do crosswalk são preservados sem conversão automática.</p>' +
+        '<div class="row">' +
+          '<div><label for="cr-curr-ano">Segmento / Ano ou série</label><select id="cr-curr-ano" data-cur-form="currAno"><option value="">Todos os segmentos</option>' + CURR_YEARS.map(([y, l]) => '<option value="' + y + '"' + (String(anoSel) === String(y) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></div>' +
+          '<div><label for="cr-curr-bim">Bimestre</label><select id="cr-curr-bim" data-cur-form="currBim"><option value="">Todos os bimestres</option>' + [1, 2, 3, 4].map((b) => '<option value="' + b + '"' + (bimSel === String(b) ? ' selected' : '') + '>' + b + 'º bimestre</option>').join('') + '</select></div>' +
+          '<div><label for="cr-curr-busca">Filtrar objetivo ou BNCC</label><input id="cr-curr-busca" type="search" data-cur-form="currBusca" value="' + esc(f.currBusca || '') + '" placeholder="Ex.: EF07MA18, frações, OBJ-021"></div>' +
+        '</div>' +
+        (selObjs.length ? '<div class="cr-sel-chips" aria-label="Objetivos selecionados">' + selObjs.map((o) => '<span class="cr-chip"><span>' + esc(o.id) + ' · ' + esc((o.bnccCodigos || []).join(', ') || 'sem BNCC') + ' (' + esc(o.evidenciasBaselineMathLab.status) + ')</span><button type="button" data-a="crae_rm" data-id="' + esc(o.id) + '" aria-label="Remover objetivo ' + esc(o.id) + '">✕</button></span>').join('') + '</div>' : '<p class="muted" style="margin:8px 0 0">Nenhum objetivo selecionado ainda. Marque abaixo os objetivos desta unidade.</p>') +
+        '<div class="cr-curr-list" role="region" aria-label="Objetivos do Currículo Priorizado 2027">' +
+          (objs.length ? objs.slice(0, 20).map((o) => {
+            const on = (f.currObjIds || []).includes(o.id);
+            const st = o.evidenciasBaselineMathLab && o.evidenciasBaselineMathLab.status ? o.evidenciasBaselineMathLab.status : 'PENDENTE';
+            const stCl = st === 'COBERTO' ? 'ok' : st === 'NÃO COBERTO' ? 'bad' : 'warn';
+            return '<label class="cr-ae-opt' + (on ? ' sel' : '') + '"><input type="checkbox" data-a="crae_toggle" data-id="' + esc(o.id) + '"' + (on ? ' checked' : '') + '><span><span class="cr-ae-meta"><span class="pill">' + esc(o.id) + '</span><span class="pill">' + esc((o.bnccCodigos || []).join(', ') || 'Sem BNCC') + '</span><span class="pill ' + stCl + '">Crosswalk: ' + esc(st) + '</span></span>' + esc(o.descricao) + '</span></label>';
+          }).join('') + (objs.length > 20 ? '<p class="muted">Mostrando 20 de ' + objs.length + ' objetivos. Filtre por ano, bimestre ou busca para localizar outros.</p>' : '')
+          : '<p class="muted">Nenhum objetivo encontrado para esse filtro.</p>') +
+        '</div>' + customNote + '</div>';
+    }
+    const cc = f.currCustom || {};
+    const prevMathNote = (f.currObjIds && f.currObjIds.length)
+      ? '<p class="muted" style="margin:6px 0 0">Os ' + f.currObjIds.length + ' objetivo(s) de Matemática selecionados anteriormente foram preservados caso volte para Matemática.</p>' : '';
+    return '<div class="cr-curr-box">' +
+      '<div class="ae-heading"><span class="pill warn">Base curricular configurável</span><span class="pill">Rastreabilidade autoral</span></div>' +
+      '<p class="muted" style="margin:6px 0">' + (f.discipline ? 'Ainda não há cadastro estruturado embutido para “' + esc(f.discipline) + '”.' : 'Informe a disciplina acima (para Matemática, o cadastro SP 2027 ativa automaticamente).') + ' Preencha os campos curriculares abaixo para manter rastreabilidade no pedido.</p>' +
+      '<div class="cr-id-grid">' +
+        '<div><label for="cr-curr-doc">Documento curricular</label><input id="cr-curr-doc" data-curr-custom="documento" value="' + esc(cc.documento || '') + '" placeholder="Ex.: BNCC, Currículo Paulista, Ementa do curso"></div>' +
+        '<div><label for="cr-curr-cod">Códigos / habilidades</label><input id="cr-curr-cod" data-curr-custom="codigos" value="' + esc(cc.codigos || '') + '" placeholder="Ex.: EF08HI04, EM13CHS102"></div>' +
+        '<div class="span2"><label for="cr-curr-hab">Habilidades e objetos de conhecimento</label><textarea id="cr-curr-hab" data-curr-custom="habilidades" rows="2" placeholder="Descreva habilidades, objetos de conhecimento ou competências previstas…">' + esc(cc.habilidades || '') + '</textarea></div>' +
+        '<div class="span2"><label for="cr-obj">Objetivos de aprendizagem</label><textarea id="cr-obj" data-form="objectives" rows="2" placeholder="O que o estudante deverá compreender e demonstrar ao final da unidade…">' + esc(f.objectives || '') + '</textarea></div>' +
+        '<div class="span2"><label for="cr-curr-ref">Fonte de referência curricular / bibliográfica</label><input id="cr-curr-ref" data-curr-custom="fonte" value="' + esc(cc.fonte || '') + '" placeholder="Ex.: BNCC p. 424; Plano de Ensino 2027"></div>' +
+      '</div>' + prevMathNote + '</div>';
+  }
+  function pedagogiaDuaHtml(f) {
+    const DUA = window.MathLabDUA;
+    const ativos = Array.isArray(f.duaDiretrizes) && f.duaDiretrizes.length ? f.duaDiretrizes : FORM_DEFAULTS.duaDiretrizes;
+    let pillarsHtml = '';
+    if (DUA && DUA.PRINCIPIOS && DUA.DIRETRIZES) {
+      pillarsHtml = '<div class="dua-pillars">' + Object.keys(DUA.PRINCIPIOS).map((pk) => {
+        const p = DUA.PRINCIPIOS[pk];
+        return '<div class="dua-card"><b>' + esc(p.nome) + '</b>' + p.diretrizes.map((dNum) => {
+          const d = DUA.DIRETRIZES[dNum];
+          const checked = ativos.includes(String(dNum));
+          return '<label><input type="checkbox" data-a="crdua_toggle" data-d="' + dNum + '"' + (checked ? ' checked' : '') + '><span>' + esc(d.nome) + '</span></label>';
+        }).join('') + '</div>';
+      }).join('') + '</div>';
+    }
+    return '<div class="ae-heading" style="margin-bottom:8px"><span class="pill ok">Psicologia Histórico-Cultural (PHC)</span><span class="pill ok">DUA 3.0 transversal (CAST)</span></div>' +
+      '<p class="muted" style="margin:0 0 8px">A mediação histórico-cultural (ZDP, conceitos cotidianos → científicos) e o DUA 3.0 orientam planejamento, materiais, métodos e avaliações desde a concepção — não são opcionais nem restritos a exercícios.</p>' +
+      pillarsHtml +
+      '<label for="cr-dua-notas">Barreiras previstas e apoios planejados para a turma (opcional)</label><textarea id="cr-dua-notas" data-form="duaNotas" rows="2" placeholder="Ex.: vocabulário matemático novo, apoio visual na reta numérica, múltiplas formas de resposta…">' + esc(f.duaNotas || '') + '</textarea>' +
+      '<div class="epist-hint" id="epistemicHint" aria-live="polite">' + epistHintHtml(f) + '</div>';
+  }
+  function resumoCriarHtml(f, selSecs) {
+    const structured = hasStructuredCurriculum(f.discipline);
+    const selObjs = structured ? selectedCurriculumObjs(f) : [];
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    const cc = f.currCustom || {};
+    const currSummary = structured
+      ? (selObjs.length ? selObjs.length + ' objetivo(s) SP 2027 (' + selObjs.map((o) => o.id).join(', ') + ') · ' + esc(curr.versaoCurricular || curr.versao) : 'Matemática SP 2027 pronto (nenhum objetivo selecionado)')
+      : ([cc.documento, cc.codigos].filter(Boolean).join(' · ') || 'Campos configuráveis (preencha no grupo 2)');
+    const duaCount = (f.duaDiretrizes || FORM_DEFAULTS.duaDiretrizes).length;
+    return '<aside class="cr-summary" aria-label="Resumo das configurações da unidade"><h3>Resumo da unidade</h3>' +
+      '<dl class="cr-sum-dl">' +
+        '<div><dt>Identificação</dt><dd>' + esc([f.discipline || 'Disciplina a informar', f.level || 'Etapa a informar'].join(' · ')) + '<br><span class="muted">' + esc(f.topic || 'Tema a informar') + ' · ' + esc(f.duration || '1 aula de 50 minutos') + '</span></dd></div>' +
+        '<div><dt>Base curricular</dt><dd>' + currSummary + '</dd></div>' +
+        '<div><dt>Arquitetura pedagógica</dt><dd>PHC + DUA 3.0 transversal (' + duaCount + '/9 diretrizes ativas)</dd></div>' +
+        '<div><dt>Identidade editorial</dt><dd>' + esc(C.ESTILOS[f.estilo || 'equilibrado'][0]) + ' · ' + (f.personagem === 'sim' ? 'Com Prof. Alê' : 'Sem personagem') + ' · ' + selSecs.length + '/' + C.SECTION_CATALOG.length + ' seções</dd></div>' +
+      '</dl>' +
+      '<div class="cr-cta"><button class="b gold lg" type="button" data-a="copyreq">📋 Gerar pedido para a IA externa</button>' +
+      '<button class="b ghost" type="button" data-a="tab" data-t="plano">🧭 Planejar por unidades</button>' +
+      '<p class="muted" style="margin:2px 0 0;font-size:.82rem">Ação única: prepara e copia o pedido para você executar no ChatGPT, Gemini ou Claude.</p></div></aside>';
+  }
+  function buildCurricularAndDuaBlock(f) {
+    const out = [];
+    const structured = hasStructuredCurriculum(f.discipline);
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    if (structured && curr) {
+      const selObjs = selectedCurriculumObjs(f);
+      if (selObjs.length) {
+        out.push('Base curricular oficial vinculada (' + (curr.versaoCurricular || curr.versao) + '):');
+        selObjs.forEach((o) => {
+          const st = o.evidenciasBaselineMathLab && o.evidenciasBaselineMathLab.status ? o.evidenciasBaselineMathLab.status : 'PENDENTE';
+          out.push('  - [' + o.id + '] ' + o.descricao + ' | BNCC: ' + ((o.bnccCodigos || []).join(', ') || 'não publicada') + ' | Crosswalk MathLab: ' + st + ' (não promover estado automaticamente).');
+        });
+      }
+    } else if (f.currCustom) {
+      const cc = f.currCustom;
+      const lines = [
+        cc.documento ? '  - Documento curricular: ' + cc.documento : '',
+        cc.codigos ? '  - Códigos/habilidades: ' + cc.codigos : '',
+        cc.habilidades ? '  - Habilidades e objetos: ' + cc.habilidades : '',
+        cc.fonte ? '  - Fonte de referência: ' + cc.fonte : ''
+      ].filter(Boolean);
+      if (lines.length) out.push('Base curricular configurada pelo professor (disciplina sem cadastro estruturado):\n' + lines.join('\n'));
+    }
+    const DUA = window.MathLabDUA;
+    if (DUA && DUA.DIRETRIZES) {
+      const ativos = (f.duaDiretrizes && f.duaDiretrizes.length ? f.duaDiretrizes : FORM_DEFAULTS.duaDiretrizes)
+        .map((id) => DUA.DIRETRIZES[id] ? id + '. ' + DUA.DIRETRIZES[id].nome : '').filter(Boolean);
+      if (ativos.length) out.push('DUA 3.0 transversal (aplicar ao planejamento, materiais, métodos e avaliações):\n  - ' + ativos.join('\n  - '));
+    }
+    if (f.duaNotas && f.duaNotas.trim()) out.push('Barreiras previstas e apoios da turma: ' + f.duaNotas.trim());
+    return out.join('\n\n');
   }
   function vCriar() {
     const f = S.form;
     const opt = (v, t, sel) => '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>';
     const selSecs = Array.isArray(f.sections) ? f.sections : C.PROFILE_SECTIONS.completo;
     return heroCriar() +
-      '<div class="card cr-main"><h2>Descreva sua aula</h2><p class="muted">Quatro campos bastam. O resto já vem preenchido e você ajusta se quiser.</p>' +
-      '<div class="row"><div><label for="cr-disc">Disciplina</label><input id="cr-disc" data-form="discipline" value="' + esc(f.discipline) + '" placeholder="Ex.: História, Matemática, Biologia…"></div><div><label for="cr-level">Etapa de ensino</label><input id="cr-level" data-form="level" value="' + esc(f.level) + '" placeholder="Ex.: 8º ano EF, 2º ano EM, Graduação…"></div><div><label for="cr-topic">Tema</label><input id="cr-topic" data-form="topic" value="' + esc(f.topic) + '" placeholder="Ex.: Revolução Francesa"></div><div><label for="cr-dur">Duração</label><input id="cr-dur" data-form="duration" value="' + esc(f.duration) + '"></div></div>' +
+      '<div class="cr-layout"><div class="cr-groups">' +
+      '<section class="cr-group" id="cr-grp-1" aria-labelledby="cr-h1"><div class="cr-group-head"><h2 id="cr-h1" class="cr-group-num"><span class="gn">1</span> Identificação da unidade</h2><span class="muted">O que você vai ensinar</span></div>' +
+      '<div class="cr-id-grid">' +
+        '<div><label for="cr-disc">Disciplina</label><input id="cr-disc" data-form="discipline" value="' + esc(f.discipline) + '" placeholder="Ex.: Matemática, História, Biologia…"></div>' +
+        '<div><label for="cr-level">Etapa / ano ou série</label><input id="cr-level" data-form="level" value="' + esc(f.level) + '" placeholder="Ex.: 7º ano EF, 2ª série EM, Graduação…"></div>' +
+        '<div class="span2"><label for="cr-topic">Tema da unidade</label><input id="cr-topic" data-form="topic" value="' + esc(f.topic) + '" placeholder="Ex.: Equações do 1º grau ou Revolução Francesa"></div>' +
+        '<div class="span2"><label for="cr-dur">Duração / formato</label><input id="cr-dur" list="cr-dur-opts" data-form="duration" value="' + esc(f.duration) + '"><datalist id="cr-dur-opts"><option value="1 aula de 50 minutos"><option value="Sequência didática (2 a 4 aulas)"><option value="Unidade didática completa"></datalist></div>' +
+      '</div></section>' +
+      '<section class="cr-group" id="cr-grp-2" aria-labelledby="cr-h2"><div class="cr-group-head"><h2 id="cr-h2" class="cr-group-num"><span class="gn">2</span> Base curricular</h2><span class="muted">Rastreabilidade normativa</span></div>' +
+      currBaseHtml(f) + '</section>' +
+      '<section class="cr-group" id="cr-grp-3" aria-labelledby="cr-h3"><div class="cr-group-head"><h2 id="cr-h3" class="cr-group-num"><span class="gn">3</span> Arquitetura pedagógica</h2><span class="muted">PHC + DUA 3.0 integrados</span></div>' +
+      pedagogiaDuaHtml(f) + '</section>' +
+      '<section class="cr-group" id="cr-grp-4" aria-labelledby="cr-h4"><div class="cr-group-head"><h2 id="cr-h4" class="cr-group-num"><span class="gn">4</span> Identidade editorial</h2><span class="muted">Estilo, personagem e estrutura</span></div>' +
       estiloHtml(f) +
       '<details class="personalizar"' + (S.persOpen ? ' open' : '') + '><summary><b>Personalizar apostila</b> <span class="muted">(opcional) · ' + esc(C.ESTILOS[f.estilo || 'equilibrado'][0]) + ' · ' + selSecs.length + ' de ' + C.SECTION_CATALOG.length + ' seções</span></summary><div class="pers-body">' +
       '<div class="row"><div><label for="cr-author">Autor</label><input id="cr-author" data-form="author" value="' + esc(f.author) + '" placeholder="Prof. Alê Barbosa"></div></div>' +
@@ -650,24 +956,33 @@
       '<div><label for="cr-reg">Registro de linguagem</label><select id="cr-reg" data-form="registro">' + Object.keys(C.REGISTROS).map((k) => opt(k, C.REGISTROS[k], f.registro === k)).join('') + '</select></div>' +
       '<div><label for="cr-dest">Destinatário</label><select id="cr-dest" data-form="destinatario">' + Object.keys(C.DESTINATARIOS).map((k) => opt(k, C.DESTINATARIOS[k], f.destinatario === k)).join('') + '</select></div>' +
       '<div><label for="cr-target">Salvar no projeto</label><select id="cr-target" data-form="target">' + opt('', '(criar projeto novo)', !f.target) + lib.projects.filter((p) => !p.archived).map((p) => opt(p.id, p.name, f.target === p.id)).join('') + '</select></div></div>' +
-      '<div class="epist-hint" id="epistemicHint" aria-live="polite">' + epistHintHtml(f) + '</div>' +
       '<div class="mod-wrap" id="modularSections"><div class="mod-head"><b>Seleção modular de seções (' + selSecs.length + ' de ' + C.SECTION_CATALOG.length + ' ativas)</b><span class="muted">Marque exatamente o que deseja incluir, sem modelo fechado</span></div>' +
       '<div class="mod-grid">' + C.SECTION_CATALOG.map((s) => '<label class="mod-item"><input type="checkbox" data-a="sectoggle" data-k="' + esc(s[0]) + '"' + (selSecs.includes(s[0]) ? ' checked' : '') + '> <span>' + esc(s[1]) + '</span></label>').join('') + '</div></div>' +
       '<div class="calib-box" id="stageCalibration"><div class="calib-head"><b>Calibração pedagógica automática por etapa</b><select id="cr-stage" data-form="stageOverride" aria-label="Calibração por etapa">' + opt('auto', 'Automático (' + C.calibrateStage(f.level, 'auto').label + ')', !f.stageOverride || f.stageOverride === 'auto') + Object.keys(C.STAGE_PROFILES).map((k) => opt(k, C.STAGE_PROFILES[k].label, f.stageOverride === k)).join('') + '</select></div><div id="stageCalibrationBody">' + calibBodyHtml(f) + '</div></div>' +
-      '<label for="cr-obj">Objetivos desejados (opcional)</label><textarea id="cr-obj" data-form="objectives" rows="2">' + esc(f.objectives) + '</textarea>' +
+      (hasStructuredCurriculum(f.discipline) ? '<label for="cr-obj">Objetivos adicionais do professor (opcional)</label><textarea id="cr-obj" data-form="objectives" rows="2">' + esc(f.objectives) + '</textarea>' : '') +
       cardDominio() +
       cardFontes() +
-      '</div></details>' +
-      '<div class="btns cr-cta"><button class="b gold lg" data-a="copyreq">📋 Gerar pedido para a IA</button><button class="b ghost lg" data-a="tab" data-t="plano">Planejar por unidades</button><span class="muted">Próximo passo: o pedido é copiado, cole no ChatGPT, Gemini ou Claude.</span></div></div>' +
-      '<div class="card steps" id="card-fluxo-ia"><h3>Fluxo com IA externa (sem custo · 4 passos)</h3>' +
-      '<div class="step' + (S.flowStep === 1 ? ' now' : S.flowStep > 1 ? ' done' : '') + '"><b>1. Gerar e copiar o pedido</b> — monta o texto completo com tema, regras do domínio e fontes marcadas.<div class="btns"><button class="b gold" data-a="copyreq">📋 Copiar pedido</button></div>' +
-      (f.lastPedido ? '<details class="pedido-box"' + (S.flowStep === 2 ? ' open' : '') + '><summary>Rascunho do último pedido salvo (' + f.lastPedido.length + ' caracteres)</summary><pre>' + esc(f.lastPedido) + '</pre></details>' : '') + '</div>' +
-      '<div class="step' + (S.flowStep === 2 ? ' now' : S.flowStep > 2 ? ' done' : '') + '"><b>2. Executar na IA externa</b> — cole o pedido no plugin do ChatGPT, no seu Gem do Gemini ou no Claude (com a skill <code>mathlab-aulas-visuais</code>) e copie o JSON devolvido.<div class="ext-links"><a class="b ghost sm" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><a class="b ghost sm" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Abrir Claude ↗</a><button class="b sm" data-a="gotostep3">Já copiei o JSON, continuar ↓</button></div></div>' +
-      '<div class="step' + (S.flowStep === 3 ? ' now' : S.flowStep > 3 ? ' done' : '') + '"><b>3. Trazer o arquivo ou colar a resposta da IA</b>' +
-      '<div class="dropzone" id="importDropzone"><p class="muted" style="margin:0 0 8px">Arraste um arquivo <code>.json</code> aqui ou selecione do seu dispositivo (mesma validação e avisos da colagem).</p><label class="b ghost sm" style="display:inline-flex;margin:0;cursor:pointer">📂 Escolher arquivo .json<input type="file" accept=".json,application/json" data-a="importfile" style="display:none"></label></div>' +
-      '<textarea id="cr-pasted" data-form="pasted" rows="6" placeholder="Ou cole aqui a resposta completa devolvida pela IA…">' + esc(f.pasted) + '</textarea><div class="btns"><button class="b" data-a="importjson">Importar material</button></div></div>' +
-      '<div class="step' + (S.flowStep === 4 ? ' now' : '') + '"><b>4. Revisar e validar</b> — revise no <b>Editor</b>, ajuste a <b>Capa</b> e a <b>Apostila</b>, rode a <b>Auditoria</b> e valide como professor.' + (S.draft ? '<div class="btns"><button class="b sm gold" data-a="tab" data-t="editor">Abrir no Editor →</button></div>' : '') + '</div></div>' +
+      '</div></details></section></div>' +
+      resumoCriarHtml(f, selSecs) + '</div>' +
+      fluxoIaRetornoHtml(f) +
       '<div class="card"><h3>Outras opções</h3><div class="btns"><button class="b ghost" data-a="scaffold">Criar esqueleto offline (sem IA)</button><button class="b ghost" data-a="previewdemo">👁️ Ver exemplo completo (sem salvar)</button><button class="b ghost" data-a="demo">Salvar exemplo na Biblioteca</button></div><p class="muted">O esqueleto offline só monta a estrutura certa para o tipo de conhecimento, com marcadores [PREENCHER]. Ele não escreve conteúdo e a auditoria o reprova até você preencher.</p></div>';
+  }
+
+  /* ---------- Validação docente unificada (fonte única de verdade: d.revisao) ---------- */
+  function revisaoDocenteCardHtml(d, rec) {
+    if (!d.revisao) d.revisao = { aprovado: false, revisadoPor: '', data: '', hash: '' };
+    const rv = C.estadoRevisao(d);
+    const valVer = rv.desatualizada && rec && d.revisao && d.revisao.hash
+      ? rec.versions.slice().reverse().find((v) => C.hashConteudo(v.data) === d.revisao.hash)
+      : null;
+    const deltaList = valVer ? C.diffMaterialBlocks(valVer.data, d) : [];
+    return '<div class="card" id="card-revisao"><h3>Validação do professor</h3>' +
+      '<p class="muted">Fonte única de revisão humana. A IA e a auditoria automática nunca validam. Se o conteúdo mudar depois, a validação fica desatualizada automaticamente. O código de integridade (hash) garante consistência do conteúdo desde a revisão, mas não comprova identidade nem constitui assinatura digital criptográfica.</p>' +
+      '<p><span class="pill ' + (rv.validado ? 'ok' : 'warn') + '" id="revisao-estado">' + esc(rv.texto) + '</span>' + (d.revisao.nota ? ' <span class="muted">(' + esc(d.revisao.nota) + ')</span>' : '') + '</p>' +
+      (rv.desatualizada && deltaList.length ? '<div class="btns"><button class="b ghost sm" type="button" data-a="togglediff">🔎 Ver o que mudou desde a validação (' + deltaList.length + ' alteração(ões))</button><button class="b gold sm" type="button" data-a="revalidatedelta">✓ Revalidar a partir do delta</button></div>' +
+        (S.showDiff ? deltaList.map((ch) => '<div class="diff-box"><b>' + (ch.kind === 'added' ? '➕ Adicionado: ' : ch.kind === 'removed' ? '➖ Removido: ' : '✏️ Alterado: ') + esc(ch.label) + '</b><div class="diff-cols">' + (ch.before ? '<div class="diff-old"><b>Antes (validado)</b>\n' + esc(ch.before.slice(0, 600)) + '</div>' : '') + (ch.after ? '<div class="diff-new"><b>Agora (atual)</b>\n' + esc(ch.after.slice(0, 600)) + '</div>' : '') + '</div></div>').join('') : '') : '') +
+      '<div class="row"><div><label for="f_revisao_revisadoPor">Quem revisou</label><input id="f_revisao_revisadoPor" data-f="revisao.revisadoPor" value="' + esc(d.revisao.revisadoPor || '') + '" placeholder="Nome do professor"></div>' +
+      '<div><label><input type="checkbox" id="f_revisao_aprovado" data-f="revisao.aprovado"' + (d.revisao.aprovado ? ' checked' : '') + '> Revisei e valido este material</label>' + (d.revisao.data ? '<p class="muted">Data da validação: ' + esc(d.revisao.data) + '</p>' : '') + '</div></div></div>';
   }
 
   /* ---------- Editor ---------- */
@@ -688,18 +1003,7 @@
       '<div><label for="ed-registro">Registro de linguagem</label><select id="ed-registro" data-f="registro">' + Object.keys(C.REGISTROS).map((k) => '<option value="' + k + '"' + ((d.registro || 'escolar') === k ? ' selected' : '') + '>' + esc(C.REGISTROS[k]) + '</option>').join('') + '</select></div>' +
       '<div><label for="ed-dest">Destinatário</label><select id="ed-dest" data-f="destinatario">' + Object.keys(C.DESTINATARIOS).map((k) => '<option value="' + k + '"' + ((d.destinatario || 'estudante') === k ? ' selected' : '') + '>' + esc(C.DESTINATARIOS[k]) + '</option>').join('') + '</select></div></div>' +
       area('objectives', 'Objetivos de aprendizagem (um por linha)', 4, true) + area('prerequisites', 'Conhecimentos prévios (um por linha)', 3, true) + '</div>';
-    const rv = C.estadoRevisao(d);
-    const valVer = rv.desatualizada && rec && d.revisao && d.revisao.hash
-      ? rec.versions.slice().reverse().find((v) => C.hashConteudo(v.data) === d.revisao.hash)
-      : null;
-    const deltaList = valVer ? C.diffMaterialBlocks(valVer.data, d) : [];
-    h += '<div class="card" id="card-revisao"><h3>Validação do professor</h3>' +
-      '<p class="muted">Este campo só você preenche, depois de conferir o material. A IA e a auditoria nunca validam. Se você alterar o conteúdo depois, o material fica desatualizado após edição.</p>' +
-      '<p><span class="pill ' + (rv.validado ? 'ok' : 'warn') + '" id="revisao-estado">' + esc(rv.texto) + '</span>' + (d.revisao.nota ? ' <span class="muted">(' + esc(d.revisao.nota) + ')</span>' : '') + '</p>' +
-      (rv.desatualizada && deltaList.length ? '<div class="btns"><button class="b ghost sm" type="button" data-a="togglediff">🔎 Ver o que mudou desde a validação (' + deltaList.length + ' alteração(ões))</button><button class="b gold sm" type="button" data-a="revalidatedelta">✓ Revalidar a partir do delta</button></div>' +
-        (S.showDiff ? deltaList.map((ch) => '<div class="diff-box"><b>' + (ch.kind === 'added' ? '➕ Adicionado: ' : ch.kind === 'removed' ? '➖ Removido: ' : '✏️ Alterado: ') + esc(ch.label) + '</b><div class="diff-cols">' + (ch.before ? '<div class="diff-old"><b>Antes (validado)</b>\n' + esc(ch.before.slice(0, 600)) + '</div>' : '') + (ch.after ? '<div class="diff-new"><b>Agora (atual)</b>\n' + esc(ch.after.slice(0, 600)) + '</div>' : '') + '</div></div>').join('') : '') : '') +
-      '<div class="row"><div><label for="f_revisao_revisadoPor">Quem revisou</label><input id="f_revisao_revisadoPor" data-f="revisao.revisadoPor" value="' + esc(d.revisao.revisadoPor || '') + '" placeholder="Nome do professor"></div>' +
-      '<div><label><input type="checkbox" id="f_revisao_aprovado" data-f="revisao.aprovado"' + (d.revisao.aprovado ? ' checked' : '') + '> Revisei e valido este material</label>' + (d.revisao.data ? '<p class="muted">Data da validação: ' + esc(d.revisao.data) + '</p>' : '') + '</div></div></div>';
+    h += revisaoDocenteCardHtml(d, rec);
     h += '<div class="card" id="card-reparo"><h3>Conferência e reparo</h3><p class="muted">O ciclo de correção (pedir à IA, colar o JSON, auditar de novo e comparar) fica na barra de ações no topo desta página. Para revisar sem sair do Editor, use os botões dela.</p></div>';
     h += '<div class="card"><h3>Blocos do material</h3>' + d.blocks.map((b, i) =>
       '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
@@ -813,12 +1117,12 @@
   }
 
   function vAud() {
-    const d = S.draft, a = C.audit(d), tr = d.meta.teacherReview;
+    const d = S.draft, rec = mat(), a = C.audit(d), rv = C.estadoRevisao(d);
     d.meta = d.meta || {};
     if (!d.meta.lastAuditedAt) d.meta.lastAuditedAt = new Date().toISOString();
     let v2Html = '';
     if (d._v2 && window.MathLabAuditV2) {
-      const ach = window.MathLabAuditV2.auditar(d._v2, { final: !!(tr && tr.done) });
+      const ach = window.MathLabAuditV2.auditar(d._v2, { final: rv.validado });
       const nb = ach.filter((x) => x.nivel === 'bloqueante').length;
       const np = ach.filter((x) => x.nivel === 'pendencia').length;
       v2Html = '<div class="card" style="border-left:5px solid ' + (nb ? 'var(--bad)' : 'var(--ok)') + '"><h3>Auditoria v2 (R01–R18 + Aritmética Racional Exata)</h3>' +
@@ -831,7 +1135,7 @@
       dominioAud(d) +
       fonteAud(d) +
       '<div class="card"><h3>10 categorias</h3>' + a.categories.map((c) => '<div class="cat"><span>' + esc(c.name) + '</span><div class="bar"><i style="width:' + c.score * 10 + '%;background:' + (c.score >= 8 ? 'var(--ok)' : c.score >= 5 ? 'var(--warn)' : 'var(--bad)') + '"></i></div><b>' + c.score + '</b></div>' + c.findings.map((f) => '<div class="find ' + f.sev + '">' + (f.sev === 'hard' ? '⛔' : f.sev === 'warn' ? '⚠️' : 'ℹ️') + ' ' + esc(f.msg) + '</div>').join('')).join('') + '</div>' +
-      '<div class="card"><h3>Revisão do professor</h3><p class="muted">A auditoria automática não confirma se o conteúdo está certo. Só você faz isso.</p><label><input type="checkbox" style="width:auto" data-a="review" ' + (tr && tr.done ? 'checked' : '') + '> Revisei o conteúdo e assumo a validação final' + (tr && tr.at ? ' (em ' + fmt(tr.at) + ')' : '') + '</label><p class="muted">Salve uma nova versão para registrar a revisão.</p></div>' +
+      revisaoDocenteCardHtml(d, rec) +
       revisaoPtCard() + ortografiaCard();
   }
 
@@ -948,10 +1252,21 @@
   }
 
   /* ---------- helpers de importação por arquivo e exportação ---------- */
+  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   function importJsonFile(f) {
     if (!f) return;
     if (!/\.json$/i.test(f.name || '') && f.type && !/json|text/.test(f.type)) {
+      S.importError = 'Formato inválido: envie um arquivo .json gerado pela IA ou exportado pelo MathLab.';
+      S.flowStep = 3;
+      render();
       toast('Envie um arquivo .json gerado pela IA ou exportado pelo MathLab.', true);
+      return;
+    }
+    if (typeof f.size === 'number' && f.size > MAX_IMPORT_BYTES) {
+      S.importError = 'Arquivo muito grande (' + (f.size / (1024 * 1024)).toFixed(1) + ' MB). O limite para importação é 5 MB.';
+      S.flowStep = 3;
+      render();
+      toast('Arquivo acima do limite de 5 MB.', true);
       return;
     }
     const rd = new FileReader();
@@ -959,13 +1274,85 @@
       S.form.pasted = String(rd.result || '');
       A.importjson();
     };
-    rd.onerror = () => toast('Não foi possível ler o arquivo selecionado.', true);
+    rd.onerror = () => {
+      S.importError = 'Não foi possível ler o arquivo selecionado. Tente selecionar novamente ou colar o JSON.';
+      S.flowStep = 3;
+      render();
+      toast('Não foi possível ler o arquivo selecionado.', true);
+    };
     rd.readAsText(f);
   }
-  function markExported() {
+  function markExported(format) {
     if (!S.draft) return;
+    const fmtId = format || 'documento';
+    const now = new Date().toISOString();
     S.draft.meta = S.draft.meta || {};
-    S.draft.meta.lastExportedAt = new Date().toISOString();
+    S.draft.meta.lastExportedAt = now;
+    S.draft.meta.lastExportFormat = fmtId;
+    if (fmtId === 'pdf') S.draft.meta.lastPdfExportedAt = now;
+    delete S.draft.meta.lastExportError;
+    const hist = Array.isArray(S.draft.meta.exports) ? S.draft.meta.exports.slice(-19) : [];
+    hist.push({ format: fmtId, at: now, pdfGenerated: fmtId === 'pdf' });
+    S.draft.meta.exports = hist;
+    S.form.aiState = 'documento_exportado';
+    saveFormDraft();
+    saveAutosaveNow();
+  }
+  function markPrintRequested() {
+    if (!S.draft) return;
+    const now = new Date().toISOString();
+    S.draft.meta = S.draft.meta || {};
+    S.draft.meta.lastPrintRequestedAt = now;
+    S.draft.meta.printStatus = 'impressao_solicitada';
+    delete S.draft.meta.lastExportError;
+    const reqs = Array.isArray(S.draft.meta.printRequests) ? S.draft.meta.printRequests.slice(-19) : [];
+    reqs.push({ at: now, mode: 'print_dialog', pdfConfirmed: false });
+    S.draft.meta.printRequests = reqs;
+    saveAutosaveNow();
+  }
+  async function exportPdf(htmlPromise, opts) {
+    try {
+      const html = await htmlPromise;
+      if (S.draft) {
+        S.draft.meta = S.draft.meta || {};
+        S.draft.meta.lastPreparedPrintAt = new Date().toISOString();
+        S.draft.meta.printStatus = 'documento_preparado';
+      }
+      const res = (opts && typeof opts.pdfGenerator === 'function')
+        ? await opts.pdfGenerator(html, opts)
+        : await printHTML(html, opts);
+      if (res && res.ok && res.pdfConfirmed === true) {
+        if (S.draft) S.draft.meta.printStatus = 'pdf_efetivamente_gerado';
+        markExported('pdf');
+        render();
+        return { ok: true, status: 'pdf_efetivamente_gerado', format: 'pdf', pdfConfirmed: true, fileName: res.fileName || '' };
+      }
+      if (res && res.ok) {
+        markPrintRequested();
+        toast('Impressão solicitada no diálogo do navegador. O navegador não confirma se o arquivo PDF foi salvo.');
+        render();
+        return { ok: true, status: 'impressao_solicitada', mode: res.mode || 'print_dialog', pdfConfirmed: false };
+      }
+      const errMsg = (res && res.error) || 'Falha ao solicitar impressão/PDF.';
+      if (S.draft) {
+        S.draft.meta = S.draft.meta || {};
+        S.draft.meta.printStatus = 'falha';
+        S.draft.meta.lastExportError = errMsg;
+      }
+      toast(errMsg, true);
+      render();
+      return { ok: false, status: 'falha', cancelled: !!(res && res.cancelled), pdfConfirmed: false, error: errMsg };
+    } catch (e) {
+      const errMsg = (e && e.message) || 'Falha ao preparar documento para impressão/PDF.';
+      if (S.draft) {
+        S.draft.meta = S.draft.meta || {};
+        S.draft.meta.printStatus = 'falha';
+        S.draft.meta.lastExportError = errMsg;
+      }
+      toast(errMsg, true);
+      render();
+      return { ok: false, status: 'falha', pdfConfirmed: false, error: errMsg };
+    }
   }
     function anexarArte(el, campo, campoAlt, prefixoAlt) {
     const f = el.files && el.files[0]; if (!f) return;
@@ -1085,7 +1472,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       toast('Exemplo salvo na sua Biblioteca (projeto "Exemplos").');
     },
     exitpreviewdemo: () => { S.draft = null; S.pid = null; S.mid = null; S.isPreviewExample = false; S.dirty = false; S.tab = lib.projects.length ? 'biblioteca' : 'criar'; render(); },
-    gotostep3: () => { S.flowStep = 3; render(); const ta = $('[data-form="pasted"]'); if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); } },
+    gotoexternal: () => { S.form.externalConfirmed = true; S.form.aiState = 'execucao_externa'; S.flowStep = 2; saveFormDraft(); render(); },
+    gotostep3: () => {
+      if (S.form.lastPedido) S.form.externalConfirmed = true;
+      S.form.aiState = String(S.form.pasted || '').trim() ? 'resposta_recebida' : (S.form.lastPedido ? 'execucao_externa' : '');
+      S.flowStep = 3; saveFormDraft(); render();
+      const ta = $('[data-form="pasted"]'); if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    },
     openproj: (el) => { S.pid = el.dataset.id; render(); },
     closeproj: () => { S.pid = null; render(); },
     toggleArch: (el) => { S.showArch = el.checked; render(); },
@@ -1122,13 +1515,35 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
         catch (e) { toast('Backup inválido: ' + e.message, true); }
       }; rd.readAsText(f);
     },
-    crset: (el) => { S.form[el.dataset.c] = el.dataset.v; S.persOpen = !!document.querySelector('details.personalizar[open]'); render(); },
-    crinclusivo: (el) => { S.form.inclusivo = el.checked; },
+    crset: (el) => { S.form[el.dataset.c] = el.dataset.v; S.persOpen = !!document.querySelector('details.personalizar[open]'); saveFormDraft(); render(); },
+    crinclusivo: () => { S.form.inclusivo = true; saveFormDraft(); },
+    crae_toggle: (el) => {
+      const id = el.dataset.id; if (!id) return;
+      S.form.currObjIds = Array.isArray(S.form.currObjIds) ? S.form.currObjIds : [];
+      if (el.checked) { if (!S.form.currObjIds.includes(id)) S.form.currObjIds.push(id); }
+      else S.form.currObjIds = S.form.currObjIds.filter((x) => x !== id);
+      saveFormDraft(); render();
+    },
+    crae_rm: (el) => {
+      const id = el.dataset.id;
+      S.form.currObjIds = (S.form.currObjIds || []).filter((x) => x !== id);
+      saveFormDraft(); render();
+    },
+    crdua_toggle: (el) => {
+      const d = String(el.dataset.d || ''); if (!d) return;
+      const cur = Array.isArray(S.form.duaDiretrizes) ? S.form.duaDiretrizes.slice() : FORM_DEFAULTS.duaDiretrizes.slice();
+      if (el.checked) { if (!cur.includes(d)) cur.push(d); }
+      else if (cur.length > 1) { const idx = cur.indexOf(d); if (idx >= 0) cur.splice(idx, 1); }
+      else { el.checked = true; toast('Mantenha ao menos uma diretriz DUA 3.0 ativa.', true); return; }
+      S.form.duaDiretrizes = cur; saveFormDraft(); render();
+    },
     copyreq: async () => {
-      const t = C.buildRequestText(S.form) + (D && packDoForm(S.form) ? '\n\n' + D.regrasTexto(packDoForm(S.form)) : '') + (FT && fontesEscolhidas().length ? '\n\n' + FT.blocoDeFontes(fontesEscolhidas()).texto : '');
-      S.form.lastPedido = t; S.flowStep = 2;
+      S.form.inclusivo = true;
+      const extraCurrDua = buildCurricularAndDuaBlock(S.form);
+      const t = C.buildRequestText(S.form) + (extraCurrDua ? '\n\n' + extraCurrDua : '') + (D && packDoForm(S.form) ? '\n\n' + D.regrasTexto(packDoForm(S.form)) : '') + (FT && fontesEscolhidas().length ? '\n\n' + FT.blocoDeFontes(fontesEscolhidas()).texto : '');
+      S.form.lastPedido = t; S.form.externalConfirmed = false; S.form.aiState = 'pedido_preparado'; S.flowStep = 2; S.importError = null; saveFormDraft();
       const ok = await copy(t); render();
-      toast(ok ? 'Pedido copiado e salvo abaixo. Cole no seu Gem ou no Claude.' : 'Pedido salvo abaixo. Copie manualmente do rascunho.', !ok);
+      toast(ok ? 'Pedido copiado e salvo abaixo. Cole no ChatGPT, Gemini ou Claude.' : 'Pedido salvo abaixo. Copie manualmente do rascunho.', !ok);
     },
     booktoggle: (el) => { const k = el.dataset.k, a = S.book.sel; if (el.checked) { if (!a.includes(k)) a.push(k); } else S.book.sel = a.filter((x) => x !== k); S.book.show = false; render(); },
     bookopt: (el) => { S.book[el.dataset.o] = el.checked; S.book.show = false; },
@@ -1262,10 +1677,66 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     gotopt: () => { S.tab = 'auditoria'; render(); setTimeout(() => { const c = $('#ptOut'); if (c) { c.scrollIntoView({ block: 'center' }); A.revisarpt(); } }, 60); },
     gotoorto: () => { S.tab = 'auditoria'; render(); setTimeout(() => { const c = $('#ortoOut'); if (c) { c.scrollIntoView({ block: 'center' }); A.ortografia(); } }, 60); },
     gotovalidar: () => { S.tab = 'editor'; render(); setTimeout(() => { const c = $('#f_revisao_revisadoPor'); if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); } }, 60); },
+    copyimporterror: async () => {
+      if (!S.importError) return;
+      const msg = 'O JSON devolvido falhou na validação do MathLab Aulas Visuais com o seguinte erro:\n' + S.importError + '\n\nCorrija o problema e reenvie SOMENTE o bloco JSON completo e válido no formato ' + C.SCHEMA + '.';
+      const ok = await copy(msg);
+      toast(ok ? 'Instrução de correção copiada. Cole na sua IA externa.' : 'Não consegui copiar automaticamente.', !ok);
+    },
+    clearimporterror: () => { S.importError = null; render(); },
     importjson: () => {
-      const r = C.importFromText(S.form.pasted); if (!r.ok) { toast(r.error, true); return; }
-      const m = r.material; m.poster = Object.assign({}, m.poster, { showCharacter: S.form.personagem === 'sim' }); m.meta = Object.assign({}, m.meta, { estilo: S.form.estilo || 'equilibrado', inclusivo: S.form.inclusivo !== false }); const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
-      const rec = addMaterial(p, m, 'Importado da skill'); toast('Material importado.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : '')); S.form.pasted = ''; S.flowStep = 4; S.dirty = false; openMat(p.id, rec.id); S.avisosImport = { mid: rec.id, list: r.warnings.filter((w) => !/^O JSON não declara/.test(w)) }; render();
+      S.aiBusy = true; render();
+      const r = C.importFromText(S.form.pasted);
+      S.aiBusy = false;
+      if (!r.ok) {
+        S.importError = r.error;
+        S.form.aiState = 'material_com_pendencias';
+        S.flowStep = 3;
+        saveFormDraft();
+        render();
+        const fb = $('#importFeedback'); if (fb) fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        toast(r.error, true);
+        return;
+      }
+      S.importError = null;
+      const m = r.material;
+      const rawParsed = C.parseModelJson(S.form.pasted);
+      const rawRev = rawParsed && rawParsed.ok && rawParsed.data && rawParsed.data.revisao && typeof rawParsed.data.revisao === 'object' ? rawParsed.data.revisao : null;
+      let importWarnings = (r.warnings || []).slice();
+      if (rawRev) {
+        const revPor = String(rawRev.revisadoPor || '').trim();
+        const revData = String(rawRev.data || '').trim();
+        const revHash = String(rawRev.hash || '').trim();
+        const revNota = rawRev.nota ? String(rawRev.nota).trim() : '';
+        if (rawRev.aprovado === true && revPor && revData && revHash && revHash === C.hashConteudo(m)) {
+          m.revisao = { aprovado: true, revisadoPor: revPor, data: revData, hash: revHash };
+          if (revNota) m.revisao.nota = revNota;
+          importWarnings = importWarnings.filter((w) => !/^O JSON trazia uma revisão marcada como aprovada/.test(w));
+        } else {
+          m.revisao = { aprovado: false, revisadoPor: revPor, data: revData, hash: '' };
+          if (revNota) m.revisao.nota = revNota;
+        }
+      }
+      const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+      const structured = hasStructuredCurriculum(S.form.discipline);
+      if (!m.author && S.form.author) m.author = S.form.author;
+      m.poster = Object.assign({}, m.poster, { showCharacter: S.form.personagem === 'sim' });
+      m.meta = Object.assign({}, m.meta, {
+        estilo: S.form.estilo || 'equilibrado',
+        inclusivo: true,
+        duaDiretrizes: (S.form.duaDiretrizes || FORM_DEFAULTS.duaDiretrizes).slice(),
+        duaNotas: S.form.duaNotas || '',
+        curriculoModo: structured ? 'sp-2027' : 'configuravel',
+        curriculoVersao: structured && curr ? (curr.versaoCurricular || curr.versao) : '',
+        curriculoIds: structured ? (S.form.currObjIds || []).slice() : [],
+        curriculoCustom: !structured && S.form.currCustom ? C.clone(S.form.currCustom) : null
+      });
+      const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
+      const rec = addMaterial(p, m, 'Importado da skill');
+      const a = C.audit(m);
+      const rv = C.estadoRevisao(m);
+      S.form.aiState = rv.validado ? 'material_aprovado' : (a.hard.length ? 'material_com_pendencias' : 'resposta_recebida');
+      toast('Material importado.' + (importWarnings.length ? ' ' + importWarnings.join(' ') : '')); S.form.pasted = ''; S.form.externalConfirmed = false; S.flowStep = 4; saveFormDraft(); S.dirty = false; openMat(p.id, rec.id); S.avisosImport = { mid: rec.id, list: importWarnings.filter((w) => !/^O JSON não declara/.test(w)) }; render();
     },
     scaffold: () => {
       if (!S.form.topic.trim()) { toast('Preencha ao menos o tema.', true); return; }
@@ -1305,41 +1776,40 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
-    dlbook: async () => { markExported(); dl(slug(S.draft.title) + '-apostila-completa.html', 'text/html', await inlineAssets(C.toApostila(S.draft))); },
-    printbook: async () => { markExported(); printHTML(await inlineAssets(C.toApostila(S.draft))); },
-    dlposter: async () => { markExported(); dl(slug(S.draft.title) + '-apostila-visual.html', 'text/html', await inlineAssets(C.toHTML(S.draft, { material: false }))); },
-    printposter: async () => { markExported(); printHTML(await inlineAssets(C.toHTML(S.draft, { material: false }))); },
-    dlhtml: async () => { markExported(); dl(slug(S.draft.title) + '.html', 'text/html', await inlineAssets(C.toHTML(S.draft))); },
-    printall: async () => { markExported(); printHTML(await inlineAssets(C.toHTML(S.draft))); },
-    openslides: () => { markExported(); const u = URL.createObjectURL(new Blob([C.toSlides(S.draft)], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); },
-    dlslides: async () => { markExported(); dl(slug(S.draft.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(S.draft))); },
-    dlslidesgab: async () => { markExported(); dl(slug(S.draft.title) + '-slides-com-gabarito.html', 'text/html', await inlineAssets(C.toSlides(S.draft, { gabarito: true }))); },
+    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-completa.html', 'text/html', await inlineAssets(C.toApostila(S.draft))); markExported('html-apostila'); render(); },
+    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft))),
+    dlposter: async () => { dl(slug(S.draft.title) + '-apostila-visual.html', 'text/html', await inlineAssets(C.toHTML(S.draft, { material: false }))); markExported('html-visual'); render(); },
+    printposter: async () => exportPdf(inlineAssets(C.toHTML(S.draft, { material: false }))),
+    dlhtml: async () => { dl(slug(S.draft.title) + '.html', 'text/html', await inlineAssets(C.toHTML(S.draft))); markExported('html'); render(); },
+    printall: async () => exportPdf(inlineAssets(C.toHTML(S.draft))),
+    openslides: () => { const u = URL.createObjectURL(new Blob([C.toSlides(S.draft)], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); markExported('slides-html'); render(); },
+    dlslides: async () => { dl(slug(S.draft.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(S.draft))); markExported('slides-html'); render(); },
+    dlslidesgab: async () => { dl(slug(S.draft.title) + '-slides-com-gabarito.html', 'text/html', await inlineAssets(C.toSlides(S.draft, { gabarito: true }))); markExported('slides-html'); render(); },
     dlpptx: async () => {
       if (!window.MathLabPptx) { toast('Módulo PPTX indisponível.', true); return; }
-      markExported();
       const blob = await window.MathLabPptx.toPptxBlob(S.draft, { gabarito: false });
       const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = slug(S.draft.title) + '.pptx'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+      markExported('pptx'); render();
       toast('Apresentação PowerPoint (.pptx) baixada.');
     },
     dlpptxgab: async () => {
       if (!window.MathLabPptx) { toast('Módulo PPTX indisponível.', true); return; }
-      markExported();
       const blob = await window.MathLabPptx.toPptxBlob(S.draft, { gabarito: true });
       const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = slug(S.draft.title) + '-com-gabarito.pptx'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1500);
+      markExported('pptx'); render();
       toast('Apresentação PowerPoint (.pptx com gabarito) baixada.');
     },
-    dlbanco: () => { markExported(); const b = C.bancoDeQuestoes(S.draft); dl(slug(S.draft.title) + '-banco-questoes.json', 'application/json', JSON.stringify(b, null, 2)); toast(b.total + ' questão(ões) extraída(s).'); },
-    dllista: () => { markExported(); dl(slug(S.draft.title) + '-lista-exercicios.html', 'text/html', C.listaDeExercicios(C.bancoDeQuestoes(S.draft), { titulo: 'Lista de exercícios · ' + S.draft.title })); },
+    dlbanco: () => { const b = C.bancoDeQuestoes(S.draft); dl(slug(S.draft.title) + '-banco-questoes.json', 'application/json', JSON.stringify(b, null, 2)); markExported('banco-json'); render(); toast(b.total + ' questão(ões) extraída(s).'); },
+    dllista: () => { dl(slug(S.draft.title) + '-lista-exercicios.html', 'text/html', C.listaDeExercicios(C.bancoDeQuestoes(S.draft), { titulo: 'Lista de exercícios · ' + S.draft.title })); markExported('lista-html'); render(); },
     dlbancolib: () => {
       const mats = []; lib.projects.filter((p) => !p.archived).forEach((p) => p.materials.forEach((r) => { const d = curData(r); if (d) mats.push(d); }));
       const b = C.bancoDeQuestoes(mats); dl('banco-questoes-biblioteca.json', 'application/json', JSON.stringify(b, null, 2)); toast(b.total + ' questão(ões) de ' + mats.length + ' material(is).');
     },
     ortografia: () => ortografiaAcao(),
     revisarpt: () => revisarPtAcao(),
-    dlmd: () => { markExported(); dl(slug(S.draft.title) + '.md', 'text/markdown', C.toMarkdown(S.draft)); },
-    dljson: () => { markExported(); dl(slug(S.draft.title) + '.json', 'application/json', JSON.stringify(C.normalize(S.draft), null, 2)); },
+    dlmd: () => { dl(slug(S.draft.title) + '.md', 'text/markdown', C.toMarkdown(S.draft)); markExported('markdown'); render(); },
+    dljson: () => { dl(slug(S.draft.title) + '.json', 'application/json', JSON.stringify(C.normalize(S.draft), null, 2)); markExported('json'); render(); },
     dlsvg: (el) => { const b = S.draft.blocks[+el.dataset.i]; dl(slug(b.title) + '.svg', 'image/svg+xml', C.sanitizeSvg(b.svg)); },
-    review: (el) => { S.draft.meta.teacherReview = el.checked ? { done: true, at: new Date().toISOString() } : { done: false }; S.dirty = true; render(); },
     demodiario: () => { S.diario = demoDiario(); saveDiario(); render(); toast('Exemplo de diário carregado.'); },
     importdiario: (el) => {
       const f = el.files[0]; if (!f) return;
@@ -1386,6 +1856,14 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       S.curriculumFilter[el.dataset.curFilter] = el.value;
       render(); return;
     }
+    if (el.dataset.curForm && el.dataset.curForm !== 'currBusca') {
+      S.form[el.dataset.curForm] = el.value;
+      if (el.dataset.curForm === 'currAno' && el.value) {
+        const yObj = CURR_YEARS.find((x) => String(x[0]) === String(el.value));
+        if (yObj && (!S.form.level || CURR_YEARS.some((x) => x[1] === S.form.level))) S.form.level = yObj[1];
+      }
+      saveFormDraft(); render(); return;
+    }
     if (el.dataset.formPlan) { S.planId = el.value; render(); return; }
     if (el.dataset.form === 'contentProfile' && C.PROFILE_SECTIONS[el.value]) {
       S.form.contentProfile = el.value;
@@ -1427,14 +1905,55 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (el.dataset.book) { S.book[el.dataset.book] = el.value; return; }
     if (el.dataset.vid) { S.apres.vid[el.dataset.vid] = el.value; S.apres.vid.res = null; return; }
     if (el.dataset.apres) { S.apres[el.dataset.apres] = el.value; S.apres.show = false; apresPersist(); return; }
+    if (el.dataset.curForm === 'currBusca') {
+      const pos = el.selectionStart;
+      S.form.currBusca = el.value;
+      saveFormDraft(); render();
+      const s2 = $('#cr-curr-busca');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }
+      return;
+    }
+    if (el.dataset.currCustom) {
+      S.form.currCustom = S.form.currCustom || {};
+      S.form.currCustom[el.dataset.currCustom] = el.value;
+      saveFormDraft();
+      const sum = $('.cr-summary');
+      if (sum && S.tab === 'criar') {
+        const selSecs = Array.isArray(S.form.sections) ? S.form.sections : C.PROFILE_SECTIONS.completo;
+        sum.outerHTML = resumoCriarHtml(S.form, selSecs);
+      }
+      return;
+    }
     if (el.dataset.form) {
+      const wasStructured = hasStructuredCurriculum(S.form.discipline);
       S.form[el.dataset.form] = el.value;
+      saveFormDraft();
       if (el.dataset.form === 'discipline') {
+        const isNowStructured = hasStructuredCurriculum(S.form.discipline);
+        if (wasStructured !== isNowStructured && S.tab === 'criar') { render(); return; }
         const eh = $('#epistemicHint'); if (eh) eh.innerHTML = epistHintHtml(S.form);
       }
       if (el.dataset.form === 'level') {
         const cb = $('#stageCalibrationBody'); if (cb) cb.innerHTML = calibBodyHtml(S.form);
         const sel = $('#cr-stage'); if (sel && sel.options && sel.options[0]) sel.options[0].textContent = 'Automático (' + C.calibrateStage(S.form.level, 'auto').label + ')';
+      }
+      if (el.dataset.form === 'pasted') {
+        const hasTxt = !!String(el.value || '').trim();
+        S.form.aiState = hasTxt ? 'resposta_recebida' : (S.form.externalConfirmed && S.form.lastPedido ? 'execucao_externa' : (S.form.lastPedido ? 'pedido_preparado' : ''));
+        saveFormDraft();
+        const badge = $('#aiStateBadge');
+        const aiObj = AI_STATES.find((x) => x.id === deriveAiState());
+        if (badge && aiObj) {
+          badge.className = 'pill ' + (aiObj.tone === 'bad' ? 'bad' : aiObj.tone === 'warn' ? 'warn' : 'ok');
+          badge.textContent = aiObj.icon + ' ' + (aiObj.id === 'documento_exportado' ? exportBadgeText() : aiObj.label);
+        }
+      }
+      if (S.tab === 'criar' && ['discipline', 'level', 'topic', 'duration', 'duaNotas'].includes(el.dataset.form)) {
+        const sum = $('.cr-summary');
+        if (sum) {
+          const selSecs = Array.isArray(S.form.sections) ? S.form.sections : C.PROFILE_SECTIONS.completo;
+          sum.outerHTML = resumoCriarHtml(S.form, selSecs);
+        }
       }
       return;
     }
@@ -1446,13 +1965,34 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
         else { S.draft.revisao.hash = ''; S.draft.revisao.data = ''; }
       }
       S.dirty = true; const m = $('#dirtymark'); if (m) { m.className = 'dirty'; m.textContent = '● salvando...'; }
-      scheduleAutosave();
+      if (el.dataset.f === 'revisao.aprovado' || el.dataset.f === 'revisao.revisadoPor') saveAutosaveNow();
+      else scheduleAutosave();
       const rs = $('#revisao-estado'); if (rs) { const e = C.estadoRevisao(S.draft); rs.textContent = e.texto; rs.className = 'pill ' + (e.validado ? 'ok' : 'warn'); }
       if (S.tab === 'poster' && S.draft.poster) { const pv = $('#posterPreview'); if (pv) pv.innerHTML = (S.draft.poster.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(S.draft) + '</div>' : '') + C.renderPoster(S.draft.poster, S.draft.author, S.draft.epistemicType); }
     }
   });
-  /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) ---------- */
+  /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) e radiogroups ---------- */
   document.addEventListener('keydown', (e) => {
+    const radio = e.target && e.target.closest && e.target.closest('[role="radio"]');
+    if (radio) {
+      const rg = radio.closest('[role="radiogroup"]');
+      if (rg && ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+        const items = Array.from(rg.querySelectorAll('[role="radio"]'));
+        const cur = items.indexOf(radio);
+        if (cur >= 0 && items.length > 1) {
+          e.preventDefault();
+          const step = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+          const next = items[(cur + step + items.length) % items.length];
+          if (next && next.dataset.a && A[next.dataset.a]) {
+            const c = next.dataset.c, v = next.dataset.v;
+            A[next.dataset.a](next, e);
+            const fresh = document.querySelector('[role="radio"][data-c="' + c + '"][data-v="' + v + '"]');
+            if (fresh) fresh.focus();
+          }
+          return;
+        }
+      }
+    }
     const tab = e.target && e.target.closest && e.target.closest('[role="tab"]');
     if (!tab) return;
     const list = tab.closest('[role="tablist"]');
@@ -1527,17 +2067,20 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (vt) vt.textContent = verTopText;
     if (vf) vf.textContent = verFootText;
   }
+  function applyManifestVersion(m) {
+    if (!m || !m.motor) return;
+    const top = 'motor v' + m.motor;
+    const foot = 'motor v' + m.motor + (m.pacote ? ' · pacote ' + m.pacote : '') + (m.contrato && m.contrato.schema ? ' · ' + m.contrato.schema : '');
+    setVersionText(top, foot);
+  }
   setVersionText('motor v' + C.VERSION, 'motor v' + C.VERSION);
-  if (typeof fetch === 'function') {
-    fetch('manifest.json').then((r) => (r.ok ? r.json() : null)).then((m) => {
-      if (!m || !m.motor) return;
-      const top = 'motor v' + m.motor;
-      const foot = 'motor v' + m.motor + (m.pacote ? ' · pacote ' + m.pacote : '') + (m.contrato && m.contrato.schema ? ' · ' + m.contrato.schema : '');
-      setVersionText(top, foot);
-    }).catch(() => { /* offline / standalone usa C.VERSION */ });
+  if (window.MATHLAB_MANIFEST) {
+    applyManifestVersion(window.MATHLAB_MANIFEST);
+  } else if (typeof fetch === 'function') {
+    fetch('manifest.json').then((r) => (r.ok ? r.json() : null)).then(applyManifestVersion).catch(() => { /* offline / standalone usa C.VERSION */ });
   }
 
   const st = document.createElement('style'); st.textContent = C.COVER_CSS + '\n' + C.POSTER_CSS; document.head.appendChild(st);
   render();
-  window.__mathlab = { S, lib: () => lib, A, render, saveAutosaveNow, readPendingAutosave, clearAutosave, storageUsageInfo };
+  window.__mathlab = { S, lib: () => lib, A, render, AI_STATES, deriveAiState, exportFormatLabel, exportBadgeText, markExported, printHTML, exportPdf, saveAutosaveNow, readPendingAutosave, clearAutosave, storageUsageInfo };
 })();
