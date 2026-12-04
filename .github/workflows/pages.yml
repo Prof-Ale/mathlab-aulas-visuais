@@ -18,16 +18,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Reconstruir versão standalone
+        run: npm run build
       - name: Testes do núcleo
         run: npm test
+      - name: Auditoria de acessibilidade
+        run: node tools/audit-a11y.js
       - name: Montar site
         run: |
           mkdir -p _site
-          cp -r index.html css js assets dist _site/
+          cp -r index.html manifest.json css js assets dist _site/
+          touch _site/.nojekyll
+      - name: Verificar artefatos essenciais
+        run: |
+          test -f _site/index.html
+          test -f _site/manifest.json
           test -f _site/assets/avatar-prof-ale-1.jpg
           test -f _site/assets/logo-mathlab-clean.jpg
+          test -f _site/assets/logo-mathlab-selo.jpg
+          test -f _site/assets/vendor/katex/katex.min.css
+          test -f _site/assets/vendor/katex/katex.min.js
           test -f _site/dist/mathlab-standalone.html
-          touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

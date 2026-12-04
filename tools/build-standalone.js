@@ -24,16 +24,36 @@ function inlineExportFonts() {
   return '<script>window.MATHLAB_INLINE_FONTS=' + JSON.stringify(map) + ';</script>';
 }
 
+function inlineStylesCss() {
+  let css = rd('css/styles.css');
+  css = css.replace(/url\(["']?\.\.\/assets\/fontes\/([^"')]+\.woff2)["']?\)/g, (orig, file) => {
+    const p = path.join(root, 'assets', 'fontes', file);
+    if (!fs.existsSync(p)) return orig;
+    return 'url("data:font/woff2;base64,' + fs.readFileSync(p).toString('base64') + '")';
+  });
+  return css;
+}
+
+function inlineManifest() {
+  const m = JSON.parse(rd('manifest.json'));
+  return '<script>window.MATHLAB_MANIFEST=' + JSON.stringify(m) + ';</script>';
+}
+
 let html = rd('index.html');
+const logoSeloPath = path.join(root, 'assets', 'logo-mathlab-selo.jpg');
+if (fs.existsSync(logoSeloPath)) {
+  const logoUri = 'data:image/jpeg;base64,' + fs.readFileSync(logoSeloPath).toString('base64');
+  html = html.split('assets/logo-mathlab-selo.jpg').join(logoUri);
+}
 const katexCss = inlineKatexCss();
-html = html.replace('<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">', '<style id="katex-inline-css">\n' + katexCss + '\n</style>');
-html = html.replace('<link rel="stylesheet" href="css/styles.css">', '<style>\n' + rd('css/styles.css') + '\n</style>\n' + inlineExportFonts());
+html = html.replace('<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">', () => '<style id="katex-inline-css">\n' + katexCss + '\n</style>');
+html = html.replace('<link rel="stylesheet" href="css/styles.css">', () => '<style>\n' + inlineStylesCss() + '\n</style>\n' + inlineExportFonts() + '\n' + inlineManifest());
 html = html.replace(
   '<script src="assets/vendor/katex/katex.min.js"></script>',
-  '<script>\n' + rd('assets/vendor/katex/katex.min.js').replace(/<\/script/gi, '<\\/script') + '\n</script>'
+  () => '<script>\n' + rd('assets/vendor/katex/katex.min.js').replace(/<\/script/gi, '<\\/script') + '\n</script>'
 );
 for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/catalogo-mathlab.js', 'js/core.js', 'js/pptx.js', 'js/dominios.js', 'js/livro.js', 'js/video.js', 'js/fontes.js', 'js/curriculum-engine.js', 'js/dua-diretrizes.js', 'js/pedagogical-engine.js', 'js/editorial-engine.js', 'js/traceability.js', 'js/quality-engine.js', 'js/curriculo-sp-2027.js', 'js/app.js']) {
-  html = html.replace('<script src="' + s + '"></script>', '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>');
+  html = html.replace('<script src="' + s + '"></script>', () => '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>');
 }
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), html);

@@ -34,6 +34,17 @@ const appPairs = [
   { name: 'app active tab (#0d2b5b on #f7b500)', fg: '#0d2b5b', bg: '#f7b500' },
   { name: 'app body (#0d2b5b on #ffffff)', fg: '#0d2b5b', bg: '#ffffff' },
   { name: 'app muted (#4d5d7e on #ffffff)', fg: '#4d5d7e', bg: '#ffffff' },
+  { name: 'app dark .pill.ok (#4cd48d on #123324)', fg: '#4cd48d', bg: '#123324' },
+  { name: 'app dark .pill.bad (#ff948a on #3e1915)', fg: '#ff948a', bg: '#3e1915' },
+  { name: 'app dark .pill.warn (#f5c459 on #3a2b09)', fg: '#f5c459', bg: '#3a2b09' },
+  { name: 'app dark/light .b.danger & #toast.err (#ffffff on #b3261e)', fg: '#ffffff', bg: '#b3261e' },
+];
+
+const focusPairs = [
+  { name: 'foco claro (#0d2b5b on #ffffff, WCAG 1.4.11 >=3:1)', fg: '#0d2b5b', bg: '#ffffff', min: 3.0 },
+  { name: 'foco claro (#0d2b5b on #edf1f6, WCAG 1.4.11 >=3:1)', fg: '#0d2b5b', bg: '#edf1f6', min: 3.0 },
+  { name: 'foco escuro (#f7b500 on #14203d, WCAG 1.4.11 >=3:1)', fg: '#f7b500', bg: '#14203d', min: 3.0 },
+  { name: 'foco header (#f7b500 on #0d2b5b, WCAG 1.4.11 >=3:1)', fg: '#f7b500', bg: '#0d2b5b', min: 3.0 },
 ];
 
 const exportedPairs = [
@@ -65,7 +76,15 @@ allPairs.forEach((p) => {
   if (!ok) failures.push(`${p.name}: ${r.toFixed(2)}:1 (< 4.5:1)`);
   console.log(`   - ${p.name}: ${r.toFixed(2)}:1 [${ok ? 'OK' : 'FALHA'}]`);
 });
+console.log('8. Contraste de foco não-textual WCAG 2.2 AA (mínimo 3.0:1):');
+focusPairs.forEach((p) => {
+  const r = contrast(p.fg, p.bg);
+  const ok = r >= p.min;
+  if (!ok) failures.push(`${p.name}: ${r.toFixed(2)}:1 (< ${p.min}:1)`);
+  console.log(`   - ${p.name}: ${r.toFixed(2)}:1 [${ok ? 'OK' : 'FALHA'}]`);
+});
 
+if (rawLabelsWithoutFor > 0) failures.push(`${rawLabelsWithoutFor} <label> sem atributo for= em js/app.js`);
 if (forbiddenExportTextColor) failures.push('CSS exportado usa color:#F57C00 (abaixo de 4.5:1 em fundo claro)');
 if (!hasSkipLink) failures.push('Skip-link ausente');
 if (!hasTabPanel) failures.push('role="tabpanel" ausente');
