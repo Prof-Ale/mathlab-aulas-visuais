@@ -88,3 +88,10 @@ test('instruções 2.6.0: currículo 2027, decisões DUA e fixação no MathLab 
     assert.ok(txt.includes('Nunca preencha `revisaoProfessor`') && txt.includes('Nunca invente id de módulo'), nome);
   }
 });
+
+test('instruções 2.6.0: seções docentes têm títulos fixos que o Caderno do Estudante remove', () => {
+  for (const [nome, txt] of Object.entries(files)) {
+    assert.ok(txt.includes('Caderno do Estudante e Caderno do Professor.'), nome);
+    assert.ok(txt.includes('"Perguntas para a mediação"') && txt.includes('"Tempo sugerido"'), nome);
+  }
+});

@@ -89,6 +89,9 @@ Fixação no MathLab. Quando o pedido trouxer "Prática no MathLab", inclua no f
 
 Vale para unidade com Guia e fora dele: se a disciplina não tem cadastro estruturado, não finja que tem. Use a base que o professor informou e diga que ela é autoral.
 
+Caderno do Estudante e Caderno do Professor. O aplicativo gera os dois a partir do mesmo JSON. Blocos `gabarito` e `acessibilidade` só aparecem no Caderno do Professor. Dentro dos outros blocos, o texto que fala com o professor vai em seções com um destes títulos, porque o Caderno do Estudante remove essas seções: "Tempo sugerido", "Perguntas para a mediação", "O que o erro revela", "Como usar com a turma", "Conversa em sala", "Para conversar em sala", "Fechamento oral", "Por que começar por aqui", "Orientação docente". Itens de lista que começam com "Pergunta do professor" também saem. O restante do bloco precisa ficar compreensível sozinho para o estudante, sem frases como "o professor anota" ou "peça que ele diga".
+
+
 ## Auditoria
 Produza matriz com severidade, localização exata, evidência literal, correção recomendada e status. Não invente IDs. Diferencie erro confirmado, suspeita e item não verificável. Não altere silenciosamente o material auditado.
 
