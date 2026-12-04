@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const get = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
 const final = args.includes('--final'); const asJson = args.includes('--json');
 const currPath = get('--curr'); const bpPath = get('--blueprint'); const matDir = get('--materiais');
-if (!currPath || !bpPath) { console.error('Uso: node tools/auditar-colecao.mjs --curr <json> --blueprint <json> [--materiais <pasta>] [--crosswalk <json>] [--final] [--json]'); process.exit(2); }
+if (!currPath || !bpPath) { console.error('Uso: node tools/auditar-colecao.mjs --curr <json> --blueprint <json> [--materiais <pasta>] [--crosswalk <json> [--fontes <json>]] [--final] [--json]'); process.exit(2); }
 const curr = JSON.parse(fs.readFileSync(currPath, 'utf8'));
 const blueprint = JSON.parse(fs.readFileSync(bpPath, 'utf8'));
 let materiais = [];
@@ -25,7 +25,10 @@ const res = Quality.auditCollection({ curr, blueprint, materiais, confereFn, fin
 const cwPath = get('--crosswalk');
 if (cwPath) {
   const cw = JSON.parse(fs.readFileSync(cwPath, 'utf8'));
-  const extra = Cur.validateCrosswalk(curr, cw);
+  const fontesPath = get('--fontes');
+  const fontes = fontesPath ? JSON.parse(fs.readFileSync(fontesPath, 'utf8')) : null;
+  const extra = Cur.validateCrosswalk(curr, cw, fontes);
+  if (fontes) extra.push(...Cur.validateFontes(fontes, cw, curr));
   const usados = new Set(); materiais.forEach((m) => { (m.curriculum?.objetivoIds || []).forEach((i) => usados.add(i)); (m.blocks || []).forEach((b) => (b.objetivoIds || []).forEach((i) => usados.add(i))); });
   extra.push(...Cur.usoDeCorrespondencias(cw, [...usados]));
   res.achados.push(...extra);

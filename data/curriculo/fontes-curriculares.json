@@ -1,0 +1,30 @@
+{
+  "$comment": "Registro das edições do Guia usadas em cada conferência. O Guia é documento vivo: a versão curricular é uma referência de trabalho, não uma verdade permanente.",
+  "fontes": [
+    {
+      "fonteVersaoId": "guia-sp-mat-anos-finais-2027@2026-11-25",
+      "documento": "Matemática - Anos Finais - 2027 (Currículo Priorizado, SEDUC-SP)",
+      "ultimaAtualizacaoNaFonte": "2026-11-25",
+      "sha256TextoExtraido": "2fe55b877718590703211e6473c5e2ba4dc0d51a79734787ce3985fa08e2c044",
+      "conferidoEm": "2026-12-03",
+      "conferidoPor": "Prof. Alessandro Barbosa dos Santos"
+    },
+    {
+      "fonteVersaoId": "guia-sp-mat-ensino-medio-2027@2026-11-25",
+      "documento": "Matemática - Ensino Médio - 2027 (Currículo Priorizado, SEDUC-SP)",
+      "ultimaAtualizacaoNaFonte": "2026-11-25",
+      "sha256TextoExtraido": "625d98e875d560fcbca28bf3f428cdd09c4c56591f51263ba7575c831085377d",
+      "conferidoEm": "2026-12-03",
+      "conferidoPor": "Prof. Alessandro Barbosa dos Santos"
+    }
+  ],
+  "versoesCurriculares": [
+    {
+      "versaoCurricular": "curriculo.sp.matematica.2027.v1.0",
+      "fonteVersaoIds": ["guia-sp-mat-anos-finais-2027@2026-11-25", "guia-sp-mat-ensino-medio-2027@2026-11-25"],
+      "congeladaEm": "2026-12-03",
+      "status": "vigente",
+      "observacao": "Referência de trabalho. Quando a Secretaria atualizar o Guia, criar nova versão e migrar o crosswalk sem herdar aprovações."
+    }
+  ]
+}

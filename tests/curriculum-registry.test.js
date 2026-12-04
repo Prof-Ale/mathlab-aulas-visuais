@@ -137,3 +137,63 @@ test('registro CSV das 69 AEs segue o JSON (fonte única)', () => {
   const csv = fs.readFileSync(path.join(root, 'data/curriculo/REGISTRO_CURRICULAR_SP_MATEMATICA_2027_v1.0.csv'), 'utf8');
   assert.equal(csv.trim().split('\n').length, curriculum.objetivos.length + 1);
 });
+
+/* ---- Guia como documento vivo: fontes, histórico, comparação e migração ---- */
+const fontes = require('../data/curriculo/fontes-curriculares.json');
+
+test('fontes: registro íntegro e crosswalk real sem bloqueantes com fontes e histórico', () => {
+  assert.equal(Cur.validateFontes(fontes, crosswalk, curriculum).filter((x) => x.nivel === 'bloqueante').length, 0);
+  assert.equal(Cur.validateCrosswalk(curriculum, crosswalk, fontes).filter((x) => x.nivel === 'bloqueante').length, 0);
+  assert.ok(fontes.fontes.every((f) => /^[0-9a-f]{64}$/.test(f.sha256TextoExtraido) && f.ultimaAtualizacaoNaFonte === '2026-11-25'));
+  assert.equal(bundle.fontes.fontes.length, fontes.fontes.length);
+});
+
+test('histórico: toda correspondência registra de onde veio e o último estado confere', () => {
+  crosswalk.correspondencias.forEach((c) => { assert.ok(c.historico.length >= 1); assert.equal(c.historico[c.historico.length - 1].para, c.mappingStatus); });
+  const ruim = JSON.parse(JSON.stringify(crosswalk)); ruim.correspondencias[0].historico[ruim.correspondencias[0].historico.length - 1].para = 'INFERRED';
+  assert.ok(Cur.validateCrosswalk(curriculum, ruim, fontes).some((x) => x.regra === 'CRW15' && x.nivel === 'bloqueante'));
+});
+
+test('comparação: detecta AE adicionada, removida e alterada', () => {
+  const novo = JSON.parse(JSON.stringify(curriculum)); novo.versaoCurricular = 'curriculo.sp.matematica.2027.v1.1';
+  novo.objetivos[34].descricao += ' (revisado)'; const removida = novo.objetivos.pop(); novo.objetivos.push({ ...novo.objetivos[0], id: 'OBJ-070' });
+  const d = Cur.compararCurriculos(curriculum, novo);
+  assert.deepEqual(d.removidos, [removida.id]); assert.deepEqual(d.adicionados, ['OBJ-070']);
+  assert.ok(d.alterados.some((x) => x.id === 'OBJ-035' && x.campos.includes('descricao')));
+  assert.equal(Cur.compararCurriculos(curriculum, curriculum).semMudanca, true);
+});
+
+test('migração: nova versão não herda aprovações e preserva o histórico', () => {
+  const novo = JSON.parse(JSON.stringify(curriculum)); novo.versaoCurricular = 'curriculo.sp.matematica.2027.v1.1'; novo.objetivos[34].descricao += ' (revisado)';
+  const d = Cur.compararCurriculos(curriculum, novo);
+  const m = Cur.migrarCrosswalk(crosswalk, d, novo.versaoCurricular, { data: '2027-02-01' });
+  assert.equal(m.correspondencias.filter((c) => c.mappingStatus === 'CONFIRMED').length, 0);
+  const cw1 = m.correspondencias.find((c) => c.id === 'CW-001');
+  assert.equal(cw1.mappingStatus, 'PENDING_REVIEW'); assert.equal(cw1.reviewedBy, null); assert.deepEqual(cw1.afetadaPorMudanca, ['descricao']);
+  assert.equal(cw1.historico.length, crosswalk.correspondencias[0].historico.length + 1);
+  assert.equal(cw1.confirmadaNaVersaoAnterior, 'curriculo.sp.matematica.2027.v1.0');
+  assert.equal(crosswalk.correspondencias[0].mappingStatus, 'CONFIRMED');
+  const a = Cur.validateCrosswalk(novo, m, fontes);
+  assert.equal(a.filter((x) => x.nivel === 'bloqueante' && x.regra !== 'CRW13').length, 0);
+});
+
+test('confirmação de outra versão bloqueia (CRW14) e AE removida vira REJECTED', () => {
+  const ruim = JSON.parse(JSON.stringify(crosswalk)); ruim.versaoCurricular = 'curriculo.sp.matematica.2027.v1.1';
+  assert.ok(Cur.validateCrosswalk(curriculum, ruim, fontes).some((x) => x.regra === 'CRW14'));
+  const novo = JSON.parse(JSON.stringify(curriculum)); novo.versaoCurricular = 'x'; novo.objetivos = novo.objetivos.filter((o) => o.id !== 'OBJ-067');
+  const m = Cur.migrarCrosswalk(crosswalk, Cur.compararCurriculos(curriculum, novo), 'x');
+  assert.equal(m.correspondencias.find((c) => c.mappedAEId === 'OBJ-067').mappingStatus, 'REJECTED');
+});
+
+test('material: versão curricular ausente é pendência e versão antiga é aviso', () => {
+  const base = { curriculum: { objetivoIds: ['OBJ-001'] } };
+  assert.equal(Cur.auditMaterialVersion(base, curriculum)[0].regra, 'QC10');
+  assert.equal(Cur.auditMaterialVersion({ curriculum: { objetivoIds: ['OBJ-001'], versaoCurricular: 'antiga' } }, curriculum)[0].regra, 'QC11');
+  assert.equal(Cur.auditMaterialVersion({ curriculum: { objetivoIds: ['OBJ-001'], versaoCurricular: curriculum.versaoCurricular } }, curriculum).length, 0);
+});
+
+test('contrato: normalização preserva curriculum.versaoCurricular', () => {
+  const raw = JSON.parse(JSON.stringify(studentRaw)); raw.curriculum = Object.assign({}, raw.curriculum, { versaoCurricular: 'curriculo.sp.matematica.2027.v1.0' });
+  assert.equal(Core.normalize(raw).curriculum.versaoCurricular, 'curriculo.sp.matematica.2027.v1.0');
+  assert.equal(Core.normalize(studentRaw).curriculum.versaoCurricular, '');
+});

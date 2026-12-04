@@ -63,6 +63,7 @@
       list.push(...Ped.auditPedagogical(m).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
       list.push(...auditMath(m, confereFn).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
       list.push(...auditAccessibility(m).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
+      list.push(...Cur.auditMaterialVersion(m, curr).map((x) => Object.assign({}, x, { onde: 'materiais[' + i + '].' + x.onde })));
     });
     if (final) list = list.map((x) => x.nivel === 'pendencia' ? Object.assign({}, x, { nivel: 'bloqueante' }) : x);
     const trace = (curr && blueprint) ? Trace.buildTraceMatrix(curr, blueprint, materiais || [], catalogo) : null;

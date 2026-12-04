@@ -906,6 +906,7 @@
       const selObjs = selectedCurriculumObjs(f);
       if (selObjs.length) {
         out.push('Base curricular oficial vinculada (' + (curr.versaoCurricular || curr.versao) + '):');
+        out.push('No JSON de retorno, inclua curriculum: {"curriculoId": "' + (curr.curriculoId || 'curr-sp-2027') + '", "versaoCurricular": "' + (curr.versaoCurricular || curr.versao) + '", "objetivoIds": [os ids abaixo]}.');
         selObjs.forEach((o) => {
           const st = o.evidenciasBaselineMathLab && o.evidenciasBaselineMathLab.status ? o.evidenciasBaselineMathLab.status : 'PENDENTE';
           out.push('  - [' + o.id + '] ' + o.descricao + ' | BNCC: ' + ((o.bnccCodigos || []).join(', ') || 'não publicada') + ' | Cobertura MathLab (snapshot 02/12/2026): ' + st + ' (não promover estado automaticamente).');

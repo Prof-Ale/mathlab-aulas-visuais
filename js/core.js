@@ -1221,6 +1221,7 @@
     if (/^2\.\d+$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
+      versaoCurricular: String(o.curriculum.versaoCurricular || ''),
       ano: Number.isInteger(o.curriculum.ano) ? o.curriculum.ano : null,
       serie: Number.isInteger(o.curriculum.serie) ? o.curriculum.serie : null,
       bimestres: Array.isArray(o.curriculum.bimestres) ? [...new Set(o.curriculum.bimestres.filter(Number.isInteger))] : [],
