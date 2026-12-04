@@ -908,7 +908,10 @@
         out.push('Base curricular oficial vinculada (' + (curr.versaoCurricular || curr.versao) + '):');
         selObjs.forEach((o) => {
           const st = o.evidenciasBaselineMathLab && o.evidenciasBaselineMathLab.status ? o.evidenciasBaselineMathLab.status : 'PENDENTE';
-          out.push('  - [' + o.id + '] ' + o.descricao + ' | BNCC: ' + ((o.bnccCodigos || []).join(', ') || 'não publicada') + ' | Crosswalk MathLab: ' + st + ' (não promover estado automaticamente).');
+          out.push('  - [' + o.id + '] ' + o.descricao + ' | BNCC: ' + ((o.bnccCodigos || []).join(', ') || 'não publicada') + ' | Cobertura MathLab (snapshot 02/12/2026): ' + st + ' (não promover estado automaticamente).');
+          const cw = (window.MathLabCurriculumData && window.MathLabCurriculumData.crosswalk) || {};
+          (cw.correspondencias || []).filter((c) => c.mappedAEId === o.id).forEach((c) => out.push('      Sequência do Guia, p. ' + c.page + ', ' + c.lessonReference + ': rótulo impresso ' + c.printedAELabel + ' lido como ' + c.mappedAELabel + ' [' + c.mappingStatus + (c.mappingStatus === 'CONFIRMED' ? ', revisado em ' + c.reviewDate : ', não citar como referência oficial validada') + '].'));
+          (cw.divergenciasNormativas || []).filter((d) => d.objetivoId === o.id).forEach((d) => out.push('      Divergência normativa aberta: ' + d.codigoDeclarado + (d.codigoApoioNaSequencia ? ' x ' + d.codigoApoioNaSequencia : '') + '. Manter o código da síntese.'));
         });
       }
     } else if (f.currCustom) {
