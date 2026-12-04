@@ -233,9 +233,9 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ### Manter as instruções e versões em sincronia
 - `manifest.json` é a fonte única de versões. Ao subir de versão, atualize primeiro `manifest.json` e depois os arquivos verificados por `tests/manifesto.test.js`.
-- `skill/SKILL.md` é a fonte completa das instruções (v2.5.1: reparo não obstrutivo com reconciliação sem ID, trava de integridade, identidade visual oficial MathLab e personagem Professor Alê, capas editoriais com título e pôster infográfico de página única); `gemini/GEM_INSTRUCOES.md` e `chatgpt/CHATGPT_GPT_INSTRUCOES.md` trazem o mesmo conteúdo integral (`tests/instrucoes.test.js` confere os campos, a versão em `manifest.json` e a integridade das seções).
+- `skill/SKILL.md` é a fonte completa das instruções (v2.6.0: currículo 2027 e crosswalk, decisões DUA 3.0 e fixação no MathLab; antes, 2.5.1: reparo não obstrutivo com reconciliação sem ID, trava de integridade, identidade visual oficial MathLab e personagem Professor Alê, capas editoriais com título e pôster infográfico de página única); `gemini/GEM_INSTRUCOES.md` e `chatgpt/CHATGPT_GPT_INSTRUCOES.md` trazem o mesmo conteúdo integral (`tests/instrucoes.test.js` confere os campos, a versão em `manifest.json` e a integridade das seções).
 - `chatgpt/plugin/` guarda o pacote do plugin do ChatGPT (`manifest.json`, `.codex-plugin/plugin.json` e `skills/mathlab-aulas-visuais/SKILL.md`), que substitui os GPTs personalizados após 11/12/2026. O teste confere que o `SKILL.md` do plugin é idêntico a `skill/SKILL.md` e que a versão do plugin acompanha `manifest.json`. Para publicar: zipar o conteúdo dessa pasta com o nome `mathlab-aulas-visuais-<versão>.zip`.
-- Limite a conferir: a skill 2.5.1 tem cerca de 21 mil caracteres. O plugin e o Claude aceitam; para o Gem do Gemini e para um GPT antigo, confira se o campo de instruções comporta esse tamanho antes de colar.
+- Limite a conferir: a skill 2.6.0 tem cerca de 24 mil caracteres. O plugin e o Claude aceitam; para o Gem do Gemini e para um GPT antigo, confira se o campo de instruções comporta esse tamanho antes de colar.
 
 ---
 

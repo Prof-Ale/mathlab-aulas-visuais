@@ -930,6 +930,7 @@
       const ativos = (f.duaDiretrizes && f.duaDiretrizes.length ? f.duaDiretrizes : FORM_DEFAULTS.duaDiretrizes)
         .map((id) => DUA.DIRETRIZES[id] ? id + '. ' + DUA.DIRETRIZES[id].nome : '').filter(Boolean);
       if (ativos.length) out.push('DUA 3.0 transversal (aplicar ao planejamento, materiais, métodos e avaliações):\n  - ' + ativos.join('\n  - '));
+      out.push('Decisões DUA verificáveis: em cada bloco de atividade, devolva dua.decisoes como lista de {"ponto": "2.2", "barreira": "...", "decisao": "...", "relacaoObjetivo": "..."}, com pontos que existam nas Diretrizes 3.0. Não preencha dua.revisaoProfessor: quem revisa é o professor.');
     }
     if (f.duaNotas && f.duaNotas.trim()) out.push('Barreiras previstas e apoios da turma: ' + f.duaNotas.trim());
     return out.join('\n\n');

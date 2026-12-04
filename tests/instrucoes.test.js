@@ -61,7 +61,7 @@ test('instruções: exemplo JSON de mathlab.repair/1 é válido e aceito pelo co
   }
 });
 
-test('plugin do ChatGPT: SKILL.md idêntico à skill, versão e pacote coerentes com manifest.json (v2.5.1)', () => {
+test('plugin do ChatGPT: SKILL.md idêntico à skill, versão e pacote coerentes com manifest.json (v2.6.0)', () => {
   const plug = path.join(root, 'chatgpt', 'plugin');
   const sk = fs.readFileSync(path.join(plug, 'skills', 'mathlab-aulas-visuais', 'SKILL.md'), 'utf8');
   assert.equal(sk, files.skill, 'SKILL.md do plugin difere de skill/SKILL.md');
@@ -72,11 +72,19 @@ test('plugin do ChatGPT: SKILL.md idêntico à skill, versão e pacote coerentes
   assert.ok(pm.skills.every((s) => fs.existsSync(path.join(plug, s.path))), 'caminho de skill do manifesto do plugin existe');
 });
 
-test('instruções 2.5.1: identidade visual oficial, capa com título e pôster com conferência', () => {
+test('instruções 2.6.0: identidade visual oficial, capa com título e pôster com conferência', () => {
   for (const [nome, txt] of Object.entries(files)) {
     assert.ok(txt.includes('## Identidade visual oficial MathLab e personagem Professor Alê'), nome);
     assert.ok(txt.includes('## Capas editoriais de apostilas'), nome);
     assert.ok(txt.includes('### Conferência de correspondência com a apostila'), nome);
     assert.ok(txt.includes('### Diagnóstico sem busca literal'), nome);
+  }
+});
+
+test('instruções 2.6.0: currículo 2027, decisões DUA e fixação no MathLab em todas as cópias', () => {
+  for (const [nome, txt] of Object.entries(files)) {
+    assert.ok(txt.includes('## Currículo 2027, DUA 3.0 e fixação no MathLab (v2.6.0)'), nome);
+    assert.ok(txt.includes('versaoCurricular') && txt.includes('objetivoIds') && txt.includes('dua') && txt.includes('decisoes'), nome);
+    assert.ok(txt.includes('Nunca preencha `revisaoProfessor`') && txt.includes('Nunca invente id de módulo'), nome);
   }
 });
