@@ -236,3 +236,12 @@ test('infográfico de abertura tem altura fixa de uma A4 e a arte ocupa só o es
   assert.ok(/\.mlopen-art\{[^}]*flex:1 1 0;min-height:0/.test(css), 'a arte divide o espaço que sobra');
   assert.ok(/\.mlopen-art img\{[^}]*max-height:100%/.test(css) && !/max-height:820px/.test(css), 'sem teto fixo que empurra a faixa para a página seguinte');
 });
+
+test('exportar PDF imprime de um iframe do tamanho de uma A4, não de um iframe 0x0', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const i = src.indexOf('function printHTML');
+  const corpo = src.slice(i, i + 3500);
+  assert.ok(!/width:0;height:0/.test(corpo), 'iframe 0x0 faz a paginação medir uma página colapsada');
+  assert.ok(/width:794px;height:1123px/.test(corpo), 'A4 a 96 dpi');
+  assert.ok(/left:-12000px/.test(corpo), 'fora da tela');
+});
