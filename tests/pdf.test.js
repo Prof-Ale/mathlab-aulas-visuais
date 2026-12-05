@@ -198,12 +198,13 @@ test('renderizador A4: separação rigorosa Estudante vs Professor, capa com 4 o
 });
 
 test('Caderno do Estudante remove seções de mediação docente dentro dos blocos; Professor mantém', () => {
-  const md = '### Definição\n\nFração é parte de um inteiro.\n\n### Tempo sugerido\n\nAula de 50 min.\n\n### Perguntas para a mediação\n\n1. Em 2/5, o que o 5 conta?\n\n### O que o erro revela\n\n* Quem escreve 4/3 trocou a ordem.\n\n### Exemplo 1\n\n* **Pergunta do professor:** "Quanto vale o 3?"\n* Conferência: 3 de 4.\n\n### Como usar com a turma\n\nOrganize duplas.';
+  const md = '### Definição\n\nFração é parte de um inteiro.\n\n### Tempo sugerido\n\nAula de 50 min.\n\n### Perguntas para a mediação\n\n1. Em 2/5, o que o 5 conta?\n\n### O que o erro revela\n\n* Quem escreve 4/3 trocou a ordem.\n\n### Exemplo 1\n\n* **Pergunta do professor:** "Quanto vale o 3?"\n* Conferência: 3 de 4.\n\n### Como fazer\n\n1. Comece pelo módulo Frações.\n\n### Para conversar\n\nQual questão foi mais difícil?';
   assert.ok(typeof C.semSecoesDocentes === 'function');
   const est = C.semSecoesDocentes(md);
   assert.ok(est.includes('Definição') && est.includes('Fração é parte de um inteiro.'));
   assert.ok(est.includes('Exemplo 1') && est.includes('Conferência: 3 de 4.'));
-  for (const x of ['Tempo sugerido', 'Perguntas para a mediação', 'O que o erro revela', 'Pergunta do professor', 'Como usar com a turma', 'Organize duplas']) assert.ok(!est.includes(x), 'não deve conter: ' + x);
+  assert.ok(est.includes('Comece pelo módulo Frações.') && est.includes('Qual questão foi mais difícil?'), 'passos dirigidos ao estudante ficam');
+  for (const x of ['Tempo sugerido', 'Perguntas para a mediação', 'O que o erro revela', 'Pergunta do professor']) assert.ok(!est.includes(x), 'não deve conter: ' + x);
   const mat = C.normalize({ schema: 'mathlab.material/2', title: 'Frações', author: 'Prof. Alê Barbosa', discipline: 'Matemática', level: '6º ano do Ensino Fundamental', topic: 'Frações', blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: md }] });
   const e = C.toApostila(mat, { perfil: 'estudante' }), d = C.toApostila(mat, { perfil: 'docente' });
   assert.ok(!e.includes('Perguntas para a mediação') && !e.includes('Tempo sugerido'));
