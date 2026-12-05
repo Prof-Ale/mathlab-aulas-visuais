@@ -226,3 +226,13 @@ test('duração fica fora da capa e só aparece na Apresentação ao professor',
   assert.ok(doc.includes('Tempo sugerido, perguntas para a mediação') && doc.includes('href="https://prof-ale.github.io/MathLab/#fra"'));
   assert.ok(doc.includes('Sem fonte externa.') && doc.includes('A revisão pedagógica é sua'));
 });
+
+test('infográfico de abertura tem altura fixa de uma A4 e a arte ocupa só o espaço que sobra', () => {
+  const mat = C.normalize({ schema: 'mathlab.material/2', title: 'Frações', author: 'Prof. Alê Barbosa', discipline: 'Matemática', level: '6º ano', topic: 'Frações', poster: { title: 'Frações', openingInfographic: true, infographicArt: 'data:image/jpeg;base64,AAAA', infographicArtAlt: 'Arte' }, blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: 'Texto.' }] });
+  const h = C.toApostila(mat, { perfil: 'estudante' });
+  const css = h;
+  assert.ok(/\.mlopen-info\{[^}]*box-sizing:border-box;height:1100px/.test(css), 'altura fixa, sem min-height que estoura a página');
+  assert.ok(!/\.mlopen-info\{[^}]*min-height:1050px/.test(css));
+  assert.ok(/\.mlopen-art\{[^}]*flex:1 1 0;min-height:0/.test(css), 'a arte divide o espaço que sobra');
+  assert.ok(/\.mlopen-art img\{[^}]*max-height:100%/.test(css) && !/max-height:820px/.test(css), 'sem teto fixo que empurra a faixa para a página seguinte');
+});
