@@ -1926,7 +1926,7 @@
 
   /* ---------- Infográfico de Abertura (camada 3 da sequência editorial definitiva) ---------- */
   const INFOGRAPHIC_CSS = [
-    '.mlopen-info{background:#F8F3E6;border:3px solid #0D2B5B;border-radius:14px;padding:20px 24px;min-height:1050px;display:flex;flex-direction:column;gap:14px;color:#0D2B5B}',
+    '.mlopen-info{background:#F8F3E6;border:3px solid #0D2B5B;border-radius:14px;padding:20px 24px;box-sizing:border-box;height:1100px;display:flex;flex-direction:column;gap:12px;color:#0D2B5B;overflow:hidden}',
     '.mlopen-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:4px solid #F7B500;padding-bottom:10px}',
     '.mlopen-kicker{font-family:"Fredoka",sans-serif;font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:#9A4600;font-weight:700}',
     '.mlopen-head h2{font-family:"Fredoka",sans-serif;font-size:24px;margin:2px 0;color:#0D2B5B}',
@@ -1940,7 +1940,8 @@
     '.mlopen-guia{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #0D2B5B;border-radius:12px;padding:8px 14px}',
     '.mlopen-guia img{width:96px;height:96px;object-fit:contain;flex:none}',
     '.mlopen-guia .mlclean-balao{flex:1;font-size:16px}',
-    '.mlopen-art{margin:0;flex:1}.mlopen-art img{display:block;width:100%;max-height:820px;object-fit:contain;border-radius:12px;border:2px solid #0D2B5B}',
+    '.mlopen-art{margin:0;flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center}.mlopen-art img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:12px;border:2px solid #0D2B5B}',
+    '.mlopen-head,.mlopen-strip,.mlopen-guia,.mlopen-foot{flex:none}.mlopen-grid{min-height:0}',
     '.mlopen-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
     '.mlopen-foot{display:flex;justify-content:space-between;font-size:11.5px;color:#334155;border-top:2px dashed #0D2B5B;padding-top:6px;font-weight:700}',
   ].join('\n');
