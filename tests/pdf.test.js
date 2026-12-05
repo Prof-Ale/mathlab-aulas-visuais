@@ -237,11 +237,19 @@ test('infográfico de abertura tem altura fixa de uma A4 e a arte ocupa só o es
   assert.ok(/\.mlopen-art img\{[^}]*max-height:100%/.test(css) && !/max-height:820px/.test(css), 'sem teto fixo que empurra a faixa para a página seguinte');
 });
 
-test('exportar PDF imprime de um iframe do tamanho de uma A4, não de um iframe 0x0', () => {
+test('exportar PDF imprime de um iframe largo, não de um iframe 0x0 nem de tela estreita', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
   const i = src.indexOf('function printHTML');
   const corpo = src.slice(i, i + 3500);
   assert.ok(!/width:0;height:0/.test(corpo), 'iframe 0x0 faz a paginação medir uma página colapsada');
-  assert.ok(/width:794px;height:1123px/.test(corpo), 'A4 a 96 dpi');
+  assert.ok(/width:1000px;height:1123px/.test(corpo), 'mais largo que os breakpoints de 620px e 820px do CSS');
   assert.ok(/left:-12000px/.test(corpo), 'fora da tela');
+});
+
+test('script de paginação repagina antes de imprimir e deixa folga abaixo do limite da A4', () => {
+  const mat = C.normalize({ schema: 'mathlab.material/2', title: 'T', author: 'A', discipline: 'M', level: '6º ano', topic: 'T', blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: 'Texto.' }] });
+  const h = C.toApostila(mat, { perfil: 'estudante' });
+  assert.ok(/addEventListener\('beforeprint'/.test(h), 'repagina no beforeprint');
+  const lim = /var LIMIT=(\d+)/.exec(h);
+  assert.ok(lim && Number(lim[1]) <= 1030, 'folga para diferenças de renderização entre tela e impressão');
 });
