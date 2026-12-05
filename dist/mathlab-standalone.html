@@ -3310,7 +3310,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const editionPill = perfil === 'estudante' ? '📘 Caderno do Estudante' : '📗 Caderno do Professor';
     let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação — dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
-      [m.discipline, m.level, perfil !== 'estudante' && m.duration && '⏱️ ' + m.duration, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
+      [m.discipline, m.level, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
     if (isEd) intro += '<div class="mled-guide mlmove"><div class="mled-guide-emblema">' + emblemGuide + '</div><div>@@TOC@@</div></div>';
     if (m.poster && m.poster.videoUrl && /^https?:\/\//i.test(m.poster.videoUrl)) {
       intro += '<a class="mlvid mlmove" href="' + esc(m.poster.videoUrl) + '" target="_blank" rel="noopener"><div><strong>▶ Videoaula complementar</strong><span>' + esc(m.poster.videoTitle || m.title) + '</span></div><span>Abrir ↗</span></a>';
@@ -3318,6 +3318,45 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (m.prerequisites.length) intro += card('🔑', '', 'O que você já traz (Conceitos cotidianos)', '<ul>' + m.prerequisites.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 2);
     if (m.objectives.length) intro += card('🎯', '', 'Para onde vamos juntos (Objetivos na ZDP)', '<ul>' + m.objectives.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 1);
     if (!isEd) intro += '<div class="mlmove mltocwrap">@@TOC@@</div>';
+    /* Apresentação ao professor: só no Caderno do Professor, montada com dados do próprio material */
+    if (perfil !== 'estudante') {
+      const L = (arr) => '<ul>' + arr.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+      const cur = m.curriculum || {};
+      const nBl = (t) => m.blocks.filter((b) => b.type === t).length;
+      const aulas = m.blocks.filter((b) => b.type === 'conceito' && b.title);
+      const nQ = m.questions ? m.questions.length : 0;
+      const resumo = [];
+      if (m.duration) resumo.push('<strong>Duração prevista:</strong> ' + esc(m.duration) + '.');
+      if (m.topic) resumo.push('<strong>Tema:</strong> ' + esc(m.topic) + '.');
+      if (m.level) resumo.push('<strong>Etapa:</strong> ' + esc(m.level) + '.');
+      if (cur.bimestres && cur.bimestres.length) resumo.push('<strong>Bimestre:</strong> ' + cur.bimestres.map((b) => esc(b) + 'º').join(', ') + '.');
+      if (cur.bnccCodigos && cur.bnccCodigos.length) resumo.push('<strong>Habilidades BNCC:</strong> ' + cur.bnccCodigos.map(esc).join(', ') + '.');
+      if (cur.objetivoIds && cur.objetivoIds.length) resumo.push('<strong>Objetivos do Currículo:</strong> ' + cur.objetivoIds.map(esc).join(', ') + (cur.versaoCurricular ? ' (versão ' + esc(cur.versaoCurricular) + ')' : '') + '.');
+      const temDoc = m.blocks.some((b) => b.type !== 'gabarito' && b.type !== 'acessibilidade' && semSecoesDocentes(b.content) !== String(b.content || '').trim());
+      const soProf = [];
+      if (nBl('gabarito')) soProf.push('Gabarito comentado, com a resolução e o comentário de mediação de cada nível.');
+      if (nBl('acessibilidade')) soProf.push('Página de acessibilidade e Desenho Universal para a Aprendizagem, com as barreiras previstas e os apoios.');
+      if (temDoc) soProf.push('Tempo sugerido, perguntas para a mediação e o que cada erro revela, dentro de cada aula.');
+      if (m.limitations && m.limitations.length) soProf.push('Declaração do que o material não cobre ou não confirmou.');
+      const mlIds = [];
+      m.blocks.forEach((b) => { String(b.content || '').replace(/https:\/\/prof-ale\.github\.io\/MathLab\/#([A-Za-z0-9_-]+)/g, (x, id) => { if (mlIds.indexOf(id) < 0) mlIds.push(id); return x; }); });
+      let ap = '@@HEAD@@<h2 class="mlh2">Apresentação ao professor</h2><p class="mlsub-hand">Como este material foi pensado e como usá-lo</p><div class="mlinfo">' +
+        [m.discipline, m.level, '📗 Caderno do Professor'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
+      if (resumo.length) ap += card('📌', '', 'Em resumo', L(resumo), 1);
+      if (m.objectives.length) ap += card('🎯', '', 'O que o estudante deve conseguir fazer', '<ul>' + m.objectives.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 1);
+      if (aulas.length) ap += card('🗂️', '', 'Sequência das aulas', '<ol>' + aulas.map((b) => '<li>' + esc(b.title) + '</li>').join('') + '</ol>', 2);
+      const mat = ['O material reúne ' + [nBl('exemplo') && nBl('exemplo') + ' conjunto' + (nBl('exemplo') > 1 ? 's' : '') + ' de exemplos resolvidos', nBl('exercicios') && nBl('exercicios') + ' conjunto' + (nBl('exercicios') > 1 ? 's' : '') + ' de exercícios graduados', nBl('atividade') && nBl('atividade') + ' atividade' + (nBl('atividade') > 1 ? 's' : '')].filter(Boolean).join(', ') + '.'];
+      if (soProf.length) mat.push('O Caderno do Estudante sai do mesmo material e <strong>não traz</strong>:');
+      ap += card('📖', '', 'Como o material está organizado', '<p>' + mat[0] + '</p>' + (soProf.length ? '<p>' + mat[1] + '</p>' + L(soProf.map(esc)) : ''), 3);
+      if (mlIds.length) ap += card('💻', '', 'Fixação no MathLab', '<p>O estudante treina em módulos do MathLab, que mostram uma explicação quando ele erra.</p>' + L(mlIds.map((id) => '<a href="https://prof-ale.github.io/MathLab/#' + esc(id) + '" target="_blank" rel="noopener">Módulo ' + esc(id) + '</a>')), 2);
+      const conf = [];
+      if (m.calculations && m.calculations.length) conf.push('O contrato declara ' + m.calculations.length + ' cálculos para conferência automática com frações exatas. Essa conferência acontece no site, na auditoria do material.');
+      if (nQ) conf.push('Há ' + nQ + ' questões registradas com o modo de verificação de cada uma.');
+      conf.push('A revisão pedagógica é sua: confira se o nível, o ritmo e os exemplos servem à sua turma antes de imprimir.');
+      (m.limitations || []).forEach((x) => conf.push(esc(x)));
+      ap += card('✅', '', 'Antes de usar', L(conf), 4);
+      pages.push({ kind: 'intro', html: ap, title: 'Apresentação ao professor' });
+    }
     pages.push({ kind: 'intro', html: intro, title: 'Antes de começar' });
 
     /* páginas de conteúdo: empacota por peso */

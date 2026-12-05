@@ -211,11 +211,18 @@ test('Caderno do Estudante remove seções de mediação docente dentro dos bloc
   assert.ok(d.includes('Perguntas para a mediação') && d.includes('Tempo sugerido') && d.includes('Pergunta do professor'));
 });
 
-test('duração fica fora da capa e só aparece no Caderno do Professor, na abertura', () => {
-  const mat = C.normalize({ schema: 'mathlab.material/2', title: 'Frações', author: 'Prof. Alê Barbosa', discipline: 'Matemática', level: '6º ano do Ensino Fundamental', topic: 'Frações', duration: '5 aulas de 50 minutos', poster: { title: 'Frações', coverClean: true }, blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: 'Texto.' }] });
+test('duração fica fora da capa e só aparece na Apresentação ao professor', () => {
+  const mat = C.normalize({ schema: 'mathlab.material/2', title: 'Frações', author: 'Prof. Alê Barbosa', discipline: 'Matemática', level: '6º ano do Ensino Fundamental', topic: 'Frações', duration: '5 aulas de 50 minutos', objectives: ['Comparar frações'], limitations: ['Sem fonte externa.'], poster: { title: 'Frações', coverClean: true }, blocks: [
+    { id: 'b1', type: 'conceito', title: 'Aula 1: o que é uma fração', content: '### Tempo sugerido\n\n20 min.\n\n### Definição\n\nParte de um inteiro.' },
+    { id: 'b2', type: 'gabarito', title: 'Gabarito comentado', content: '1. 3/5' },
+    { id: 'b3', type: 'atividade', title: 'Para fixar', content: 'Abra https://prof-ale.github.io/MathLab/#fra e treine.' }] });
   const est = C.toApostila(mat, { perfil: 'estudante' }), doc = C.toApostila(mat, { perfil: 'docente' });
   assert.ok(!est.includes('5 aulas de 50 minutos'), 'aluno não vê a duração');
-  assert.ok(doc.includes('⏱️ 5 aulas de 50 minutos'), 'professor vê na abertura');
+  assert.ok(!est.includes('Apresentação ao professor'), 'aluno não vê a apresentação');
   assert.ok(!/mlclean-dur">/.test(doc) && !/mlclean-dur">/.test(est), 'capa sem duração');
-  assert.strictEqual((doc.match(/5 aulas de 50 minutos/g) || []).length, 1, 'aparece uma única vez');
+  assert.ok(doc.includes('Apresentação ao professor') && doc.includes('<strong>Duração prevista:</strong> 5 aulas de 50 minutos'));
+  assert.strictEqual((doc.match(/5 aulas de 50 minutos/g) || []).length, 1, 'duração uma única vez');
+  assert.ok(doc.includes('Aula 1: o que é uma fração') && doc.includes('Gabarito comentado, com a resolução'));
+  assert.ok(doc.includes('Tempo sugerido, perguntas para a mediação') && doc.includes('href="https://prof-ale.github.io/MathLab/#fra"'));
+  assert.ok(doc.includes('Sem fonte externa.') && doc.includes('A revisão pedagógica é sua'));
 });
