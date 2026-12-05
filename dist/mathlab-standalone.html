@@ -2148,7 +2148,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       '<p class="mlclean-sub">' + esc(sub) + '</p>' +
       '<div class="mlclean-visual">' + coverVisual + '</div>' +
       trilha +
-      '<div class="mlclean-author-bar"><div class="mlclean-author">' + esc(auth) + '</div>' + (m.duration ? '<div class="mlclean-dur">' + esc(m.duration) + '</div>' : '') + '</div></section>' +
+      '<div class="mlclean-author-bar"><div class="mlclean-author">' + esc(auth) + '</div></div></section>' +
       '<footer class="mlclean-bot" aria-hidden="true"></footer>' +
       '</article>';
   }
@@ -3310,7 +3310,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const editionPill = perfil === 'estudante' ? '📘 Caderno do Estudante' : '📗 Caderno do Professor';
     let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação — dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
-      [m.discipline, m.level, m.duration && '⏱️ ' + m.duration, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
+      [m.discipline, m.level, perfil !== 'estudante' && m.duration && '⏱️ ' + m.duration, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
     if (isEd) intro += '<div class="mled-guide mlmove"><div class="mled-guide-emblema">' + emblemGuide + '</div><div>@@TOC@@</div></div>';
     if (m.poster && m.poster.videoUrl && /^https?:\/\//i.test(m.poster.videoUrl)) {
       intro += '<a class="mlvid mlmove" href="' + esc(m.poster.videoUrl) + '" target="_blank" rel="noopener"><div><strong>▶ Videoaula complementar</strong><span>' + esc(m.poster.videoTitle || m.title) + '</span></div><span>Abrir ↗</span></a>';

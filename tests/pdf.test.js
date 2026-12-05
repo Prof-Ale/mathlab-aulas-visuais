@@ -210,3 +210,12 @@ test('Caderno do Estudante remove seções de mediação docente dentro dos bloc
   assert.ok(!e.includes('Perguntas para a mediação') && !e.includes('Tempo sugerido'));
   assert.ok(d.includes('Perguntas para a mediação') && d.includes('Tempo sugerido') && d.includes('Pergunta do professor'));
 });
+
+test('duração fica fora da capa e só aparece no Caderno do Professor, na abertura', () => {
+  const mat = C.normalize({ schema: 'mathlab.material/2', title: 'Frações', author: 'Prof. Alê Barbosa', discipline: 'Matemática', level: '6º ano do Ensino Fundamental', topic: 'Frações', duration: '5 aulas de 50 minutos', poster: { title: 'Frações', coverClean: true }, blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: 'Texto.' }] });
+  const est = C.toApostila(mat, { perfil: 'estudante' }), doc = C.toApostila(mat, { perfil: 'docente' });
+  assert.ok(!est.includes('5 aulas de 50 minutos'), 'aluno não vê a duração');
+  assert.ok(doc.includes('⏱️ 5 aulas de 50 minutos'), 'professor vê na abertura');
+  assert.ok(!/mlclean-dur">/.test(doc) && !/mlclean-dur">/.test(est), 'capa sem duração');
+  assert.strictEqual((doc.match(/5 aulas de 50 minutos/g) || []).length, 1, 'aparece uma única vez');
+});
