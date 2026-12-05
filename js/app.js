@@ -154,7 +154,10 @@
       const done = (res) => { if (!settled) { settled = true; resolve(res); } };
       try {
         const f = document.createElement('iframe');
-        f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+        /* Tamanho de uma A4 (96 dpi), fora da tela: o script de paginação mede o texto ao carregar, e num iframe 0x0
+           a página colapsa e as quebras saem erradas na impressão. */
+        f.setAttribute('aria-hidden', 'true'); f.setAttribute('tabindex', '-1');
+        f.style.cssText = 'position:fixed;left:-12000px;top:0;width:794px;height:1123px;border:0;pointer-events:none';
         f.onerror = () => { try { f.remove(); } catch (_) { /* ignora */ } done({ ok: false, error: 'Falha ao carregar o documento para impressão/PDF.' }); };
         f.onload = () => setTimeout(() => {
           try {
