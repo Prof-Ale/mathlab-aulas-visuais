@@ -101,8 +101,23 @@
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
   /* ---------- Conversão de Markdown simples para parágrafos OOXML ---------- */
+  function latexToText(t) {
+    const map = { times: ' × ', div: ' ÷ ', cdot: ' · ', neq: ' ≠ ', ne: ' ≠ ', leq: ' ≤ ', le: ' ≤ ', geq: ' ≥ ', ge: ' ≥ ', approx: ' ≈ ', pm: ' ± ', infty: '∞', pi: 'π', rightarrow: '→', to: '→', Rightarrow: '⇒', sqrt: '√', alpha: 'α', beta: 'β', theta: 'θ', degree: '°', circ: '°', ldots: '…', dots: '…', quad: ' ', qquad: ' ' };
+    let r = String(t);
+    for (let i = 0; i < 4; i++) {
+      r = r.replace(/\\d?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) && /^[\w.]+$/.test(b) ? a + '/' + b : '(' + a + ')/(' + b + ')'))
+        .replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+        .replace(/\\text\{([^{}]*)\}/g, '$1')
+        .replace(/\^\{([^{}]*)\}/g, '^$1');
+    }
+    r = r.replace(/\\([A-Za-z]+)/g, (m, n) => (map[n] !== undefined ? map[n] : n)).replace(/\\[,;! ]/g, ' ').replace(/[{}]/g, '');
+    return r.replace(/\s{2,}/g, ' ').trim();
+  }
+
   function stripMdInline(s) {
     return String(s || '')
+      .replace(/\$\$([^$]+)\$\$/g, (m, x) => latexToText(x))
+      .replace(/\$([^$\n]+)\$/g, (m, x) => latexToText(x))
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/\*([^*]+)\*/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
@@ -428,5 +443,5 @@
     return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   }
 
-  return { autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip };
+  return { latexToText, autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip };
 });

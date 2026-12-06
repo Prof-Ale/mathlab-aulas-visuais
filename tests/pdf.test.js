@@ -286,3 +286,15 @@ test('página de continuação nunca fica com poucas linhas: o bloco anterior va
     assert.deepStrictEqual(curtas, [], 'continuações curtas: ' + curtas.join('; '));
   } finally { await b.close(); }
 });
+
+test('slides: sem seções docentes, sem título órfão, LaTeX legível no PPTX', () => {
+  const Core = require('../js/core.js');
+  const P = require('../js/pptx.js');
+  const md = '## Tempo sugerido\n\n10 minutos.\n\n## Conversa em sala\n\nPergunte à turma.\n\n## Ideia\n\n## Parte 1\n\n' + 'palavra '.repeat(80) + '\n\n## Parte 2\n\nfim $\\frac{1}{2}\\times 3$';
+  const m = { contractVersion: '2.6.0', title: 'T', blocks: [{ id: 'b1', type: 'conceito', title: 'Bloco', content: md }] };
+  const plan = Core.slidePlan(m, {});
+  const txt = plan.slides.filter((s) => s.kind === 'bloco').map((s) => s.content).join('\n');
+  assert.ok(!/Tempo sugerido|Conversa em sala|Pergunte à turma/.test(txt));
+  plan.slides.filter((s) => s.kind === 'bloco').forEach((s) => assert.ok(!/(^|\n)#{1,6}\s+[^\n]*\s*$/.test(s.content), 'título órfão: ' + s.content.slice(-40)));
+  assert.equal(P.latexToText('\\frac{1}{2}\\times 3 \\neq \\frac{a+b}{c}'), '1/2× 3 ≠ (a+b)/(c)'.replace('2× 3', '2 × 3'));
+});

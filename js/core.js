@@ -2217,7 +2217,7 @@
   /* slidePlan: dados puros (testáveis). toSlides: um HTML único, autocontido, com navegação por teclado. */
   function slidePlan(m, o) {
     m = normalize(m); o = o || {};
-    const maxW = o.maxPalavras > 20 ? o.maxPalavras : 70;
+    const maxW = o.maxPalavras > 20 ? o.maxPalavras : 90;
     const maxWFig = Math.min(maxW, 35);
     const rev = estadoRevisao(m);
     const slides = [];
@@ -2237,10 +2237,17 @@
     m.blocks.forEach((b) => {
       if (b.type === 'gabarito' && !o.gabarito) { rep.gabaritoOmitido++; return; }
       const [label, icon] = BLOCK_TYPES[b.type] || BLOCK_TYPES.nota;
-      const raw = String(b.content || '').replace(/\r\n?/g, '\n').trim();
+      const base = String(b.content || '').replace(/\r\n?/g, '\n');
+      const raw = (o.docente ? base : semSecoesDocentes(base)).trim();
+      if (!raw && !b.svg && !b.callout) return;
       const limite = b.svg ? maxWFig : maxW;
+      const headRe = /^\s*#{1,6}\s+[^\n]*$/;
       const pieces = [];
       raw.split(/\n{2,}/).forEach((c) => { if (c.trim()) splitChunk(c).forEach((x) => pieces.push(x)); });
+      /* título nunca fica sozinho: cola no trecho seguinte */
+      for (let k = pieces.length - 2; k >= 0; k--) {
+        if (headRe.test(pieces[k])) { pieces[k + 1] = pieces[k] + '\n\n' + pieces[k + 1]; pieces.splice(k, 1); }
+      }
       const groups = []; let cur = [], w = 0;
       pieces.forEach((p) => {
         const pw = wc(p);
@@ -2248,6 +2255,13 @@
         cur.push(p); w += pw;
       });
       if (cur.length) groups.push(cur);
+      /* sobra curta no fim volta para o slide anterior */
+      if (groups.length > 1) {
+        const gw = (g) => g.reduce((t, x) => t + wc(x), 0);
+        const last = groups[groups.length - 1], prev = groups[groups.length - 2];
+        if (gw(last) < 25 && gw(last) + gw(prev) <= limite * 1.35) { prev.push.apply(prev, last); groups.pop(); }
+      }
+      const posFig = slides.length;
       if (!groups.length) groups.push([]);
       if (groups.length > 1) rep.blocosDivididos++;
       groups.forEach((g, i) => {
@@ -2262,7 +2276,7 @@
           words: wc(text),
         });
       });
-      if (b.svg && wc(raw) > maxWFig) slides.push({ kind: 'figura', tipo: b.type, icon, label, blockId: b.id, title: b.title + ' · figura', svg: b.svg, callout: b.callout, words: 0 });
+      if (b.svg && wc(raw) > maxWFig) slides.splice(posFig, 0, { kind: 'figura', tipo: b.type, icon, label, blockId: b.id, title: b.title + ' · figura', svg: b.svg, callout: b.callout, words: 0 });
     });
     if (m.references.length) slides.push({ kind: 'refs', icon: '📚', title: 'Referências', items: m.references.map((r) => [r.authors, r.year ? '(' + r.year + ')' : '', r.title, r.venue].filter(Boolean).join(' ') + (r.doi ? ' DOI: ' + r.doi : '')) });
     if (m.limitations.length) slides.push({ kind: 'lista', icon: '⚠️', title: 'Limitações documentais', items: m.limitations.slice() });
