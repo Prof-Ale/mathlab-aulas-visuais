@@ -95,3 +95,10 @@ test('instruções 2.6.0: seções docentes têm títulos fixos que o Caderno do
     assert.ok(txt.includes('"Perguntas para a mediação"') && txt.includes('"Tempo sugerido"'), nome);
   }
 });
+
+test('instruções 2.6.0: limitações curtas e em linguagem de professor', () => {
+  for (const [nome, txt] of Object.entries(files)) {
+    assert.ok(txt.includes('Limitações. O campo `limitations` aparece para o professor'), nome);
+    assert.ok(txt.includes('de 2 a 4 itens') && txt.includes('"revisaoProfessor"'), nome);
+  }
+});

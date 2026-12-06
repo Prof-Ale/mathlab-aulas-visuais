@@ -261,3 +261,28 @@ test('script de paginação repagina antes de imprimir e deixa folga abaixo do l
   const lim = /var LIMIT=(\d+)/.exec(h);
   assert.ok(lim && Number(lim[1]) <= 1030, 'folga para diferenças de renderização entre tela e impressão');
 });
+
+test('página de continuação nunca fica com poucas linhas: o bloco anterior vai junto', { skip: !temPlaywright && 'playwright não instalado', timeout: 180000 }, async () => {
+  const { chromium } = require('playwright');
+  const b = await chromium.launch();
+  try {
+    const curtas = [];
+    for (let k = 9; k <= 17; k++) {
+      const par = (i) => 'Parágrafo ' + i + ': ' + 'a fração indica quantas partes iguais foram consideradas em relação ao inteiro de referência, e por isso a leitura exige atenção ao denominador. '.repeat(2);
+      const corpo = Array.from({ length: k }, (_, i) => par(i + 1)).join('\n\n') + '\n\n> **Atenção aos detalhes.** Uma fração só representa uma medida exata quando o inteiro de referência está definido.';
+      const m = C.normalize({ schema: 'mathlab.material/2', title: 'T', author: 'A', discipline: 'M', level: '6º ano', topic: 'T', blocks: [{ id: 'b1', type: 'conceito', title: 'Aula 1', content: corpo }] });
+      const p = await b.newPage({ viewport: { width: 1100, height: 1200 } });
+      await p.setContent(C.toApostila(m, { perfil: 'estudante' }));
+      await p.waitForTimeout(800);
+      const r = await p.evaluate(() => Array.from(document.querySelectorAll('.mlpage[data-moved="1"]')).map((pg) => {
+        const c = pg.querySelector('.mlc-cont');
+        if (!c) return null;
+        let h = 0; Array.from(c.children).forEach((e) => { if (!e.classList.contains('mlc-tag')) h += e.getBoundingClientRect().height; });
+        return Math.round(h);
+      }).filter((x) => x !== null));
+      r.forEach((h) => { if (h < 200) curtas.push('k=' + k + ' altura=' + h); });
+      await p.close();
+    }
+    assert.deepStrictEqual(curtas, [], 'continuações curtas: ' + curtas.join('; '));
+  } finally { await b.close(); }
+});
