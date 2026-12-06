@@ -91,6 +91,8 @@ Vale para unidade com Guia e fora dele: se a disciplina não tem cadastro estrut
 
 Caderno do Estudante e Caderno do Professor. O aplicativo gera os dois a partir do mesmo JSON. Blocos `gabarito` e `acessibilidade` só aparecem no Caderno do Professor. Dentro dos outros blocos, o texto que fala com o professor vai em seções com um destes títulos, porque o Caderno do Estudante remove essas seções: "Tempo sugerido", "Perguntas para a mediação", "O que o erro revela", "Conversa em sala", "Fechamento oral", "Por que começar por aqui", "Orientação docente". Instruções que falam com o estudante, como os passos de uso do bloco "Para fixar no MathLab" e perguntas para ele conversar em sala, não usam esses títulos: escreva-as em segunda pessoa para o estudante, com outro título (por exemplo "Como fazer" e "Para conversar"). Itens de lista que começam com "Pergunta do professor" também saem. O restante do bloco precisa ficar compreensível sozinho para o estudante, sem frases como "o professor anota" ou "peça que ele diga".
 
+Limitações. O campo `limitations` aparece para o professor na Apresentação e na página "Sobre este material". Escreva de 2 a 4 itens, cada um com no máximo duas linhas, em linguagem de professor. Não use nomes de campos do contrato, siglas internas nem termos de teoria sem explicação (como "revisaoProfessor", "scaffolding" ou "ZDP"). Diga o que o material não cobre, o que não foi conferido e o que o professor precisa revisar antes de usar.
+
 
 ## Auditoria
 Produza matriz com severidade, localização exata, evidência literal, correção recomendada e status. Não invente IDs. Diferencie erro confirmado, suspeita e item não verificável. Não altere silenciosamente o material auditado.
