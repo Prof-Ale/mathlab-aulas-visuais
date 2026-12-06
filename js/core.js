@@ -386,7 +386,41 @@
   function getKatexStyleTag() {
     const css = getKatexInlineCss();
     if (css) return '<style>' + css + '</style>';
-    return '<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">';
+    /* Sem CSS embutido: o link precisa ser ABSOLUTO. Um href relativo quebra em blob:, srcdoc e em arquivo
+       salvo em outra pasta, e então o KaTeX mostra o texto duas vezes ("0" vira "00", "b ≠ 0" vira "b ≠ 0b ̸= 0"). */
+    let href = 'assets/vendor/katex/katex.min.css';
+    try { if (typeof document !== 'undefined' && document.baseURI) href = new URL(href, document.baseURI).href; } catch (_) { /* mantém relativo */ }
+    return '<link rel="stylesheet" href="' + href + '">';
+  }
+
+  /* No navegador (site no GitHub Pages), baixa o CSS do KaTeX e as fontes uma vez e guarda tudo embutido (data:),
+     para que slides, apostilas e documentos funcionem em blob:, srcdoc, arquivo baixado e offline. */
+  async function prepararKatexCss(base) {
+    if (getKatexInlineCss()) return true;
+    if (typeof window !== 'undefined' && window.MATHLAB_INLINE_FONTS) return false;
+    if (typeof fetch !== 'function') return false;
+    try {
+      const dir = (base || (typeof document !== 'undefined' && document.baseURI) || '') ;
+      const url = (rel) => (dir ? new URL(rel, dir).href : rel);
+      const r = await fetch(url('assets/vendor/katex/katex.min.css'));
+      if (!r.ok) return false;
+      let css = await r.text();
+      const arquivos = Array.from(new Set((css.match(/url\(fonts\/[^)]+\.woff2\)/g) || []).map((x) => x.slice(10, -1))));
+      const dados = {};
+      await Promise.all(arquivos.map(async (f) => {
+        try {
+          const fr = await fetch(url('assets/vendor/katex/fonts/' + f));
+          if (!fr.ok) return;
+          const buf = new Uint8Array(await fr.arrayBuffer());
+          let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+          dados[f] = 'data:font/woff2;base64,' + btoa(bin);
+        } catch (_) { /* a fonte que falhar volta ao href absoluto abaixo */ }
+      }));
+      css = css.replace(/url\(fonts\/([^)]+\.woff2)\)\s*format\(["']woff2["']\)(?:,url\(fonts\/[^)]+\)\s*format\(["'](?:woff|truetype)["']\))*/g,
+        (orig, f) => 'url(' + (dados[f] || url('assets/vendor/katex/fonts/' + f)) + ') format("woff2")');
+      _katexCssCache = css;
+      return true;
+    } catch (_) { return false; }
   }
 
   function renderMathExpr(expr, display) {
@@ -2531,5 +2565,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });

@@ -52,7 +52,7 @@ html = html.replace(
   '<script src="assets/vendor/katex/katex.min.js"></script>',
   () => '<script>\n' + rd('assets/vendor/katex/katex.min.js').replace(/<\/script/gi, '<\\/script') + '\n</script>'
 );
-for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/catalogo-mathlab.js', 'js/core.js', 'js/pptx.js', 'js/dominios.js', 'js/livro.js', 'js/video.js', 'js/fontes.js', 'js/curriculum-engine.js', 'js/dua-diretrizes.js', 'js/pedagogical-engine.js', 'js/editorial-engine.js', 'js/traceability.js', 'js/quality-engine.js', 'js/curriculo-sp-2027.js', 'js/editorial-prompt.js', 'js/editorial-audit-ext.js', 'js/app.js']) {
+for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/catalogo-mathlab.js', 'js/core.js', 'js/pptx.js', 'js/dominios.js', 'js/livro.js', 'js/video.js', 'js/video-render.js', 'js/fontes.js', 'js/curriculum-engine.js', 'js/dua-diretrizes.js', 'js/pedagogical-engine.js', 'js/editorial-engine.js', 'js/traceability.js', 'js/quality-engine.js', 'js/curriculo-sp-2027.js', 'js/editorial-prompt.js', 'js/editorial-audit-ext.js', 'js/app.js']) {
   html = html.replace('<script src="' + s + '"></script>', () => '<script>\n' + rd(s).replace(/<\/script/gi, '<\\/script') + '\n</script>');
 }
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
