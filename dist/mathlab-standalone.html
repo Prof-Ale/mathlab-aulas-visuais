@@ -3324,7 +3324,9 @@ function montarFlipbook(d, cfg, opts = {}) {
       const L = (arr) => '<ul>' + arr.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
       const cur = m.curriculum || {};
       const nBl = (t) => m.blocks.filter((b) => b.type === t).length;
-      const aulas = m.blocks.filter((b) => b.type === 'conceito' && b.title);
+      const porNome = m.blocks.filter((b) => b.title && b.type !== 'gabarito' && b.type !== 'acessibilidade' && /^(aula|encontro|sess[aã]o|etapa|unidade)\s*\d+/i.test(String(b.title).trim()));
+      const vistos = {};
+      const aulas = porNome.length ? porNome.filter((b) => { const k = /^([^\d]*\d+)/.exec(String(b.title).trim().toLowerCase())[1]; if (vistos[k]) return false; vistos[k] = 1; return true; }) : m.blocks.filter((b) => b.type === 'conceito' && b.title);
       const nQ = m.questions ? m.questions.length : 0;
       const resumo = [];
       if (m.duration) resumo.push('<strong>Duração prevista:</strong> ' + esc(m.duration) + '.');
