@@ -68,7 +68,7 @@
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, aiBusy: false, importError: null, libQuery: '', showPrev: false, showVers: false, showArch: false,
     curriculumFilter: { segmento: '', bimestre: '', busca: '' },
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
-    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null } },
+    apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null }, rv: { modo: 'slides', audioNome: '', busy: false, prog: 0, url: '', ext: '', erro: '' } },
     book: { extra: [], draftMd: '', editId: null, sel: [], title: '', subtitle: '', author: '', glossary: true, answers: true, references: true, show: false },
     form: loadFormDraft(), vis: { kind: 'numberLine', text: '-6, 6, -2, 5', title: '' } };
 
@@ -202,6 +202,11 @@
     } catch (e) { return null; }
   }
   async function inlineAssets(html) {
+    /* garante o CSS do KaTeX embutido: link relativo quebra no arquivo baixado e a fórmula aparece duplicada ("00") */
+    try {
+      await C.prepararKatexCss();
+      html = html.replace(/<link rel="stylesheet" href="[^"]*katex\.min\.css">/g, () => C.getKatexStyleTag());
+    } catch (_) { /* segue com o link absoluto */ }
     const matches = Array.from(new Set((html.match(/src="(assets\/[^"]+)"/g) || []).map((s) => s.slice(5, -1))));
     let out = html;
     for (const p of matches) {
@@ -511,6 +516,28 @@
       mods.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.nome + ' (' + K.serieRotulo(m.ano) + ')') + '</option>').join('') +
       '</select><button class="b ghost" data-a="addfixacao">+ Para fixar no MathLab</button></div><p class="muted">Cria um bloco de atividade com o módulo, o link direto e a meta de acertos.</p>';
   }
+  /* ---------- gerador de vídeo no navegador (video-render.js) ---------- */
+  let rvAudio = null, rvCancel = false;
+  function rvCardHtml(a, r) {
+    const rv = a.rv; const R = window.MathLabVideoRender;
+    const roteiroOk = !!(a.vid.res && a.vid.res.ok);
+    if (rv.modo === 'roteiro' && !roteiroOk) rv.modo = 'slides';
+    const fmt = R && R.formatoSuportado();
+    let h = '<div class="card" id="rv-card" tabindex="-1"><h2>🎬 Gerar o vídeo agora (MP4 ou WebM, 9:16)</h2>' +
+      '<p class="muted">O vídeo é feito aqui, no seu navegador, sem servidor e sem custo. Leva o mesmo tempo do vídeo (a gravação é em tempo real). Mantenha esta aba aberta e visível até terminar.</p>';
+    if (!R || !fmt) return h + '<div class="find err">Este navegador não grava vídeo. Abra o site no Chrome, Edge ou Firefox atualizados.</div></div>';
+    h += '<span id="rv-modo-lbl" class="field-label">De onde vem o vídeo</span><div class="seg" role="radiogroup" aria-labelledby="rv-modo-lbl">' +
+      '<button type="button" role="radio" aria-checked="' + (rv.modo === 'slides') + '" class="' + (rv.modo === 'slides' ? 'on' : '') + '" data-a="rvmodo" data-v="slides"><b>Dos slides</b><small>Sem IA: usa o texto dos slides</small></button>' +
+      '<button type="button" role="radio" aria-checked="' + (rv.modo === 'roteiro') + '" class="' + (rv.modo === 'roteiro' ? 'on' : '') + '" data-a="rvmodo" data-v="roteiro"' + (roteiroOk ? '' : ' disabled title="Confira um roteiro no cartão abaixo primeiro"') + '><b>Do roteiro conferido</b><small>' + (roteiroOk ? 'Narração, rótulos e professor' : 'Confira o roteiro abaixo (passo 3)') + '</small></button></div>';
+    h += '<label for="rv-audio">Narração (opcional): arquivo mp3, wav ou m4a</label><input id="rv-audio" type="file" accept="audio/*">' +
+      (rv.audioNome ? '<p class="muted">Áudio: ' + esc(rv.audioNome) + '. Os tempos do vídeo serão ajustados à duração dele.</p>' : '<p class="muted">Sem áudio, o vídeo sai mudo, com legendas. O navegador não consegue gravar a voz do sintetizador; grave ou gere a narração (ElevenLabs, celular, etc.) e anexe aqui.</p>');
+    if (rv.modo === 'slides' && rv.audioNome) h += '<p class="muted">Dica: no modo "Dos slides" o áudio é só trilha de fundo ou voz corrida; o ajuste fino por frase só existe no modo "Do roteiro".</p>';
+    h += '<div class="btns"><button class="b gold" data-a="rvgerar"' + (rv.busy ? ' disabled' : '') + '>' + (rv.busy ? 'Gravando…' : '▶ Gerar vídeo') + '</button>' + (rv.busy ? '<button class="b ghost" data-a="rvparar">Parar</button>' : '') + '</div>' +
+      '<p class="muted" id="rv-prog" role="status" aria-live="polite">' + (rv.busy ? 'Gravando: ' + Math.round(rv.prog * 100) + '%' : '') + '</p>';
+    if (rv.erro) h += '<div class="find err">' + esc(rv.erro) + '</div>';
+    if (rv.url) h += '<video controls playsinline style="max-width:100%;max-height:70vh;border-radius:10px;background:#000" src="' + rv.url + '"></video><div class="btns"><a class="b gold" href="' + rv.url + '" download="' + esc(slug(r.material.title)) + '-video.' + esc(rv.ext) + '">⬇️ Baixar vídeo (.' + esc(rv.ext) + ')</a></div>' + (rv.ext === 'webm' ? '<p class="muted">Este navegador gera WebM. Funciona em YouTube, Instagram e na maioria dos editores; se precisar de MP4, converta no CapCut ou use o Chrome/Edge mais recentes.</p>' : '');
+    return h + '</div>';
+  }
   function videoCardHtml(a) {
     const v = a.vid; const res = v.res;
     const seg = (c, val, itens, lblId) => '<div class="seg" role="radiogroup"' + (lblId ? ' aria-labelledby="' + lblId + '"' : '') + '>' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (String(val) === String(x[0])) + '" class="' + (String(val) === String(x[0]) ? 'on' : '') + '" data-a="vidset" data-c="' + c + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
@@ -552,7 +579,7 @@
       h += '<div class="btns"><button class="b gold" data-a="apresprev">👁️ Ver prévia</button><button class="b" data-a="apresabrir">▶️ Abrir em tela cheia</button><button class="b" data-a="apresppt">⬇️ Baixar PowerPoint (.pptx)</button><button class="b ghost" data-a="apreshtml">⬇️ Baixar slides HTML</button></div>';
     } else h += '<p class="muted">' + esc(r.error) + '</p>';
     h += '</div>';
-    if (r.ok) h += videoCardHtml(a);
+    if (r.ok) h += rvCardHtml(a, r) + videoCardHtml(a);
     if (a.show && r.ok) h += '<div class="card"><h3>Prévia</h3><iframe title="Prévia dos slides" style="width:100%;height:70vh;border:0;border-radius:10px;background:#0b1220" srcdoc="' + esc(C.toSlides(r.material, { gabarito: a.gab })) + '"></iframe></div>';
     return h;
   }
@@ -1623,6 +1650,25 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bookedit: (el) => { const x = S.book.extra.find((y) => y.id === el.dataset.id); if (x) { S.book.draftMd = x.md; S.book.editId = x.id; render(); } },
     bookcancel: () => { S.book.draftMd = ''; S.book.editId = null; render(); },
     bookdel: (el) => { const id = el.dataset.id; S.book.extra = S.book.extra.filter((y) => y.id !== id); S.book.sel = S.book.sel.filter((k) => k !== 'x:' + id); if (S.book.editId === id) { S.book.editId = null; S.book.draftMd = ''; } S.book.show = false; avulsosPersist(); render(); },
+    rvmodo: (el) => { S.apres.rv.modo = el.dataset.v; S.apres.rv.url = ''; S.apres.rv.erro = ''; render(); },
+    rvparar: () => { rvCancel = true; },
+    rvgerar: async () => {
+      const R = window.MathLabVideoRender; const rv = S.apres.rv; const r = apresMaterial();
+      if (!r.ok) { toast(r.error, true); return; }
+      rv.erro = ''; rv.url = ''; rv.busy = true; rv.prog = 0; rvCancel = false; render();
+      try {
+        const dur = rvAudio && rvAudio.buf ? rvAudio.buf.duration : 0;
+        let plano;
+        if (rv.modo === 'roteiro' && S.apres.vid.res && S.apres.vid.res.ok) plano = R.planoDoRoteiro(S.apres.vid.res.data, { material: r.material, duracaoAudio: dur ? Math.max(1, dur - (S.apres.vid.res.data.cta ? 0 : 0)) : 0 });
+        else plano = R.planoDosSlides(r.material, { core: C });
+        if (!plano.ok) throw new Error(plano.erro || 'Não foi possível montar o vídeo.');
+        const canvas = document.createElement('canvas');
+        const out = await R.gravarVideo(plano, { canvas, audio: rvAudio, cancelado: () => rvCancel, onProgresso: (f) => { rv.prog = f; const el = document.getElementById('rv-prog'); if (el) el.textContent = 'Gravando: ' + Math.round(f * 100) + '%'; } });
+        rv.url = URL.createObjectURL(out.blob); rv.ext = out.ext;
+        toast(rvCancel ? 'Gravação interrompida. O vídeo vai até onde parou.' : 'Vídeo pronto.');
+      } catch (e) { rv.erro = (e && e.message) || 'Falha ao gerar o vídeo.'; }
+      rv.busy = false; render();
+    },
     vidset: (el) => { S.apres.vid[el.dataset.c] = el.dataset.v; S.apres.vid.res = null; render(); },
     vidlivre: (el) => { S.apres.vid.livre = !!el.checked; S.apres.vid.res = null; render(); },
     vidpedido: async () => {
@@ -1646,10 +1692,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     apresfonte: (el) => { S.apres.fonte = el.value; S.apres.show = false; S.apres.vid.res = null; apresPersist(); render(); },
     apresopt: (el) => { S.apres.gab = el.checked; S.apres.show = false; apresPersist(); },
-    apresprev: () => { S.apres.show = true; render(); },
+    apresprev: async () => { await C.prepararKatexCss(); S.apres.show = true; render(); },
     apresexemplo: () => { S.apres.md = APRES_EXEMPLO; S.apres.fonte = 'md'; S.apres.show = false; apresPersist(); render(); },
-    apreshtml: async () => { const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } dl(slug(r.material.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(r.material, { gabarito: S.apres.gab }))); },
-    apresabrir: () => { const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } const u = URL.createObjectURL(new Blob([C.toSlides(r.material, { gabarito: S.apres.gab })], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); },
+    apreshtml: async () => { await C.prepararKatexCss(); const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } dl(slug(r.material.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(r.material, { gabarito: S.apres.gab }))); },
+    apresabrir: async () => { await C.prepararKatexCss(); const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; } const u = URL.createObjectURL(new Blob([C.toSlides(r.material, { gabarito: S.apres.gab })], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); },
     apresppt: async () => {
       const r = apresMaterial(); if (!r.ok) { toast(r.error, true); return; }
       if (!window.MathLabPptx) { toast('Módulo PPTX indisponível.', true); return; }
@@ -1839,7 +1885,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
-    dlbook: async () => { dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
+    dlbook: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
     printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
     dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
     printbookdoc: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))),
@@ -1847,9 +1893,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     printposter: async () => exportPdf(inlineAssets(C.toHTML(S.draft, { material: false }))),
     dlhtml: async () => { dl(slug(S.draft.title) + '.html', 'text/html', await inlineAssets(C.toHTML(S.draft))); markExported('html'); render(); },
     printall: async () => exportPdf(inlineAssets(C.toHTML(S.draft))),
-    openslides: () => { const u = URL.createObjectURL(new Blob([C.toSlides(S.draft)], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); markExported('slides-html'); render(); },
-    dlslides: async () => { dl(slug(S.draft.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(S.draft))); markExported('slides-html'); render(); },
-    dlslidesgab: async () => { dl(slug(S.draft.title) + '-slides-com-gabarito.html', 'text/html', await inlineAssets(C.toSlides(S.draft, { gabarito: true }))); markExported('slides-html'); render(); },
+    openslides: async () => { await C.prepararKatexCss(); const u = URL.createObjectURL(new Blob([C.toSlides(S.draft)], { type: 'text/html;charset=utf-8' })); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60000); markExported('slides-html'); render(); },
+    dlslides: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-slides.html', 'text/html', await inlineAssets(C.toSlides(S.draft))); markExported('slides-html'); render(); },
+    dlslidesgab: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-slides-com-gabarito.html', 'text/html', await inlineAssets(C.toSlides(S.draft, { gabarito: true }))); markExported('slides-html'); render(); },
     dlpptx: async () => {
       if (!window.MathLabPptx) { toast('Módulo PPTX indisponível.', true); return; }
       const blob = await window.MathLabPptx.toPptxBlob(S.draft, { gabarito: false });
@@ -1914,6 +1960,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   };
 
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.type === 'checkbox' || el.type === 'file') return; if (A[el.dataset.a]) A[el.dataset.a](el, e); });
+  document.addEventListener('change', async (e) => {
+    const el = e.target; if (!el || el.id !== 'rv-audio' || !el.files || !el.files[0]) return;
+    const f = el.files[0]; const rv = S.apres.rv;
+    try { rvAudio = await window.MathLabVideoRender.decodificarAudio(await f.arrayBuffer()); rv.audioNome = f.name; rv.erro = ''; }
+    catch (err) { rvAudio = null; rv.audioNome = ''; rv.erro = 'Não consegui ler esse áudio. Tente mp3 ou wav.'; }
+    rv.url = ''; render();
+  });
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.dataset.curFilter && el.dataset.curFilter !== 'busca') {
@@ -2146,6 +2199,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   }
 
   const st = document.createElement('style'); st.textContent = C.COVER_CSS + '\n' + C.POSTER_CSS; document.head.appendChild(st);
+  /* CSS do KaTeX embutido (slides em blob:, srcdoc e arquivo baixado não enxergam href relativo) */
+  if (typeof C.prepararKatexCss === 'function') C.prepararKatexCss().catch(() => {});
   render();
   window.__mathlab = { S, lib: () => lib, A, render, AI_STATES, deriveAiState, exportFormatLabel, exportBadgeText, markExported, printHTML, exportPdf, saveAutosaveNow, readPendingAutosave, clearAutosave, storageUsageInfo };
 })();
