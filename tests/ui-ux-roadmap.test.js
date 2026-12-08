@@ -678,3 +678,68 @@ test('Etapa 2 — Regressão Piloto Frações 6º ano (OBJ-004..007): pedido edi
   assert.deepEqual(h2.app.S.draft.meta.curriculoIds, ['OBJ-004', 'OBJ-005', 'OBJ-006', 'OBJ-007'], 'OBJ-004..007 sobrevivem à recarga');
   assert.equal(h2.app.S.draft.meta.curriculoVersao, 'curriculo.sp.matematica.2027.v1.0', 'versão curricular sobrevive à recarga');
 });
+
+test('Biblioteca: botão Excluir sem backup remove o projeto sem baixar arquivo nem pedir prompt', () => {
+  const vm = require('vm');
+  const standalone = fs.readFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), 'utf8');
+  const scripts = [...standalone.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const store = new Map();
+  const downloads = [];
+  let promptCalls = 0;
+  const makeEl = (tag) => ({
+    tagName: String(tag || 'div').toUpperCase(), style: { cssText: '' }, dataset: {}, className: '',
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    textContent: '', innerHTML: '', value: '', checked: false, attributes: {},
+    setAttribute(k, v) { this.attributes[k] = String(v); }, getAttribute(k) { return this.attributes[k] || null; },
+    removeAttribute(k) { delete this.attributes[k]; }, addEventListener() {}, remove() {}, focus() {}, scrollIntoView() {},
+    click() { if (this.tagName === 'A' && this.download) downloads.push({ name: this.download, href: this.href }); },
+    appendChild(c) { return c; }, querySelector() { return null; }, querySelectorAll() { return []; },
+  });
+  const byId = new Map();
+  ['main', 'view', 'tabs', 'groups', 'groupDesc', 'toast', 'verTop', 'ver', 'themeBtn', 'revisao-estado', 'dirtymark'].forEach((id) => byId.set(id, makeEl('div')));
+  const ctx = {
+    console, setTimeout, clearTimeout, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Map, Set, Error,
+    URL: { createObjectURL: () => 'blob:test', revokeObjectURL: () => {} },
+    Blob: class { constructor(p, o) { this.p = p; this.o = o; } },
+    navigator: { clipboard: { writeText: async () => true } },
+    confirm: () => true, prompt: () => { promptCalls += 1; return ''; }, addEventListener: () => {}, matchMedia: () => ({ matches: false }),
+    location: { protocol: 'https:' },
+    document: {
+      documentElement: makeEl('html'), head: makeEl('head'), body: makeEl('body'), createElement: makeEl,
+      getElementById: (id) => byId.get(id) || null,
+      querySelector: (s) => (s && s[0] === '#' ? byId.get(s.slice(1)) || null : null),
+      querySelectorAll: () => [], addEventListener: () => {},
+    },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  };
+  ctx.window = ctx; ctx.self = ctx;
+  vm.createContext(ctx);
+  scripts.forEach((code, i) => vm.runInContext(code, ctx, { filename: 'delnobk-' + i + '.js' }));
+  const app = ctx.window.__mathlab;
+  app.A.demo();
+  const pid = app.S.pid;
+  assert.ok(pid, 'projeto criado na biblioteca');
+
+  // Lista de projetos exibe o botão Excluir sem backup
+  app.S.pid = null;
+  app.S.tab = 'biblioteca';
+  app.render();
+  const listHtml = byId.get('main').innerHTML;
+  assert.ok(listHtml.includes('data-a="delprojnobk"') && listHtml.includes('Excluir sem backup'), 'lista de projetos exibe botão Excluir sem backup');
+
+  // Projeto aberto também exibe o botão ao lado de Excluir projeto
+  app.S.pid = pid;
+  app.render();
+  const projHtml = byId.get('main').innerHTML;
+  assert.ok(projHtml.includes('data-a="delproj"') && projHtml.includes('data-a="delprojnobk"'), 'projeto aberto exibe ambos os botões de exclusão');
+
+  // Excluir sem backup não baixa arquivo, não pede prompt e limpa seleção
+  app.A.delprojnobk({ dataset: { id: pid } });
+  assert.equal(downloads.length, 0, 'nenhum backup baixado');
+  assert.equal(promptCalls, 0, 'não exige digitar o nome do projeto');
+  assert.equal(app.S.pid, null, 'projeto aberto limpo após exclusão');
+  assert.equal(app.S.draft, null, 'rascunho limpo após exclusão');
+  const saved = JSON.parse(store.get('mathlab.aulas.v2') || '{}');
+  assert.equal((saved.projects || []).length, 0, 'projeto removido do armazenamento local');
+});
