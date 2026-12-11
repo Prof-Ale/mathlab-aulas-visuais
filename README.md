@@ -223,7 +223,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 38 suítes em tests/
+npm test                                  # executa todas as 39 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -241,7 +241,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 38 arquivos de teste (`core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 39 arquivos de teste (`planejamento`, `core`, `instrucoes`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
