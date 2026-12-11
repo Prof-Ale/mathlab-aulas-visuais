@@ -774,6 +774,8 @@
     '.mlclean-art .mlclean-balao{position:absolute;top:14px;right:14px;max-width:42%;font-size:16px}',
     '.mlclean-stage .mlclean-balao{margin:0 0 16px}',
     '.mlclean-balao--lado::after{left:-13px;bottom:auto;top:18px;transform:rotate(135deg)}',
+    '.mlclean--caderno{--bg:#fffefb;border-left:14px solid #3aa0dc;background-image:linear-gradient(90deg,transparent 0 33px,#7fb2e8 33px 35px,transparent 35px),repeating-linear-gradient(180deg,transparent 0 31px,#dbe7f7 31px 32px);-webkit-print-color-adjust:exact;print-color-adjust:exact}',
+    '.mlclean--caderno .mlclean-title{font-family:"Patrick Hand","Caveat",cursive;font-weight:400;letter-spacing:.3px}',
     '.mlclean--ludico{--bg:#fff8e6;border:4px solid var(--tt);box-shadow:6px 8px 0 rgba(13,43,91,.22)}',
     '.mlclean--ludico .mlclean-top{border-bottom:8px solid var(--c4)}',
     '.mlclean--ludico .mlclean-title{font-size:52px;color:var(--ac);-webkit-text-stroke:2.5px var(--tt);paint-order:stroke fill;text-shadow:4px 4px 0 var(--tt);border-left:0;padding-left:0;letter-spacing:.4px}',
@@ -782,6 +784,7 @@
     '.mlclean--ludico .mlclean-art img{border:3px solid var(--tt);box-shadow:5px 6px 0 rgba(13,43,91,.25)}',
     '.mlclean--ludico .mlclean-bot{height:16px;background:linear-gradient(90deg,var(--c1) 0 20%,var(--c2) 20% 40%,var(--c3) 40% 60%,var(--c4) 60% 80%,var(--c5) 80% 100%)}',
     '@media print{.mlclean{width:210mm;min-height:296mm;border-radius:0;border:0;box-shadow:none}.mlclean-mid{padding:14mm 16mm 10mm}.mlclean-top,.mlclean-bot{padding-left:16mm;padding-right:16mm}}',
+    '@media print{.mlclean.mlclean--caderno{border-left:12px solid #3aa0dc}}',
     '@media(max-width:620px){.mlclean{min-height:0}.mlclean-top,.mlclean-mid,.mlclean-bot{padding-left:18px;padding-right:18px}.mlclean-title{font-size:32px}.mlclean-sub{font-size:17px}.mlclean-stage{grid-template-columns:1fr;text-align:center}.mlclean-obj-list{text-align:left}}',
   ].join('\n');
 
@@ -896,7 +899,7 @@
       : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
-    return '<article class="mlclean' + (p.interiorStyle === 'ludico' ? ' mlclean--ludico' : '') + '" style="' + themeStyle(p.theme) + '">' +
+    return '<article class="mlclean' + (p.interiorStyle === 'ludico' ? ' mlclean--ludico' : p.interiorStyle === 'caderno' ? ' mlclean--caderno' : '') + '" style="' + themeStyle(p.theme) + '">' +
       '<header class="mlclean-top">' + (lg || '<div></div>') + '<div class="mlclean-brand">' + esc(m.discipline || '') + (m.level ? '<small>' + esc(m.level) + '</small>' : '') + '</div></header>' +
       '<section class="mlclean-mid">' +
       '<h1 class="mlclean-title">' + esc(title) + '</h1>' +
@@ -993,6 +996,7 @@
     if (p.showCharacter === true) {
       L.push('PERSONAGEM EM CENA: ' + FICHA_PERSONAGEM + ' Mostre o Professor Alê em 2 ou 3 situações diferentes ao longo do pôster, interagindo com as caixas e com o assunto. Inclua 2 balões de fala de quadrinhos com estas falas, escritas exatamente assim: "' + balaoInfo(m) + '" e "' + balaoCapa(m) + '". Nenhum outro balão.');
     }
+    if (p.interiorStyle === 'caderno') L.push('ESTILO CADERNO ILUSTRADO: fundo de página de caderno pautado com margem azul; ilustrações em traço preto simples de caneta, personagens de palito ou formas geométricas simples, com uma mancha de cor chapada (amarelo-limão ou verde-oliva) sob a cena; números e dados do problema escritos em azul; termos-chave com marca-texto amarelo; definições em caixa azul-clara com sombra de bloco e exemplos em caixa de borda amarela grossa. Cenas do cotidiano que representem exatamente a situação do problema. Arte original, sem copiar livros, personagens ou marcas existentes.');
     L.push('CAIXAS NUMERADAS, cada uma com cor própria, borda grossa, sombra sólida, número em círculo e rótulo em destaque (escreva o texto exatamente como abaixo):');
     (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ' — ' + s.title : '') + ': "' + s.text + '"'));
     const ex = [];
@@ -1032,6 +1036,7 @@
       wantChar
         ? 'PERSONAGEM EM CENA: ' + FICHA_PERSONAGEM + ' Crie o Professor Alê numa pose e situação nova que expresse o conceito central (' + charCtx.label + ': ' + charCtx.visual + '), integrado à cena. Deixe o canto superior direito livre (cerca de 40% da largura e 25% da altura), sem desenho e sem texto, porque o site coloca ali o balão de fala. PROIBIDO na imagem: qualquer texto, letra, número, fórmula, legenda ou balão desenhado; logotipos de terceiros; fotos de pessoas reais; molduras ou bordas desenhadas.'
         : 'PROIBIDO na imagem: qualquer texto, letra, número, fórmula ou legenda; logotipos e marcas; rostos, pessoas, personagens, mascotes e fotos de pessoas reais; molduras ou bordas desenhadas.',
+      p.interiorStyle === 'caderno' ? 'Estilo de traço: ilustração de caderno, linhas pretas de caneta de espessura uniforme, formas simples, mancha de cor chapada sob a cena e detalhes em azul e amarelo; sem texto na imagem.' : '',
       'Entregue somente a imagem final, em PNG ou JPEG de alta resolução.'
     ];
     return lines.filter(Boolean).join('\n');
