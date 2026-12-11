@@ -1311,6 +1311,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   const INTERIOR_STYLES = {
     editorial: 'Editorial Clean (respiro, pílula de página, abertura com guia e colofão)',
     ludico: 'Lúdico / HQ (caixas coloridas numeradas)',
+    caderno: 'Caderno ilustrado (página pautada, números em destaque, caixas por função)',
   };
 
   const AVATAR_OPTIONS = {
@@ -3184,6 +3185,25 @@ function montarFlipbook(d, cfg, opts = {}) {
     '.mlbook.ml-ed .mlco{border:0;border-left:5px solid var(--c1);border-radius:10px;box-shadow:none;background:#f1f5f9;padding:11px 15px;margin:12px 0}',
     '.mlbook.ml-ed .mlco.gold{background:#fff8db;border-left-color:#eab308}.mlbook.ml-ed .mlco.know{background:#e0f2fe;border-left-color:#0284c7}.mlbook.ml-ed .mlco.warn{background:#fee2e2;border-left-color:#dc2626}.mlbook.ml-ed .mlco.prova{background:#f3e8ff;border-left-color:#7c3aed}',
     '.mlbook.ml-ed .mlc .fig{border:1px solid #dbe4f0;background:#fafcff;padding:14px;margin:14px 0}',
+    /* Estilo Caderno ilustrado: página pautada, números em azul, caixas por função */
+    '.mlbook.ml-cad .mlpage:not(.mlcover){background-color:#fffefb;background-image:linear-gradient(90deg,transparent 0 33px,#7fb2e8 33px 35px,transparent 35px),repeating-linear-gradient(180deg,transparent 0 31px,#dbe7f7 31px 32px);background-position:0 0,0 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-left:12px solid #3aa0dc}',
+    '.mlbook.ml-cad .mlph{border-bottom:0}',
+    '.mlbook.ml-cad .mlpf{border-top:0}',
+    '.mlbook.ml-cad .mlpf>span:last-child{background:#ffe94d;color:#1b2a6b;font-family:"Patrick Hand","Caveat",cursive;font-size:17px;font-weight:400;padding:3px 22px 3px 14px;border-radius:14px 40px 12px 30px;-webkit-print-color-adjust:exact;print-color-adjust:exact}',
+    '.mlbook.ml-cad .mlh2,.mlbook.ml-cad .mlc-tag{font-family:"Patrick Hand","Caveat",cursive;font-weight:400}',
+    '.mlbook.ml-cad .mlc-tag{font-size:23px;letter-spacing:.2px}',
+    '.mlbook.ml-cad .mlc-num{background:#ffe94d;color:#1b2a6b;border-radius:50% 45% 55% 40%;font-family:"Patrick Hand",cursive}',
+    '.mlbook.ml-cad .mlc strong{background:linear-gradient(180deg,transparent 52%,#ffe94d 52%,#ffe94d 92%,transparent 92%);padding:0 2px;font-weight:800;color:#13224f}',
+    '.mlbook.ml-cad .mlc .cn{color:#1d5fd1;font-weight:800}',
+    '.mlbook.ml-cad .mlc[data-tp=exemplo]{border:4px solid #f2b705;border-radius:3px;padding:10px 16px 8px;margin:18px 0 16px;background:rgba(255,255,255,.72)}',
+    '.mlbook.ml-cad .mlc[data-tp=exemplo]>.mlc-tag{display:inline-block;background:#f6c9d6;color:#7a1f3d;font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:700;font-size:15px;letter-spacing:1px;text-transform:uppercase;padding:4px 26px 4px 12px;clip-path:polygon(0 0,88% 0,100% 50%,88% 100%,0 100%);margin-bottom:8px}',
+    '.mlbook.ml-cad .mlc[data-tp=exemplo]>.mlc-tag .mlc-num{display:none}',
+    '.mlbook.ml-cad .mlc[data-tp=atividade],.mlbook.ml-cad .mlc[data-tp=exercicios]{border:3px solid #1b2a6b;border-radius:4px;padding:10px 16px 8px;background:rgba(255,255,255,.72)}',
+    '.mlbook.ml-cad .mlco{border:3px solid #1b2a6b;border-left-width:3px;border-radius:2px;background:#bfe6fb;box-shadow:7px 7px 0 #1b2a6b;padding:10px 16px;margin:16px 8px 18px 0;font-size:14.5px;text-align:center}',
+    '.mlbook.ml-cad .mlco.gold{background:#fff3b8;border-color:#b07d00;box-shadow:7px 7px 0 #b07d00}',
+    '.mlbook.ml-cad .mlco.warn{background:#fde2e2;border-color:#9f1d1d;box-shadow:7px 7px 0 #9f1d1d}',
+    '.mlbook.ml-cad .mlc .fig{border:0;background:radial-gradient(ellipse 80% 22% at 50% 92%,#d6dd3c 0 98%,transparent 100%);padding:14px 14px 22px}',
+    '@media print{.mlbook.ml-cad .mlpage:not(.mlcover){background-position:0 0,0 14px}}',
     '.mled-guide{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;border:2px solid var(--c2);border-left:0;border-radius:0 18px 18px 0;padding:16px 18px 16px 0;margin:14px 0}',
     '.mled-guide-emblema{text-align:center}.mled-guide-emblema svg{width:92px;height:92px;display:block;margin:0 auto}',
     '.mlvid{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e8f2dc;border:2px solid var(--c2);border-radius:12px;padding:10px 16px;margin:12px 0;text-decoration:none;color:var(--tt)}',
@@ -3291,11 +3311,31 @@ function montarFlipbook(d, cfg, opts = {}) {
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  /* Estilo Caderno: números do texto em azul, fora de fórmulas, links, código e títulos. */
+  const NUM_DESTAQUE_TIPOS = new Set(['problematizacao', 'contexto', 'exemplo', 'atividade']);
+  function destacarNumeros(html) {
+    const partes = String(html).split(/(<[^>]*>)/);
+    const voids = /^<(br|hr|img|input|meta|link|path|circle|rect|line|ellipse|polygon|polyline|use)\b/i;
+    let pular = 0;
+    return partes.map((t) => {
+      if (t.charAt(0) === '<') {
+        if (/^<!--/.test(t) || voids.test(t) || /\/>$/.test(t)) return t;
+        const fecha = /^<\//.test(t);
+        if (pular) { pular += fecha ? -1 : 1; return t; }
+        if (!fecha && (/\bclass="[^"]*(katex|mlmath|math)[^"]*"/i.test(t) || /^<(a|code|h[1-6]|svg|script|style|strong)\b/i.test(t))) pular = 1;
+        return t;
+      }
+      if (pular || !t) return t;
+      return t.replace(/(^|[^\w.,;&#-])(\d+(?:[.,]\d+)?)(?![\w;])/g, '$1<span class="cn">$2</span>');
+    }).join('');
+  }
+
   function toApostila(m, o) {
     m = normalize(m); o = o || {};
     const perfil = o.perfil || 'docente';
     const theme = (m.poster && m.poster.theme) || 'alegre';
     const isEd = !m.poster || m.poster.interiorStyle !== 'ludico';
+    const isCad = !!(m.poster && m.poster.interiorStyle === 'caderno');
     const BUDGET = isEd ? 640 : 580;
     const pages = []; /* cada página: { kind, html, title } */
     const lg = m.poster ? logoHtml(m.poster.logoChoice) : '';
@@ -3305,7 +3345,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const head = (pn) => isEd
       ? '<div class="mlph"><div class="mlph-left">' + (lg || emblemSmall) + '<div><b>' + esc(m.title) + '</b><small>' + [m.discipline, m.level].filter(Boolean).map(esc).join(' · ') + '</small></div></div><span class="mlph-pg">' + (pn || '') + '</span></div>'
       : '<div class="mlph"><div class="mlph-left">' + (lg || emblemSmall) + '<div><b>' + esc(m.title) + '</b><small>' + [m.discipline, m.level].filter(Boolean).map(esc).join(' · ') + '</small></div></div><span class="mlph-badge">' + esc(m.author || DEFAULT_AUTHOR) + '</span></div>';
-    const card = (n, icon, label, inner, c, ttl, ped) => '<section class="mlc mlmove" data-n="' + (typeof n === 'number' ? n : '') + '" data-t="' + esc(ttl || '') + '" style="--c:var(--c' + c + ')"><div class="mlc-tag"><span class="mlc-num">' + n + '</span>' + (isEd ? '' : icon + ' ') + esc(label) + '</div>' + (ped ? '<div class="mlc-ped">' + esc(ped) + '</div>' : '') + inner + '</section>';
+    const card = (n, icon, label, inner, c, ttl, ped, tp) => '<section class="mlc mlmove"' + (tp ? ' data-tp="' + esc(tp) + '"' : '') + ' data-n="' + (typeof n === 'number' ? n : '') + '" data-t="' + esc(ttl || '') + '" style="--c:var(--c' + c + ')"><div class="mlc-tag"><span class="mlc-num">' + n + '</span>' + (isEd ? '' : icon + ' ') + esc(label) + '</div>' + (ped ? '<div class="mlc-ped">' + esc(ped) + '</div>' : '') + inner + '</section>';
 
     /* abertura do miolo: percurso histórico-cultural */
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
@@ -3381,7 +3421,8 @@ function montarFlipbook(d, cfg, opts = {}) {
       if (!cur || (w > 0 && w + bw > BUDGET)) open();
       n += 1; w += bw;
       const co = b.callout ? calloutHtml(b.callout.kind, inline(b.callout.text), '') : '';
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, renderMarkdown(perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content) + (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '');
+      const corpo = renderMarkdown(perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content);
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo) + (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -3419,7 +3460,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       const nav = isEd ? '<span class="mlnav"><a href="#ml-toc" title="Sumário">📑</a><a href="#ml-top" title="Início">🏠</a></span>' : '';
       out.push('<div class="mlpage" data-kind="' + p.kind + '">' + p.html.replace('@@HEAD@@', head(p.pn)).replace('@@TOC@@', tocHtml) + '<div class="mlpf">' + nav + '<span>MathLab Educação · ' + esc(m.title) + (m.author ? ' · ' + esc(m.author) : '') + '</span><span>' + p.pn + ' / ' + total + '</span></div></div>');
     });
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
   }
 
   /* ---------- esqueleto offline (honesto: não finge conteúdo) ---------- */
@@ -8345,7 +8386,8 @@ ${escopoNota}
     return '<div class="card"><h2>Apostila completa</h2><p class="muted">Capa Clean + Folha de Rosto + miolo em páginas A4 (' + pg + ' páginas neste material). O arquivo HTML baixado embute as imagens para funcionar offline. Para PDF, use “Imprimir / salvar PDF”.</p>' +
       '<div class="style-grid">' +
       '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
-      '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button></div>' +
+      '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button>' +
+      '<button type="button" class="style-opt' + (style === 'caderno' ? ' on' : '') + '" data-a="setstyle" data-v="caderno"><b>📓 Caderno ilustrado</b><small>Miolo como página de caderno: linhas, números em azul, termos grifados, exemplos em caixa dourada e definições em caixa azul. A capa segue o Editorial Clean.</small></button></div>' +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
       '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante — Imprimir / PDF</button></div>' +
       '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor — Imprimir / PDF</button></div></div>' +

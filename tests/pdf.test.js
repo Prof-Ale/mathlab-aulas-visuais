@@ -298,3 +298,16 @@ test('slides: sem seções docentes, sem título órfão, LaTeX legível no PPTX
   plan.slides.filter((s) => s.kind === 'bloco').forEach((s) => assert.ok(!/(^|\n)#{1,6}\s+[^\n]*\s*$/.test(s.content), 'título órfão: ' + s.content.slice(-40)));
   assert.equal(P.latexToText('\\frac{1}{2}\\times 3 \\neq \\frac{a+b}{c}'), '1/2× 3 ≠ (a+b)/(c)'.replace('2× 3', '2 × 3'));
 });
+
+test('estilo Caderno ilustrado: aceito, classe no livro, números em azul fora de fórmulas', () => {
+  const m = C.normalize({ contractVersion: '2.6.0', title: 'T', poster: { interiorStyle: 'caderno' },
+    blocks: [{ id: 'b1', type: 'exemplo', title: 'Ex', content: 'Uma barra com 6 partes e $\\frac{5}{6}$ pintadas. Veja **parte**.' }] });
+  assert.equal(m.poster.interiorStyle, 'caderno');
+  const h = C.toApostila(m, { perfil: 'estudante' });
+  assert.ok(/class="mlbook ml-ed ml-cad"/.test(h));
+  assert.ok(/data-tp="exemplo"/.test(h));
+  assert.ok(/<span class="cn">6<\/span> partes/.test(h));
+  assert.ok(!/<span class="katex[^>]*>[^<]*<span class="cn"/.test(h), 'número dentro de fórmula não pode ser destacado');
+  const e = C.toApostila(Object.assign({}, m, { poster: Object.assign({}, m.poster, { interiorStyle: 'editorial' }) }), { perfil: 'estudante' });
+  assert.ok(!/ml-cad"/.test(e) && !/class="cn"/.test(e));
+});
