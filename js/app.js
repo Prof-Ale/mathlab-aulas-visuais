@@ -232,7 +232,7 @@
     criar: {
       label: 'Criar',
       desc: '<strong>Criar</strong> — monte o pedido, gere com a IA externa e importe o JSON. As abas de Revisar abrem quando houver um material.',
-      tabs: [['criar', '✨ Criar'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027']]
+      tabs: [['criar', '✨ Criar'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027'], ['bimestre', '📅 Planejar bimestre']]
     },
     revisar: {
       label: 'Revisar',
@@ -254,7 +254,7 @@
     exportar: ['Exportar', 'gera apostila para imprimir, slides para projetar e arquivo do material para continuar editando, direto no navegador.']
   };
   function groupOf(tab) {
-    if (tab === 'criar' || tab === 'plano' || tab === 'curriculo') return 'criar';
+    if (tab === 'criar' || tab === 'plano' || tab === 'curriculo' || tab === 'bimestre') return 'criar';
     if (NEED.includes(tab)) return 'revisar';
     return 'organizar';
   }
@@ -388,7 +388,7 @@
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, curriculo: vCurriculo, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, criar: vCriar, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -439,6 +439,64 @@
         (bp.material && bp.material.blocks.length ? '<div class="btns"><button class="b" data-a="openplanmat">Abrir o material montado no editor</button></div><p class="muted">' + bp.material.blocks.length + ' blocos até agora.</p>' : '') + '</div>';
     }
     return h;
+  }
+
+  /* ---------- Planejamento do bimestre (mathlab.plano-bimestre/1) ---------- */
+  function bimLoad() {
+    if (S.bim) return S.bim;
+    let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null }, d || {}, { res: null });
+    return S.bim;
+  }
+  function bimPersist() { try { const b = S.bim; localStorage.setItem('mathlab.bim', JSON.stringify({ ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min, fontes: b.fontes, resp: b.resp })); } catch (e) { /* ignora */ } }
+  function bimContexto() {
+    const b = bimLoad(), reg = window.MathLabCurriculumData, P = window.MathLabPlanejamento;
+    const curr = reg && reg.curriculum;
+    const objetivos = curr && P ? P.objetivosDoBimestre(curr, b.ano, b.bimestre) : [];
+    const fontes = P ? P.normalizarFontes(b.fontes) : [];
+    return { b, P, curr, objetivos, fontes, versaoCurricular: curr && curr.versaoCurricular };
+  }
+  function vBimestre() {
+    const x = bimContexto(), b = x.b, P = x.P;
+    if (!P || !x.curr) return '<section class="card" role="alert"><h2>Planejamento indisponível</h2><p>Recarregue o aplicativo. A base curricular ou o módulo de planejamento não foi carregado.</p></section>';
+    const grupos = P.agregar(x.objetivos);
+    const mapa = x.fontes.some((f) => f.sumario.trim()) ? P.mapaFontes(x.objetivos, x.fontes) : null;
+    const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
+    let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, cadastre os livros e slides que você usa, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT) com os PDFs anexados. A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+      '<div class="row"><div><label for="bim-ano">Ano ou série</label><select id="bim-ano" data-a="bimsel" data-k="ano">' + Object.keys(P.ANOS).map((k) => opt(k, P.ANOS[k], b.ano)).join('') + '</select></div>' +
+      '<div><label for="bim-bi">Bimestre</label><select id="bim-bi" data-a="bimsel" data-k="bimestre">' + [1, 2, 3, 4].map((k) => opt(k, k + 'º bimestre', b.bimestre)).join('') + '</select></div>' +
+      '<div><label for="bim-max">Máximo de aulas</label><input id="bim-max" type="number" min="1" data-bim="maxAulas" value="' + esc(b.maxAulas) + '" placeholder="automático"></div>' +
+      '<div><label for="bim-min">Minutos por aula</label><input id="bim-min" type="number" min="10" data-bim="min" value="' + esc(b.min) + '"></div></div></div>';
+    h += '<div class="card"><h3>Objetivos do bimestre (Currículo Priorizado 2027)</h3>' + (x.objetivos.length
+      ? '<ul>' + x.objetivos.map((o) => '<li><code>' + esc(o.id) + '</code> ' + esc(o.descricao) + ' <span class="muted">(' + esc((o.bnccCodigos || []).join(', ')) + ')</span></li>').join('') + '</ul>' +
+        (grupos.some((g) => g.agregado) ? '<div class="find ok">Habilidades em comum: ' + grupos.filter((g) => g.agregado).map((g) => esc(g.objetivos.join(' + ')) + ' (' + esc(g.bnccCodigos.join(', ')) + ')').join('; ') + '. São candidatos a uma aula só.</div>' : '<p class="muted">Nenhum par de objetivos compartilha habilidade BNCC neste bimestre. A fusão, se houver, virá por assunto na leitura dos livros.</p>')
+      : '<p class="muted">Não há objetivos cadastrados para este ano e bimestre.</p>') + '</div>';
+    h += '<div class="card"><h3>Fontes (livro do bimestre, slides e outros livros)</h3><p class="muted">Cadastre o nome e, se quiser o mapa automático, cole o sumário. Os PDFs você anexa direto na IA.</p>' +
+      (x.fontes.length ? '<ol>' + x.fontes.map((f, i) => '<li><b>' + esc(f.id) + '</b> ' + esc(f.nome) + ' <span class="pill">' + esc(P.ROTULO_FONTE[f.tipo]) + '</span> <button class="b ghost" data-a="bimdelfonte" data-i="' + i + '">Remover</button></li>').join('') + '</ol>' : '') +
+      '<div class="row"><div><label for="bim-fn">Nome da fonte</label><input id="bim-fn" data-bim="fn" value="' + esc(b.fn) + '" placeholder="Ex.: Caderno do Aluno 6º ano, volume 1"></div>' +
+      '<div><label for="bim-ft">Tipo</label><select id="bim-ft" data-a="bimsel" data-k="ft">' + P.TIPOS_FONTE.map((k) => opt(k, P.ROTULO_FONTE[k], b.ft)).join('') + '</select></div></div>' +
+      '<label for="bim-fs">Sumário (opcional, uma linha por capítulo ou tópico)</label><textarea id="bim-fs" rows="4" data-bim="fs">' + esc(b.fs) + '</textarea>' +
+      '<div class="btns"><button class="b" data-a="bimaddfonte">Adicionar fonte</button></div></div>';
+    if (mapa) {
+      h += '<div class="card"><h3>Mapa das fontes</h3><p class="muted">Ligação feita por palavras em comum, só como ponto de partida. Confira.</p><table><thead><tr><th>Objetivo</th><th>Onde aparece nas fontes</th></tr></thead><tbody>' +
+        mapa.porObjetivo.map((r) => '<tr><td><code>' + esc(r.objetivoId) + '</code> ' + esc(r.descricao) + '</td><td>' + (r.ocorrencias.length ? r.ocorrencias.map((c) => esc(c.fonte) + ': ' + esc(c.linha)).join('<br>') : '<span class="pill warn">sem correspondência</span>') + '</td></tr>').join('') +
+        '</tbody></table>' + (mapa.foraDoGuia.length ? '<p class="muted">Tópicos das fontes sem objetivo correspondente neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
+    }
+    h += '<div class="card"><h3>Pedido e resposta da IA</h3><div class="btns"><button class="b gold" data-a="bimcopy"' + (x.objetivos.length ? '' : ' disabled') + '>Copiar pedido de plano</button></div>' +
+      '<label for="bim-resp">Cole aqui o JSON que a IA devolveu</label><textarea id="bim-resp" rows="7" data-bim="resp" placeholder="{&quot;schema&quot;:&quot;mathlab.plano-bimestre/1&quot;, ...}">' + esc(b.resp) + '</textarea>' +
+      '<div class="btns"><button class="b" data-a="bimvalidar">Conferir plano</button></div>';
+    const r = b.res;
+    if (r) {
+      if (r.erro) h += '<div class="find bad">' + esc(r.erro) + '</div>';
+      else {
+        h += '<div class="find ' + (r.ok ? 'ok' : 'bad') + '"><b>' + (r.ok ? 'Plano conferido.' : 'O plano tem problemas que bloqueiam.') + '</b> ' + r.resumo.aulas + ' aulas' + (r.resumo.minutos ? ' (' + r.resumo.minutos + ' minutos)' : '') + ', ' + r.resumo.objetivosCobertos + ' de ' + r.resumo.objetivosTotal + ' objetivos cobertos.</div>';
+        if (r.bloqueantes.length) h += '<h4>Bloqueantes</h4><ul>' + r.bloqueantes.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+        if (r.avisos.length) h += '<h4>Avisos</h4><ul>' + r.avisos.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+        h += '<p class="muted">A conferência não aprova o plano: referências de metodologia precisam ser verificadas por você, e a adequação pedagógica é decisão sua.</p>';
+        if (r.plano && Array.isArray(r.plano.aulas)) h += '<ol>' + r.plano.aulas.map((a) => '<li><b>' + esc(a.titulo) + '</b> <span class="muted">(' + esc((a.objetivos || []).join(', ')) + ')</span><br>' + esc(a.atividadeCentral || '') + '</li>').join('') + '</ol>';
+      }
+    }
+    return h + '</div>';
   }
 
   /* ---------- Currículo Priorizado SP 2027 e evidências por dimensão ---------- */
@@ -1468,6 +1526,19 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   const A = {
     group: (el) => { const g = GROUPS[el.dataset.g]; if (!g) return; if (!g.tabs.some((t) => t[0] === S.tab)) S.tab = g.tabs[0][0]; render(); },
     tab: (el) => { S.tab = el.dataset.t; render(); },
+    bimsel: (el) => { const b = bimLoad(); b[el.dataset.k] = el.value; if (el.dataset.k === 'ano' || el.dataset.k === 'bimestre') b.res = null; bimPersist(); render(); },
+    bimaddfonte: () => { const b = bimLoad(); if (!b.fn.trim()) { toast('Dê um nome à fonte.', true); return; } b.fontes.push({ nome: b.fn.trim(), tipo: b.ft, sumario: b.fs }); b.fn = ''; b.fs = ''; b.res = null; bimPersist(); render(); },
+    bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
+    bimcopy: async () => {
+      const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
+      const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
+      toast((await copy(txt)) ? 'Pedido copiado. Cole na IA e anexe os PDFs.' : 'Não consegui copiar automaticamente.', false);
+    },
+    bimvalidar: () => {
+      const x = bimContexto(), p = x.P.parsePlano(x.b.resp);
+      if (!p.ok) { x.b.res = { erro: p.error }; render(); return; }
+      x.b.res = Object.assign({ plano: p.data }, x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas: Number(x.b.maxAulas) || 0 })); bimPersist(); render();
+    },
     downloadcurriculum: () => {
       const data = window.MathLabCurriculumData;
       if (!data) { toast('A matriz curricular não foi carregada.', true); return; }
@@ -2030,6 +2101,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const bp = curPlan(); const [i, k] = el.dataset.pu.split('.'); if (bp && bp.units[+i]) { bp.units[+i][k] = el.value; persist(); const st = $('#plano-estado'); if (st) { const e2 = C.estadoBlueprint(bp); st.textContent = e2.texto; st.className = 'pill ' + (e2.aprovado ? 'ok' : 'warn'); } }
       return;
     }
+    if (el.dataset.bim) { const bb = bimLoad(); bb[el.dataset.bim] = el.value; bimPersist(); return; }
     if (el.dataset.src) { S.form.srcDraft[el.dataset.src] = el.value; return; }
     if (el.dataset.book) { S.book[el.dataset.book] = el.value; return; }
     if (el.dataset.vid) { S.apres.vid[el.dataset.vid] = el.value; S.apres.vid.res = null; return; }
