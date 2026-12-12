@@ -4,6 +4,7 @@ const P = require('../js/planejamento.js');
 const curr = require('../data/curriculo/curriculo-sp-2027-estrutura.json');
 
 const objs = () => P.objetivosDoBimestre(curr, 6, 1);
+const objs2B = () => P.objetivosDoBimestre(curr, 6, 2);
 
 test('objetivos do bimestre vêm do currículo versionado', () => {
   const o = objs();
@@ -11,64 +12,208 @@ test('objetivos do bimestre vêm do currículo versionado', () => {
   o.forEach((x) => { assert.equal(x.ano, 6); assert.ok(x.bimestres.includes(1)); });
 });
 
-test('agregação junta objetivos com a mesma habilidade BNCC', () => {
+test('agregação gera apenas indicação de possível agrupamento, nunca equivalência didática automática', () => {
   const g = P.agregar([
-    { id: 'A', bnccCodigos: ['EF06MA01'], descricao: 'a' },
-    { id: 'B', bnccCodigos: ['EF06MA01', 'EF06MA02'], descricao: 'b' },
-    { id: 'C', bnccCodigos: ['EF06MA09'], descricao: 'c' },
+    { id: 'A', bnccCodigos: ['EF06MA01'], descricao: 'Comparar e ordenar números naturais na reta numérica', dimensoes: [{ id: 'A1', descricao: 'Comparação' }] },
+    { id: 'B', bnccCodigos: ['EF06MA01', 'EF06MA02'], descricao: 'Resolver e calcular operações com valor posicional', preRequisitos: ['A'], dimensoes: [{ id: 'B1', descricao: 'Operações' }] },
+    { id: 'C', bnccCodigos: ['EF06MA09'], descricao: 'Calcular fração de uma quantidade' },
   ]);
   assert.equal(g.length, 2);
-  assert.deepEqual(g.find((x) => x.agregado).objetivos.sort(), ['A', 'B']);
+  const agr = g.find((x) => x.agregado);
+  assert.deepEqual(agr.objetivos.sort(), ['A', 'B']);
+  assert.equal(agr.tipoIndicacao, 'possivel_agrupamento');
+  assert.equal(agr.equivalenciaDidaticaAutomatica, false);
+  assert.equal(agr.requerValidacaoDocente, true);
+  assert.deepEqual(agr.criteriosAnalise.habilidadesComuns, ['EF06MA01']);
+  assert.ok(['alta', 'media', 'baixa'].includes(agr.criteriosAnalise.proximidadeConceitual.nivel));
+  assert.equal(agr.criteriosAnalise.procedimentos.procedimentosDistintos, true);
+  assert.equal(agr.criteriosAnalise.preRequisitos.registrados.length, 1);
+  assert.match(agr.criteriosAnalise.notaDidatica, /Não equivale a equivalência didática automática/);
+  const iso = g.find((x) => !x.agregado);
+  assert.equal(iso.tipoIndicacao, 'objetivo_isolado');
+  assert.equal(iso.equivalenciaDidaticaAutomatica, false);
 });
 
-test('mapa das fontes liga linhas de sumário a objetivos e separa o que está fora do guia', () => {
-  const o = [{ id: 'X1', descricao: 'Comparar e ordenar frações por equivalência na reta numérica', bnccCodigos: [] }, { id: 'X2', descricao: 'Classificar polígonos por lados e ângulos', bnccCodigos: [] }];
-  const r = P.mapaFontes(o, [{ nome: 'Livro A', sumario: 'Cap 3 Frações equivalentes e reta numérica\nCap 9 Poesia e rima\nCap 5 Polígonos e seus ângulos' }]);
-  assert.equal(r.porObjetivo.find((x) => x.objetivoId === 'X1').ocorrencias.length, 1);
-  assert.equal(r.porObjetivo.find((x) => x.objetivoId === 'X2').ocorrencias.length, 1);
+test('mapa das fontes distingue lexical, semântica, inferência e sem evidência, sem confirmar automaticamente, preservando 5 camadas', () => {
+  const o = [
+    { id: 'X1', descricao: 'Comparar e ordenar frações por equivalência na reta numérica', bnccCodigos: ['EF06MA07'], dimensoes: [{ id: 'D1', descricao: 'Reta numérica' }] },
+    { id: 'X2', descricao: 'Classificar polígonos por lados e ângulos', bnccCodigos: ['EF06MA18'], dimensoes: [] },
+    { id: 'X3', descricao: 'Estimar probabilidades em experimentos aleatórios', bnccCodigos: ['EF06MA30'], dimensoes: [] },
+    { id: 'X4', descricao: 'Interpretar tabelas de dupla entrada', bnccCodigos: ['EF06MA31'], dimensoes: [] },
+  ];
+  const r = P.mapaFontes(o, [{
+    nome: 'Livro A',
+    tipo: 'livro_bimestre',
+    sumario: [
+      'Cap 3 Frações equivalentes e reta numérica', // lexical (>= 2 radicais)
+      'Cap 4 Numerador, denominador e partes do inteiro', // semântica (família frações)
+      'Cap 5 Polígonos e seus ângulos', // lexical
+      'Cap 6 Entrada no clube da escola', // inferência fraca (1 radical isolado: "entrad" em X4)
+      'Cap 9 Poesia e rima contemporânea', // sem evidência (foraDoGuia)
+    ].join('\n'),
+  }]);
+
+  assert.equal(r.confirmadoPeloProfessor, false);
+  const oX1 = r.porObjetivo.find((x) => x.objetivoId === 'X1');
+  assert.equal(oX1.ocorrencias.some((c) => c.tipoCorrespondencia === 'lexical'), true);
+  assert.equal(oX1.ocorrencias.some((c) => c.tipoCorrespondencia === 'semantica'), true);
+  assert.equal(oX1.ocorrencias.every((c) => c.confirmadoPeloProfessor === false), true);
+
+  const oX4 = r.porObjetivo.find((x) => x.objetivoId === 'X4');
+  assert.equal(oX4.ocorrencias.some((c) => c.tipoCorrespondencia === 'inferencia'), true);
+  assert.equal(oX4.confirmadoPeloProfessor, false);
+
+  const oX3 = r.porObjetivo.find((x) => x.objetivoId === 'X3');
+  assert.equal(oX3.tipoCorrespondenciaPredominante, 'sem_evidencia');
+  assert.deepEqual(r.semFonte, ['X3']);
   assert.equal(r.foraDoGuia.length, 1);
-  assert.deepEqual(r.semFonte, []);
+
+  // Preservação separada das 5 camadas documentais
+  const sep = r.separacaoDocumental;
+  assert.equal(sep.guiaCurriculoPriorizado.length, 4);
+  assert.equal(sep.habilidadesBncc.length, 4);
+  assert.equal(sep.conteudoApostila.length, 5);
+  assert.ok(sep.complementacoesPropostas.some((c) => c.objetivoId === 'X3' && c.tipo === 'lacuna_sem_evidencia_nas_fontes'));
+  assert.ok(sep.complementacoesPropostas.some((c) => c.objetivoId === 'X4' && c.tipo === 'revisao_inferencia_fraca'));
+  assert.ok(sep.divergenciasDocumentais.some((d) => d.tipo === 'topico_na_fonte_fora_do_guia'));
+  assert.ok(sep.divergenciasDocumentais.some((d) => d.tipo === 'objetivo_do_guia_ausente_nas_fontes' && d.objetivoId === 'X3'));
 });
 
-test('pedido ao LLM traz objetivos, contrato, DUA, metodologias e proíbe invenção', () => {
-  const t = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs(), fontes: [{ nome: 'Livro do bimestre', tipo: 'livro_bimestre' }], maxAulas: 5, minutosPorAula: 50, versaoCurricular: 'curriculo.sp.matematica.2027.v1.0' });
+test('pedido ao LLM traz objetivos, contrato, DUA, metodologias, proíbe invenção e usa o mesmo limite automático', () => {
+  const o = objs();
+  const capAuto = P.limiteAulas(o, '');
+  const t = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: o, fontes: [{ nome: 'Livro do bimestre', tipo: 'livro_bimestre' }], maxAulas: '', minutosPorAula: 50, versaoCurricular: 'curriculo.sp.matematica.2027.v1.0' });
   assert.ok(t.includes(P.SCHEMA) && t.includes('OBJ-0') && /Singapura/.test(t) && /Japão/.test(t) && /DUA|Desenho Universal/.test(t) && /Livro do bimestre/.test(t));
+  assert.ok(t.includes('no máximo ' + capAuto + ' aulas de 50 minutos'));
   assert.ok(/Não invente/.test(t) && /verificado/.test(t));
   assert.ok(!/ — /.test(t), 'sem travessão longo no pedido');
 });
 
-function planoOk(o) {
+function planoOk(o, min = 50) {
   return {
-    schema: P.SCHEMA, ano: 6, bimestre: 1, minutosPorAula: 50, lacunas: [],
+    schema: P.SCHEMA, ano: 6, bimestre: 1, minutosPorAula: min, lacunas: [],
     metodologias: [{ id: 'M1', pais: 'Singapura', nome: 'CPA', descricao: 'x', referencias: [{ autores: 'Autor', titulo: 'T', ano: '2020' }], verificado: true }],
-    aulas: [{ numero: 1, titulo: 'Aula 1', objetivos: o.map((x) => x.id), metodologias: ['M1'], dua: { engajamento: 'a', representacao: 'b', acaoExpressao: 'c' }, avaliacaoFormativa: 'f', fusao: { justificativa: 'mesma habilidade' } }],
+    aulas: [{
+      numero: 1,
+      titulo: 'Aula 1',
+      objetivos: o.map((x) => x.id),
+      bnccCodigos: Array.from(new Set(o.flatMap((x) => x.bnccCodigos || []))),
+      metodologias: ['M1'],
+      dua: { engajamento: 'a', representacao: 'b', acaoExpressao: 'c' },
+      avaliacaoFormativa: 'f',
+      fusao: { justificativa: 'mesma progressão conceitual' },
+    }],
   };
 }
 
-test('validação: plano completo passa; objetivo fora, sem referência e limite de aulas bloqueiam', () => {
-  const o = objs();
-  const bom = P.validarPlano(planoOk(o), { objetivos: o, maxAulas: 3 });
+test('Achado 1 (PR 76): valida códigos BNCC de cada aula contra os objetivos efetivamente vinculados', () => {
+  const o = objs2B();
+  assert.ok(o.length >= 2);
+  const bom = P.validarPlano(planoOk(o), { objetivos: o, maxAulas: 6, minutosPorAula: 50 });
   assert.equal(bom.ok, true, bom.bloqueantes.join('|'));
-  assert.equal(bom.resumo.objetivosCobertos, o.length);
 
-  const p2 = planoOk(o); p2.aulas[0].objetivos = o.slice(1).map((x) => x.id);
-  assert.ok(P.validarPlano(p2, { objetivos: o }).bloqueantes.some((x) => /não aparece em nenhuma aula/.test(x)));
+  // 1a. bnccCodigos omitido bloqueia
+  const semBncc = planoOk(o);
+  delete semBncc.aulas[0].bnccCodigos;
+  const rSem = P.validarPlano(semBncc, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rSem.ok, false);
+  assert.ok(rSem.bloqueantes.some((x) => /faltam os códigos BNCC/.test(x)));
 
-  const p3 = planoOk(o); p3.aulas[0].objetivos.push('OBJ-999');
-  assert.ok(P.validarPlano(p3, { objetivos: o }).bloqueantes.some((x) => /OBJ-999/.test(x)));
+  // 1b. Código BNCC inventado bloqueia
+  const inventado = planoOk(o);
+  inventado.aulas[0].bnccCodigos.push('EF06MA99');
+  const rInv = P.validarPlano(inventado, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rInv.ok, false);
+  assert.ok(rInv.bloqueantes.some((x) => /EF06MA99/.test(x)));
 
-  const p4 = planoOk(o); p4.metodologias[0].referencias = [];
-  assert.ok(P.validarPlano(p4, { objetivos: o }).bloqueantes.some((x) => /não tem referência/.test(x)));
-
-  const p5 = planoOk(o); p5.metodologias[0].verificado = false;
-  const v5 = P.validarPlano(p5, { objetivos: o });
-  assert.equal(v5.ok, true); assert.ok(v5.avisos.some((x) => /não foi marcada como verificada/.test(x)));
-
-  const p6 = planoOk(o); p6.aulas.push(Object.assign({}, p6.aulas[0], { numero: 2 }));
-  assert.ok(P.validarPlano(p6, { objetivos: o, maxAulas: 1 }).bloqueantes.some((x) => /limite/.test(x)));
+  // 1c. Objetivos válidos com código BNCC incompatível (código de outro objetivo do mesmo bimestre)
+  const objA = o[0];
+  const objB = o.find((x) => (x.bnccCodigos || []).some((c) => !(objA.bnccCodigos || []).includes(c)));
+  assert.ok(objB, 'existem dois objetivos no 2º bimestre com códigos BNCC diferentes');
+  const codDeB = objB.bnccCodigos.find((c) => !(objA.bnccCodigos || []).includes(c));
+  const incomp = planoOk(o);
+  incomp.aulas = [
+    { ...incomp.aulas[0], numero: 1, objetivos: [objA.id], bnccCodigos: [codDeB] },
+    { ...incomp.aulas[0], numero: 2, objetivos: o.slice(1).map((x) => x.id), bnccCodigos: Array.from(new Set(o.slice(1).flatMap((x) => x.bnccCodigos || []))) },
+  ];
+  const rInc = P.validarPlano(incomp, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rInc.ok, false);
+  assert.ok(rInc.bloqueantes.some((x) => x.includes(codDeB) && /não corresponde aos objetivos vinculados/.test(x)));
 });
 
-test('parsePlano aceita cerca de código e rejeita texto sem JSON', () => {
+test('Achado 2 (PR 76): limite automático de aulas é aplicado na validação mesmo quando campo opcional fica em branco', () => {
+  const o = objs();
+  const capAuto = P.limiteAulas(o, '');
+  const p = planoOk(o);
+  p.aulas = [];
+  for (let i = 1; i <= capAuto + 1; i++) {
+    p.aulas.push({
+      numero: i,
+      titulo: 'Aula ' + i,
+      objetivos: o.map((x) => x.id),
+      bnccCodigos: Array.from(new Set(o.flatMap((x) => x.bnccCodigos || []))),
+      metodologias: ['M1'],
+      dua: { engajamento: 'a', representacao: 'b', acaoExpressao: 'c' },
+      avaliacaoFormativa: 'f',
+      fusao: { justificativa: 'progressão' },
+    });
+  }
+  const r = P.validarPlano(p, { objetivos: o, maxAulas: 0, minutosPorAula: 50 });
+  assert.equal(r.ok, false);
+  assert.equal(r.resumo.limiteAulas, capAuto);
+  assert.ok(r.bloqueantes.some((x) => new RegExp('limite é ' + capAuto).test(x)));
+});
+
+test('Achado 3 (PR 76): duração divergente em minutosPorAula ou na aula individual bloqueia', () => {
+  const o = objs();
+  // Plano com 45 min quando solicitado 50 min
+  const p45 = planoOk(o, 45);
+  const r45 = P.validarPlano(p45, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(r45.ok, false);
+  assert.ok(r45.bloqueantes.some((x) => /Duração divergente/.test(x) && /45/.test(x) && /50/.test(x)));
+
+  // Plano sem minutosPorAula positivo
+  const pZero = planoOk(o, 0);
+  const rZero = P.validarPlano(pZero, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rZero.ok, false);
+  assert.ok(rZero.bloqueantes.some((x) => /minutosPorAula/.test(x)));
+
+  // Aula individual com duração divergente
+  const pAula = planoOk(o, 50);
+  pAula.aulas[0].minutos = 90;
+  const rAula = P.validarPlano(pAula, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rAula.ok, false);
+  assert.ok(rAula.bloqueantes.some((x) => /90 min diverge/.test(x)));
+});
+
+test('validação: respostas malformadas, objetivo fora, sem referência e avisos de verificação', () => {
+  const o = objs();
+  assert.equal(P.validarPlano(null, { objetivos: o }).ok, false);
+  assert.equal(P.validarPlano([], { objetivos: o }).ok, false);
+  const pMal = planoOk(o);
+  pMal.aulas = [null, 'invalido'];
+  const rMal = P.validarPlano(pMal, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(rMal.ok, false);
+  assert.ok(rMal.bloqueantes.some((x) => /malformado/.test(x)));
+
+  const p2 = planoOk(o); p2.aulas[0].objetivos = o.slice(1).map((x) => x.id);
+  p2.aulas[0].bnccCodigos = Array.from(new Set(o.slice(1).flatMap((x) => x.bnccCodigos || [])));
+  assert.ok(P.validarPlano(p2, { objetivos: o, minutosPorAula: 50 }).bloqueantes.some((x) => /não aparece em nenhuma aula/.test(x)));
+
+  const p3 = planoOk(o); p3.aulas[0].objetivos.push('OBJ-999');
+  assert.ok(P.validarPlano(p3, { objetivos: o, minutosPorAula: 50 }).bloqueantes.some((x) => /OBJ-999/.test(x)));
+
+  const p4 = planoOk(o); p4.metodologias[0].referencias = [];
+  assert.ok(P.validarPlano(p4, { objetivos: o, minutosPorAula: 50 }).bloqueantes.some((x) => /não tem referência/.test(x)));
+
+  const p5 = planoOk(o); p5.metodologias[0].verificado = false;
+  const v5 = P.validarPlano(p5, { objetivos: o, minutosPorAula: 50 });
+  assert.equal(v5.ok, true); assert.ok(v5.avisos.some((x) => /não foi marcada como verificada/.test(x)));
+});
+
+test('parsePlano aceita cerca de código e rejeita texto sem JSON ou JSON não-objeto', () => {
   assert.equal(P.parsePlano('```json\n{"schema":"x"}\n```').ok, true);
   assert.equal(P.parsePlano('sem json').ok, false);
+  assert.equal(P.parsePlano('[1, 2, 3]').ok, false);
+  assert.equal(P.parsePlano('{"quebrado":').ok, false);
 });

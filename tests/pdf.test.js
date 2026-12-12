@@ -311,3 +311,61 @@ test('estilo Caderno ilustrado: aceito, classe no livro, números em azul fora d
   const e = C.toApostila(Object.assign({}, m, { poster: Object.assign({}, m.poster, { interiorStyle: 'editorial' }) }), { perfil: 'estudante' });
   assert.ok(!/ml-cad"/.test(e) && !/class="cn"/.test(e));
 });
+
+test('destacarNumeros: protege fórmulas, códigos, datas, frações, expressões, títulos, links e atributos com >', () => {
+  const sample = [
+    '<h3>Exemplo 3: turma de 18</h3>',
+    '<p data-info="x > 5">Em 12/05/2026 (2026-12-11 às 14:30), a turma do 6º ano dividiu 20 figurinhas e 12 cm de fita. Cada quinto vale 7.</p>',
+    '<p>Frações como 3/4 ou 1/2, códigos EF06MA07, OBJ-004, v2.1 e contas como 20 ÷ 4 = 5 e 3 × 18 = 54 ficam intactas.</p>',
+    '<p>O resultado 13,5 aparece em texto, mas <code>const n = 42;</code>, <a href="https://ex.com/7">link 7</a>, <strong>25 pontos</strong> e <span class="katex"><math><mn>9</mn></math></span> ficam fora.</p>',
+  ].join('');
+  const out = C.destacarNumeros(sample);
+  // Números elegíveis em situações-problema destacados (inclusive em fim de frase)
+  assert.ok(out.includes('<span class="cn">20</span> figurinhas'));
+  assert.ok(out.includes('<span class="cn">12</span> cm'));
+  assert.ok(out.includes('vale <span class="cn">7</span>.'));
+  assert.ok(out.includes('resultado <span class="cn">13,5</span> aparece'));
+  // Atributo com '>' preservado
+  assert.ok(out.includes('data-info="x > 5"'));
+  // Títulos, datas, horários, ordinais, frações, códigos, expressões, code, link, strong, katex/math preservados sem .cn
+  assert.ok(out.includes('<h3>Exemplo 3: turma de 18</h3>'));
+  assert.ok(out.includes('12/05/2026'));
+  assert.ok(out.includes('2026-12-11'));
+  assert.ok(out.includes('14:30'));
+  assert.ok(out.includes('6º ano'));
+  assert.ok(out.includes('3/4 ou 1/2'));
+  assert.ok(out.includes('EF06MA07, OBJ-004, v2.1'));
+  assert.ok(out.includes('20 ÷ 4 = 5'));
+  assert.ok(out.includes('3 × 18 = 54'));
+  assert.ok(out.includes('<code>const n = 42;</code>'));
+  assert.ok(out.includes('<a href="https://ex.com/7">link 7</a>'));
+  assert.ok(out.includes('<strong>25 pontos</strong>'));
+  assert.ok(out.includes('<span class="katex"><math><mn>9</mn></math></span>'));
+});
+
+test('Caderno ilustrado: capa/miolo coerentes, fontes manuscritas offline, modo econômico sem linhas e preservação de outros estilos', () => {
+  const base = {
+    schema: 'mathlab.material/2',
+    title: 'Frações no 6º ano',
+    author: 'Prof. Alê Barbosa',
+    discipline: 'Matemática',
+    level: '6º ano EF',
+    poster: { interiorStyle: 'caderno', cadernoSemPauta: false },
+    blocks: [{ id: 'b1', type: 'exemplo', title: 'Ex 1', content: 'Uma tira de 12 cm com $\\frac{3}{4}$ pintados.' }],
+  };
+  const hPauta = C.toApostila(base, { perfil: 'docente' });
+  assert.ok(hPauta.includes('class="mlclean mlclean--caderno"'), 'capa coerente com Caderno ilustrado');
+  assert.ok(hPauta.includes('class="mlbook ml-ed ml-cad"'), 'miolo coerente com Caderno ilustrado com pauta');
+  assert.ok(!hPauta.includes('ml-cad-eco') || hPauta.indexOf('class="mlbook ml-ed ml-cad"') > 0);
+  assert.ok(hPauta.includes('Caderno ilustrado (com pauta)'), 'colofão identifica Caderno ilustrado com pauta');
+  assert.ok(hPauta.includes('Patrick Hand'), 'tipografia manuscrita declarada');
+  assert.ok(hPauta.includes('data:font/woff2;base64'), 'fontes embutidas offline');
+
+  const hEco = C.toApostila(Object.assign({}, base, { poster: { interiorStyle: 'caderno', cadernoSemPauta: true } }), { perfil: 'docente' });
+  assert.ok(hEco.includes('mlclean--caderno mlclean--caderno-eco'), 'capa no modo econômico sem linhas');
+  assert.ok(hEco.includes('class="mlbook ml-ed ml-cad ml-cad-eco"'), 'miolo no modo econômico sem linhas');
+  assert.ok(hEco.includes('Caderno ilustrado (econômico sem linhas)'), 'colofão identifica modo econômico');
+
+  const hLud = C.toApostila(Object.assign({}, base, { poster: { interiorStyle: 'ludico' } }), { perfil: 'docente' });
+  assert.ok(hLud.includes('mlclean--ludico') && !hLud.includes('ml-cad"'), 'Lúdico / HQ não alterado');
+});

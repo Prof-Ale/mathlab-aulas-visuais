@@ -469,7 +469,7 @@
       '<div><label for="bim-min">Minutos por aula</label><input id="bim-min" type="number" min="10" data-bim="min" value="' + esc(b.min) + '"></div></div></div>';
     h += '<div class="card"><h3>Objetivos do bimestre (Currículo Priorizado 2027)</h3>' + (x.objetivos.length
       ? '<ul>' + x.objetivos.map((o) => '<li><code>' + esc(o.id) + '</code> ' + esc(o.descricao) + ' <span class="muted">(' + esc((o.bnccCodigos || []).join(', ')) + ')</span></li>').join('') + '</ul>' +
-        (grupos.some((g) => g.agregado) ? '<div class="find ok">Habilidades em comum: ' + grupos.filter((g) => g.agregado).map((g) => esc(g.objetivos.join(' + ')) + ' (' + esc(g.bnccCodigos.join(', ')) + ')').join('; ') + '. São candidatos a uma aula só.</div>' : '<p class="muted">Nenhum par de objetivos compartilha habilidade BNCC neste bimestre. A fusão, se houver, virá por assunto na leitura dos livros.</p>')
+        (grupos.some((g) => g.agregado) ? '<div class="find warn"><b>Indicação de possível agrupamento (aguardando validação docente):</b> ' + grupos.filter((g) => g.agregado).map((g) => esc(g.objetivos.join(' + ')) + ' (' + esc(g.bnccCodigos.join(', ')) + ' · proximidade ' + esc(g.criteriosAnalise.proximidadeConceitual.nivel) + ')').join('; ') + '. Compartilhar habilidade BNCC não equivale a equivalência didática automática; avalie pré-requisitos, progressão e procedimentos.</div>' : '<p class="muted">Nenhum par de objetivos compartilha habilidade BNCC neste bimestre. A fusão, se houver, dependerá de análise conceitual e validação docente.</p>')
       : '<p class="muted">Não há objetivos cadastrados para este ano e bimestre.</p>') + '</div>';
     h += '<div class="card"><h3>Fontes (livro do bimestre, slides e outros livros)</h3><p class="muted">Cadastre o nome e, se quiser o mapa automático, cole o sumário. Os PDFs você anexa direto na IA.</p>' +
       (x.fontes.length ? '<ol>' + x.fontes.map((f, i) => '<li><b>' + esc(f.id) + '</b> ' + esc(f.nome) + ' <span class="pill">' + esc(P.ROTULO_FONTE[f.tipo]) + '</span> <button class="b ghost" data-a="bimdelfonte" data-i="' + i + '">Remover</button></li>').join('') + '</ol>' : '') +
@@ -478,9 +478,13 @@
       '<label for="bim-fs">Sumário (opcional, uma linha por capítulo ou tópico)</label><textarea id="bim-fs" rows="4" data-bim="fs">' + esc(b.fs) + '</textarea>' +
       '<div class="btns"><button class="b" data-a="bimaddfonte">Adicionar fonte</button></div></div>';
     if (mapa) {
-      h += '<div class="card"><h3>Mapa das fontes</h3><p class="muted">Ligação feita por palavras em comum, só como ponto de partida. Confira.</p><table><thead><tr><th>Objetivo</th><th>Onde aparece nas fontes</th></tr></thead><tbody>' +
-        mapa.porObjetivo.map((r) => '<tr><td><code>' + esc(r.objetivoId) + '</code> ' + esc(r.descricao) + '</td><td>' + (r.ocorrencias.length ? r.ocorrencias.map((c) => esc(c.fonte) + ': ' + esc(c.linha)).join('<br>') : '<span class="pill warn">sem correspondência</span>') + '</td></tr>').join('') +
-        '</tbody></table>' + (mapa.foraDoGuia.length ? '<p class="muted">Tópicos das fontes sem objetivo correspondente neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
+      const rotTipo = { lexical: 'lexical', semantica: 'semântica', inferencia: 'inferência', sem_evidencia: 'sem evidência' };
+      const sep = mapa.separacaoDocumental || {};
+      h += '<div class="card"><h3>Mapa das fontes (aguardando validação docente)</h3><p class="muted">Correspondências classificadas como lexical, semântica, inferência ou sem evidência. Nenhuma correspondência é confirmada sem sua validação.</p><table><thead><tr><th>Objetivo (Guia)</th><th>Correspondências nas fontes</th></tr></thead><tbody>' +
+        mapa.porObjetivo.map((r) => '<tr><td><code>' + esc(r.objetivoId) + '</code> ' + esc(r.descricao) + '</td><td>' + (r.ocorrencias.length ? r.ocorrencias.map((c) => '<span class="pill">' + esc(rotTipo[c.tipoCorrespondencia] || c.tipoCorrespondencia) + '</span> ' + esc(c.fonte) + ': ' + esc(c.linha)).join('<br>') : '<span class="pill warn">sem evidência</span>') + '</td></tr>').join('') +
+        '</tbody></table>' +
+        '<p class="muted" style="margin-top:8px"><b>Separação documental:</b> Guia (' + (sep.guiaCurriculoPriorizado ? sep.guiaCurriculoPriorizado.length : 0) + ' objetivos) · BNCC (' + (sep.habilidadesBncc ? sep.habilidadesBncc.length : 0) + ' habilidades) · Conteúdo das fontes (' + (sep.conteudoApostila ? sep.conteudoApostila.length : 0) + ' itens) · Complementações propostas (' + (sep.complementacoesPropostas ? sep.complementacoesPropostas.length : 0) + ') · Divergências documentais (' + (sep.divergenciasDocumentais ? sep.divergenciasDocumentais.length : 0) + ').</p>' +
+        (mapa.foraDoGuia.length ? '<p class="muted">Divergências — tópicos nas fontes sem correspondência neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
     }
     h += '<div class="card"><h3>Pedido e resposta da IA</h3><div class="btns"><button class="b gold" data-a="bimcopy"' + (x.objetivos.length ? '' : ' disabled') + '>Copiar pedido de plano</button></div>' +
       '<label for="bim-resp">Cole aqui o JSON que a IA devolveu</label><textarea id="bim-resp" rows="7" data-bim="resp" placeholder="{&quot;schema&quot;:&quot;mathlab.plano-bimestre/1&quot;, ...}">' + esc(b.resp) + '</textarea>' +
@@ -1270,7 +1274,8 @@
       '<div class="style-grid">' +
       '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
       '<button type="button" class="style-opt' + (style === 'ludico' ? ' on' : '') + '" data-a="setstyle" data-v="ludico"><b>🎨 Lúdico / HQ</b><small>Muda a capa e o miolo: fundo creme, título amarelo com contorno, caixas coloridas e numeradas, estilo pôster.</small></button>' +
-      '<button type="button" class="style-opt' + (style === 'caderno' ? ' on' : '') + '" data-a="setstyle" data-v="caderno"><b>📓 Caderno ilustrado</b><small>Miolo como página de caderno: linhas, números em azul, termos grifados, exemplos em caixa dourada e definições em caixa azul. A capa segue o Editorial Clean.</small></button></div>' +
+      '<button type="button" class="style-opt' + (style === 'caderno' ? ' on' : '') + '" data-a="setstyle" data-v="caderno"><b>📓 Caderno ilustrado</b><small>Capa e miolo como página de caderno: pauta azul, fonte manuscrita, números em azul, termos grifados, exemplos em caixa dourada e definições em caixa azul.</small></button></div>' +
+      (style === 'caderno' && d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.cadernoSemPauta"' + (d.poster.cadernoSemPauta ? ' checked' : '') + '> Modo econômico sem linhas (remove as pautas na tela e no PDF para economizar tinta)</label>' : '') +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
       '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante — Imprimir / PDF</button></div>' +
       '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor — Imprimir / PDF</button></div></div>' +
@@ -1537,7 +1542,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimvalidar: () => {
       const x = bimContexto(), p = x.P.parsePlano(x.b.resp);
       if (!p.ok) { x.b.res = { erro: p.error }; render(); return; }
-      x.b.res = Object.assign({ plano: p.data }, x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas: Number(x.b.maxAulas) || 0 })); bimPersist(); render();
+      const maxAulas = x.P.limiteAulas(x.objetivos, x.b.maxAulas);
+      const minutosPorAula = x.P.duracaoAula(x.b.min);
+      x.b.res = Object.assign({ plano: p.data }, x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas, minutosPorAula })); bimPersist(); render();
     },
     downloadcurriculum: () => {
       const data = window.MathLabCurriculumData;
