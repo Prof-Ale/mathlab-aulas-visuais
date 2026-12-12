@@ -20,7 +20,7 @@ test('converte as seis cenas em blocos visuais e preserva os dados originais', (
   assert.equal(r.material.contractVersion, '2.1');
   assert.equal(r.material.title, fixture.metadata.title);
   assert.equal(r.material.blocks.filter(b => b.type === 'visual').length, 6);
-  assert.ok(r.material.blocks.some(b => b.content.includes('Intervalo: 32 s a 39 s.')));
+  assert.ok(r.material.blocks.some(b => b.content.includes('**Intervalo:** 32 s a 39 s.')));
   assert.ok(r.material.blocks.some(b => b.content.includes('Eixo de simetria: x = 2')));
   assert.equal(r.material.meta.motionLabProject.scenes.length, 6);
   assert.deepEqual(r.material.meta.motionLabProject, fixture);
