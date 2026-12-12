@@ -52,6 +52,7 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
       const failedRequests = [];
       page.on('requestfailed', (request) => failedRequests.push(request.url() + ': ' + request.failure().errorText));
       await page.goto(origin + entry, { waitUntil: 'networkidle' });
@@ -98,6 +99,15 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
       assert.deepEqual(errors, [], entry + ': erros JavaScript no navegador');
       await context.close();
     }
+    const standaloneContext = await browser.newContext();
+    const standalonePage = await standaloneContext.newPage();
+    const standaloneErrors = [];
+    standalonePage.on('pageerror', (error) => standaloneErrors.push(error.message));
+    standalonePage.on('console', (msg) => { if (msg.type() === 'error') standaloneErrors.push(msg.text()); });
+    await standalonePage.goto(origin + '/dist/mathlab-standalone.html', { waitUntil: 'networkidle' });
+    const globals = await standalonePage.evaluate(() => ({ core: !!window.MathLabCore, motion: !!window.MathLabMotion, app: !!window.__mathlab, scripts: document.scripts.length }));
+    assert.ok(globals.core && globals.motion && globals.app, 'standalone não inicializou: ' + JSON.stringify(globals) + '; erros: ' + standaloneErrors.join(' | '));
+    await standaloneContext.close();
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));
