@@ -1877,7 +1877,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     clearimporterror: () => { S.importError = null; render(); },
     importjson: () => {
       S.aiBusy = true; render();
-      const r = C.importFromText(S.form.pasted);
+      const parsedInput = C.parseModelJson(S.form.pasted);
+      const isMotionProject = parsedInput.ok && parsedInput.data && parsedInput.data.contractVersion === '0.1.0' && Object.prototype.hasOwnProperty.call(parsedInput.data, 'projectId');
+      const r = isMotionProject
+        ? (window.MathLabMotion ? window.MathLabMotion.toMaterial(parsedInput.data) : { ok: false, error: 'O adaptador Motion Lab não foi carregado. Atualize a página e tente novamente.' })
+        : C.importFromText(S.form.pasted);
       S.aiBusy = false;
       if (!r.ok) {
         S.importError = r.error;
@@ -1891,7 +1895,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       }
       S.importError = null;
       const m = r.material;
-      const rawParsed = C.parseModelJson(S.form.pasted);
+      const rawParsed = parsedInput;
       const rawRev = rawParsed && rawParsed.ok && rawParsed.data && rawParsed.data.revisao && typeof rawParsed.data.revisao === 'object' ? rawParsed.data.revisao : null;
       let importWarnings = (r.warnings || []).slice();
       if (rawRev) {
