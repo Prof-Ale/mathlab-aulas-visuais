@@ -36,11 +36,23 @@ function inlineExportFonts() {
 
 function inlineStylesCss() {
   let css = rd('css/styles.css');
-  css = css.replace(/url(["']?\.\.\/assets\/fontes\/([^"')]+\.woff2)["']?\)/g, (orig, file) => {
+  const prefix = 'url("../assets/fontes/';
+  const suffix = '.woff2")';
+  let cursor = 0;
+  while ((cursor = css.indexOf(prefix, cursor)) !== -1) {
+    const nameStart = cursor + prefix.length;
+    const nameEnd = css.indexOf(suffix, nameStart);
+    if (nameEnd === -1) break;
+    const file = css.slice(nameStart, nameEnd);
     const p = path.join(root, 'assets', 'fontes', file);
-    if (!fs.existsSync(p)) return orig;
-    return 'url("data:font/woff2;base64,' + fs.readFileSync(p).toString('base64') + '")';
-  });
+    if (fs.existsSync(p)) {
+      const data = 'url("data:font/woff2;base64,' + fs.readFileSync(p).toString('base64') + '")';
+      css = css.slice(0, cursor) + data + css.slice(nameEnd + suffix.length);
+      cursor += data.length;
+    } else {
+      cursor = nameEnd + suffix.length;
+    }
+  }
   return css;
 }
 
