@@ -15,7 +15,8 @@ function safeInlineScript(source) {
 function inlineKatexCss() {
   const katexDir = path.join(root, 'assets', 'vendor', 'katex');
   let css = fs.readFileSync(path.join(katexDir, 'katex.min.css'), 'utf8');
-  css = css.replace(/url(["']?\.\.\/assets\/fontes\/([^"')]+\.woff2)["']?\)/g, (orig, file) => {
+  css = css.replace(/url\([^)]*\.woff2\)/g, (orig) => {
+    const file = orig.split('/').pop().replace(/[)"']/g, '');
     const b64 = fs.readFileSync(path.join(katexDir, 'fonts', file)).toString('base64');
     return 'url(data:font/woff2;base64,' + b64 + ') format("woff2")';
   });
