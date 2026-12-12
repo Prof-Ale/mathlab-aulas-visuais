@@ -9,13 +9,13 @@ function safeInlineScript(source) {
   return source
     .replace(/<!--/g, '\\x3C!--')
     .replace(/-->/g, '--\\x3E')
-    .replace(/<\\/script/gi, '<\\x2Fscript');
+    .replace(/<\/script/gi, '<\\x2Fscript');
 }
 
 function inlineKatexCss() {
   const katexDir = path.join(root, 'assets', 'vendor', 'katex');
   let css = fs.readFileSync(path.join(katexDir, 'katex.min.css'), 'utf8');
-  css = css.replace(/url\\(fonts\\/([^)]+\\.woff2)\\)\\s*format\\(["']woff2["']\\)(?:,url\\(fonts\\/[^)]+\\)\\s*format\\(["'](?:woff|truetype)["']\\))*/g, (_, file) => {
+  css = css.replace(/url\(fonts\/([^)]+\.woff2)\)\s*format\(["']woff2["']\)(?:,url\(fonts\/[^)]+\)\s*format\(["'](?:woff|truetype)["']\))*/g, (_, file) => {
     const b64 = fs.readFileSync(path.join(katexDir, 'fonts', file)).toString('base64');
     return 'url(data:font/woff2;base64,' + b64 + ') format("woff2")';
   });
@@ -35,7 +35,7 @@ function inlineExportFonts() {
 
 function inlineStylesCss() {
   let css = rd('css/styles.css');
-  css = css.replace(/url(["']?\\.\\.\\/assets\\/fontes\\/([^"')]+\\.woff2)["']?\\)/g, (orig, file) => {
+  css = css.replace(/url(["']?\.\.\/assets\/fontes\/([^"')]+\.woff2)["']?\)/g, (orig, file) => {
     const p = path.join(root, 'assets', 'fontes', file);
     if (!fs.existsSync(p)) return orig;
     return 'url("data:font/woff2;base64,' + fs.readFileSync(p).toString('base64') + '")';
@@ -55,14 +55,14 @@ if (fs.existsSync(logoSeloPath)) {
   html = html.split('assets/logo-mathlab-selo.jpg').join(logoUri);
 }
 const katexCss = inlineKatexCss();
-html = html.replace('<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">', () => '<style id="katex-inline-css">\\n' + katexCss + '\\n</style>');
-html = html.replace('<link rel="stylesheet" href="css/styles.css">', () => '<style>\\n' + inlineStylesCss() + '\\n</style>\\n' + inlineExportFonts() + '\\n' + inlineManifest());
+html = html.replace('<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">', () => '<style id="katex-inline-css">\n' + katexCss + '\n</style>');
+html = html.replace('<link rel="stylesheet" href="css/styles.css">', () => '<style>\n' + inlineStylesCss() + '\n</style>\n' + inlineExportFonts() + '\n' + inlineManifest());
 html = html.replace(
   '<script src="assets/vendor/katex/katex.min.js"></script>',
-  () => '<script>\\n' + safeInlineScript(rd('assets/vendor/katex/katex.min.js')) + '\\n</script>'
+  () => '<script>\n' + safeInlineScript(rd('assets/vendor/katex/katex.min.js')) + '\n</script>'
 );
 for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/catalogo-mathlab.js', 'js/core.js', 'js/pptx.js', 'js/dominios.js', 'js/livro.js', 'js/video.js', 'js/motion.js', 'js/planejamento.js', 'js/video-render.js', 'js/fontes.js', 'js/curriculum-engine.js', 'js/dua-diretrizes.js', 'js/pedagogical-engine.js', 'js/editorial-engine.js', 'js/traceability.js', 'js/quality-engine.js', 'js/curriculo-sp-2027.js', 'js/editorial-prompt.js', 'js/editorial-audit-ext.js', 'js/app.js']) {
-  html = html.replace('<script src="' + s + '"></script>', () => '<script>\\n' + safeInlineScript(rd(s)) + '\\n</script>');
+  html = html.replace('<script src="' + s + '"></script>', () => '<script>\n' + safeInlineScript(rd(s)) + '\n</script>');
 }
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), html);
