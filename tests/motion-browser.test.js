@@ -1,0 +1,99 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { execFileSync } = require('node:child_process');
+
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch (_) { /* CI instala Playwright; ambientes leves ignoram o teste. */ }
+
+const root = path.join(__dirname, '..');
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'motion-lab-quadratic-0.1.0.json'), 'utf8'));
+
+function serve() {
+  const mime = {
+    '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png'
+  };
+  const server = http.createServer((req, res) => {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    const target = path.resolve(root, '.' + pathname);
+    if (!target.startsWith(root + path.sep) && target !== root) {
+      res.writeHead(403); res.end('Forbidden'); return;
+    }
+    fs.readFile(target, (err, bytes) => {
+      if (err) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, { 'content-type': mime[path.extname(target)] || 'application/octet-stream' });
+      res.end(bytes);
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
+    const address = server.address();
+    resolve({ server, origin: 'http://127.0.0.1:' + address.port });
+  }));
+}
+
+test('importação Motion Lab no navegador preserva o projeto após salvar e reabrir', {
+  skip: !chromium && 'Playwright não instalado neste ambiente.',
+  timeout: 120000
+}, async () => {
+  execFileSync(process.execPath, ['tools/build-standalone.js'], { cwd: root, stdio: 'inherit' });
+  const { server, origin } = await serve();
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    for (const entry of ['/index.html', '/dist/mathlab-standalone.html']) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.goto(origin + entry, { waitUntil: 'networkidle' });
+      await page.evaluate(() => window.__mathlab.A.gotostep3());
+      await page.locator('#cr-pasted').fill(JSON.stringify(fixture));
+      await page.locator('[data-a="importjson"]').click();
+      await page.waitForFunction(() => {
+        const app = window.__mathlab;
+        return !!app && app.lib().projects.some((p) =>
+          p.materials.some((m) => m.versions.some((v) => v.data.meta && v.data.meta.motionLabProject))
+        );
+      });
+      const stored = await page.evaluate(() => {
+        const project = window.__mathlab.lib().projects.find((p) =>
+          p.materials.some((m) => m.versions.some((v) => v.data.meta && v.data.meta.motionLabProject))
+        );
+        const material = project.materials.find((m) =>
+          m.versions.some((v) => v.data.meta && v.data.meta.motionLabProject)
+        );
+        const version = material.versions.find((v) => v.vid === material.cur);
+        return {
+          source: version.data.meta.motionLabProject,
+          projectId: version.data.meta.motionLab.projectId,
+          renderStatus: version.data.meta.motionLab.renderStatus,
+          sceneBlocks: version.data.blocks.filter((b) => b.type === 'visual').length
+        };
+      });
+      assert.deepEqual(stored.source, fixture, entry + ': projeto original alterado na importação');
+      assert.equal(stored.projectId, fixture.projectId);
+      assert.equal(stored.renderStatus, 'not-rendered');
+      assert.equal(stored.sceneBlocks, fixture.scenes.length);
+      await page.reload({ waitUntil: 'networkidle' });
+      const reopened = await page.evaluate(() => {
+        const lib = window.__mathlab.lib();
+        for (const p of lib.projects) for (const m of p.materials) {
+          const v = m.versions.find((x) => x.vid === m.cur);
+          if (v && v.data.meta && v.data.meta.motionLabProject) return v.data.meta.motionLabProject;
+        }
+        return null;
+      });
+      assert.deepEqual(reopened, fixture, entry + ': projeto original não sobreviveu à reabertura');
+      assert.deepEqual(errors, [], entry + ': erros JavaScript no navegador');
+      await context.close();
+    }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
