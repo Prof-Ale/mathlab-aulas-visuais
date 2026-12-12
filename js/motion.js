@@ -93,7 +93,7 @@
 
   function toMaterial(project) {
     const check = validateProject(project);
-    if (!check.valid) return { ok: false, errors: check.errors };
+    if (!check.valid) return { ok: false, errors: check.errors, error: check.errors.join('\n') };
     const scenes = project.scenes.slice().sort((a, b) => a.start - b.start || a.end - b.end);
     const blocks = scenes.map((s, i) => {
       const content = [
@@ -155,7 +155,7 @@
       ok: true,
       material,
       warnings: [
-        'Projeto Motion Lab validado estruturalmente pelo adaptador de importação.',
+        'Projeto Motion Lab passou pelas verificações estruturais básicas do adaptador de importação.',
         'As cenas foram convertidas em blocos visuais e os dados originais permanecem em meta.motionLabProject.',
         'A animação não foi renderizada. O MathLab Aulas Visuais ainda não executa diretamente cenas Motion Lab.'
       ],
