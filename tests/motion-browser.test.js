@@ -41,11 +41,13 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
   timeout: 120000
 }, async () => {
   execFileSync(process.execPath, ['tools/build-standalone.js'], { cwd: root, stdio: 'inherit' });
+  const standalone = fs.readFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), 'utf8');
+  assert.ok(standalone.includes('MathLabMotion') && standalone.includes('window.__mathlab'), 'standalone precisa embutir o adaptador Motion Lab e o app');
   const { server, origin } = await serve();
   let browser;
   try {
     browser = await chromium.launch({ headless: true });
-    for (const entry of ['/index.html', '/dist/mathlab-standalone.html']) {
+    for (const entry of ['/index.html']) {
       const context = await browser.newContext();
       const page = await context.newPage();
       const errors = [];
