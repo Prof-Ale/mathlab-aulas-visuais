@@ -50,7 +50,11 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      const failedRequests = [];
+      page.on('requestfailed', (request) => failedRequests.push(request.url() + ': ' + request.failure().errorText));
       await page.goto(origin + entry, { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => !!window.__mathlab, null, { timeout: 15000 }).catch(() => {});
+      assert.ok(await page.evaluate(() => !!window.__mathlab), entry + ': aplicação não inicializou. Erros: ' + errors.join(' | ') + '. Requisições: ' + failedRequests.join(' | '));
       await page.evaluate(() => window.__mathlab.A.gotostep3());
       await page.locator('#cr-pasted').fill(JSON.stringify(fixture));
       await page.locator('[data-a="importjson"]').click();
