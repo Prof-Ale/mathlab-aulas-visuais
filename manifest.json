@@ -5,7 +5,7 @@
   "motor": "2.0.0",
   "contrato": {
     "schema": "mathlab.material/2",
-    "versao": "2.1",
+    "versao": "2.2",
     "arquivo": "schema/mathlab.material.2.schema.json",
     "exemplo": "schema/exemplos/exemplo-material2-1.json"
   },
@@ -66,7 +66,7 @@
   ],
   "capacidades": {
     "ilustracaoPedagogica": {
-      "versao": "1.1.0",
+      "versao": "1.2.0",
       "arquivo": "js/illustrated-engine.js",
       "testes": [
         "tests/illustrated-engine.test.js"
@@ -80,6 +80,16 @@
         "biologia_celulas",
         "fisica_vetores",
         "fisica_pendulo"
+      ],
+      "controles": [
+        "poster.illustrationsEnabled",
+        "blocks[].illustration.enabled",
+        "blocks[].illustration.layout"
+      ],
+      "composicao": [
+        "focus",
+        "side",
+        "stacked"
       ]
     }
   }
