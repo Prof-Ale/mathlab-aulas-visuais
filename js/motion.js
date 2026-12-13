@@ -241,7 +241,7 @@
       content: (project.accessibility.notes || []).join('\n') || 'O projeto declara equivalentes textuais para as informações essenciais, não depende exclusivamente de cor e não exige áudio.'
     });
     const material = C.normalize({
-      schema: SCHEMA, contractVersion: '2.2',
+      schema: SCHEMA, contractVersion: '2.3',
       title: project.metadata.title,
       author: project.metadata.author,
       discipline: project.content.domain,
