@@ -175,6 +175,19 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     assert.match(exported.html,/MATHLAB_MOTION_TIMELINE/);
     assert.match(exported.pptx,/<p:transition[^>]*advTm=/);
     assert.match(exported.pptx,/<p:fade\/>/);
+    assert.equal((exported.pptx.match(/<p:transition/g)||[]).length,6);
+    fs.writeFileSync(path.join(root,'artifacts','motion-studio-slides.html'),exported.html,'utf8');
+    const slidePage=await context.newPage();
+    const slideErrors=[];
+    slidePage.on('pageerror',error=>slideErrors.push(error.message));
+    await slidePage.setContent(exported.html,{waitUntil:'load'});
+    await slidePage.locator('#bMotionPlay').click();
+    await slidePage.waitForSelector('.slide.on[data-motion-id]');
+    await slidePage.waitForTimeout(5200);
+    const activeScene=await slidePage.locator('.slide.on[data-motion-id]').getAttribute('data-motion-id');
+    assert.equal(activeScene,'expression','a linha temporal HTML não avançou para a segunda cena');
+    await slidePage.screenshot({path:path.join(root,'artifacts','motion-studio-slides-playback.png'),fullPage:true});
+    assert.deepEqual(slideErrors,[]);
     assert.deepEqual(errors,[]);
     await context.close();
   } finally {
