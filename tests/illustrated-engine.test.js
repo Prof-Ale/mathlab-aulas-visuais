@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const I = require('../js/illustrated-engine.js');
+const C = require('../js/core.js');
 
 test('identifica fração explícita e produz SVG acessível', () => {
   const spec = I.infer({ title: 'Frações', content: 'A turma representa 3/4 do inteiro.' });
@@ -41,4 +42,16 @@ test('limita frações a representações inteiras e válidas', () => {
 test('não escolhe numerador, denominador ou valores de razão ausentes no material', () => {
   assert.equal(I.illustrateBlock({ title: 'Frações', content: 'Estude numerador e denominador.' }), '');
   assert.equal(I.illustrateBlock({ title: 'Proporção', content: 'Razões entre grandezas.' }), '');
+});
+
+test('renderizador editorial integra SVG automático apenas no estilo Caderno', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  d.blocks = [{ type: 'exemplo', title: 'Frações', content: 'A turma representa 3/4 do inteiro.' }];
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.match(html, /data-generated-by="mathlab-illustrated-engine"/);
+  assert.match(html, /Representação de 3\/4/);
+  d.poster.interiorStyle = 'editorial';
+  const editorial = C.toApostila(d, { perfil: 'estudante' });
+  assert.doesNotMatch(editorial, /data-generated-by="mathlab-illustrated-engine"/);
 });
