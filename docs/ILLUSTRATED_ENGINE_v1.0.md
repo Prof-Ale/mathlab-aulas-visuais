@@ -96,3 +96,20 @@ O campo opcional `blocks[].illustration` agora admite `reviewed`, `reviewHash`, 
 - O gráfico apresenta escala vertical, grade, barras, valores e rótulos de categoria. O título e a descrição acessível registram a quantidade de categorias e os dados usados.
 - O motor não calcula frequências, percentuais, média, mediana, moda, amplitude ou inferências estatísticas. Ele apenas representa os pares categoria/valor fornecidos explicitamente.
 - Rótulos são escapados antes de entrar no SVG. A geração permanece local, determinística e offline.
+
+
+## Gráficos de linhas e setores (v1.6)
+
+### Gráfico de linhas
+- Reconhecido apenas quando o título ou conteúdo nomeia explicitamente "gráfico de linhas".
+- Exige de duas a oito observações no formato "Rótulo: valor", em linhas separadas, sem rótulos repetidos.
+- Mantém a ordem em que as observações aparecem. O motor não interpreta datas nem reordena pontos.
+- Aceita valores negativos e positivos limitados a 100.000 em módulo. Dados constantes ou malformados são recusados.
+
+### Gráfico de setores
+- Reconhecido apenas quando o título ou conteúdo nomeia explicitamente "gráfico de setores" ou "gráfico de pizza".
+- Exige de duas a seis categorias distintas com valores não negativos, limitados a 100.000, e total maior que zero.
+- Calcula os percentuais como participação de cada valor no total informado. O total e os percentuais são resultados aritméticos dos dados fornecidos, não dados externos.
+- Categorias sem valor, valores negativos, total nulo ou excesso de categorias são recusados.
+
+Ambos os gráficos escapam os rótulos, incluem título e descrição SVG acessíveis e são gerados localmente. Nenhum deles infere observações ausentes, frequência, tendência causal ou previsão.

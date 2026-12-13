@@ -272,3 +272,47 @@ test('gráfico de barras recusa categorias repetidas, valores negativos e excess
   assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'A: 1\nB: 2\nC: 3\nD: 4\nE: 5\nF: 6\nG: 7\nH: 8\nI: 9' }), '');
 });
 
+
+
+test('gráfico de linhas representa observações na ordem informada e preserva valores negativos', () => {
+  const spec = I.infer({ title: 'Gráfico de linhas', content: 'Jan: 4\nFev: -2\nMar: 7' });
+  assert.equal(spec.kind, 'line-chart');
+  assert.deepEqual(spec.values, [{ label: 'Jan', value: 4 }, { label: 'Fev', value: -2 }, { label: 'Mar', value: 7 }]);
+  const svg = I.render(spec);
+  assert.match(svg, /<polyline/);
+  assert.match(svg, /Jan/);
+  assert.match(svg, /Fev/);
+  assert.match(svg, /-2/);
+  assert.match(svg, /<desc/);
+});
+
+test('gráfico de linhas recusa linhas malformadas, valores constantes e rótulos repetidos', () => {
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de linhas', content: 'Jan: 2\nFev: 3\nMar sem valor' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de linhas', content: 'Jan: 2\nFev: 2' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de linhas', content: 'Jan: 2\njan: 3' }), '');
+});
+
+test('gráfico de setores calcula participações somente a partir dos valores fornecidos', () => {
+  const spec = I.infer({ title: 'Gráfico de setores', content: 'A: 25\nB: 75' });
+  assert.equal(spec.kind, 'pie-chart');
+  const svg = I.render(spec);
+  assert.match(svg, /<path d=/);
+  assert.match(svg, /25,0%/);
+  assert.match(svg, /75,0%/);
+  assert.match(svg, /Total: 100/);
+  assert.match(svg, /<desc/);
+});
+
+test('gráfico de setores recusa dados incompletos, negativos, nulos ou categorias em excesso', () => {
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de setores', content: 'A: 2\nB sem valor' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de setores', content: 'A: -2\nB: 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de setores', content: 'A: 0\nB: 0' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de setores', content: 'A: 1\nB: 2\nC: 3\nD: 4\nE: 5\nF: 6\nG: 7' }), '');
+});
+
+test('gráficos estatísticos escapam rótulos e não aceitam contexto genérico', () => {
+  const svg = I.illustrateBlock({ title: 'Gráfico de setores', content: '<A>: 1\nB & C: 2' });
+  assert.match(svg, /&lt;A&gt;/);
+  assert.match(svg, /B &amp; C/);
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: 'A: 1\nB: 2' }), '');
+});
