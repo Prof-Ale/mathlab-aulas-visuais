@@ -16,7 +16,6 @@
     if(Object.keys(data).some(k=>!TOP.has(k)))return fail('O arquivo contém campos não autorizados no nível principal.');
     const serialized=JSON.stringify(data);
     if(/drive\.google\.com|ID Drive\s+[A-Za-z0-9_-]{20,}|(^|[^A-Za-z0-9_-])[A-Za-z0-9_-]{28,}($|[^A-Za-z0-9_-])/i.test(serialized))return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
-    if(/drive\.google\.com|ID Drive\s+[A-Za-z0-9_-]{20,}/i.test(serialized))return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
     for(const obra of data.obras){
       if(!obra||typeof obra!=='object'||Array.isArray(obra)||Object.keys(obra).some(k=>!WORK.has(k)||FORBIDDEN.test(k)))return fail('Uma obra contém campos não autorizados ou dados internos.');
       if(typeof obra.id!=='string'||typeof obra.titulo!=='string'||!Array.isArray(obra.secoes)||!Array.isArray(obra.limites))return fail('Uma obra não atende à estrutura mínima do export.');
