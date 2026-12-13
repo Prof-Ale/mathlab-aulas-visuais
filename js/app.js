@@ -2204,7 +2204,25 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
 
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.type === 'checkbox' || el.type === 'file') return; if (A[el.dataset.a]) A[el.dataset.a](el, e); });
   document.addEventListener('change', async (e) => {
-    const el = e.target; if (!el || el.id !== 'rv-audio' || !el.files || !el.files[0]) return;
+    const el = e.target; if (!el) return;
+    if (el.dataset.motion) {
+      S.motion[el.dataset.motion] = ['duration','fps','width','height'].includes(el.dataset.motion) ? Number(el.value) : el.value;
+      if (el.dataset.motion === 'mrdWork') S.motion.mrdSection = '';
+      saveMotionState(); if (el.dataset.motion === 'mrdWork') render(); return;
+    }
+    if (el.dataset.a === 'mrdfile' && el.files && el.files[0]) {
+      const file=el.files[0];
+      if(file.size>5*1024*1024){toast('Arquivo MRD acima do limite de 5 MB.',true);el.value='';return;}
+      try {
+        const data=JSON.parse(await file.text());
+        const check=validateMrdExport(data);
+        if(!check.ok)throw new Error(check.error);
+        S.motion.mrdCatalog=data;S.motion.mrdWork='';S.motion.mrdSection='';saveMotionState();render();
+        toast('Exportação MRD importada: '+data.obras.length+' obras. Somente metadados autorizados foram aceitos.',false);
+      } catch(err) { toast('Exportação MRD rejeitada: '+err.message,true); }
+      el.value=''; return;
+    }
+    if (el.id !== 'rv-audio' || !el.files || !el.files[0]) return;
     const f = el.files[0]; const rv = S.apres.rv;
     try { rvAudio = await window.MathLabVideoRender.decodificarAudio(await f.arrayBuffer()); rv.audioNome = f.name; rv.erro = ''; }
     catch (err) { rvAudio = null; rv.audioNome = ''; rv.erro = 'Não consegui ler esse áudio. Tente mp3 ou wav.'; }
@@ -2244,6 +2262,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.dataset.motion) { S.motion[el.dataset.motion] = ['duration','fps','width','height'].includes(el.dataset.motion) ? Number(el.value) : el.value; saveMotionState(); return; }
+    if (el.dataset.a === 'motionSeek' && S.motion.runtime) { S.motion.runtime.controller.seek(Number(el.value)); return; }
     if (el.dataset.curFilter === 'busca') {
       const pos = el.selectionStart;
       S.curriculumFilter = S.curriculumFilter || { segmento: '', bimestre: '', busca: '' };
