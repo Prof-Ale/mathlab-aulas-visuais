@@ -19,7 +19,7 @@ test('o site guarda objetivos, referências, afirmações e proveniência que o 
   assert.ok(m.references.length >= 1); assert.ok(m.references.every((r) => r.verified === false));
   assert.ok(m.claims.length >= 1 && m.claims.every((c) => c.support.mode === 'sem_fonte'));
   assert.strictEqual(m.provenance.generator, 'app-node');
-  assert.strictEqual(m.contractVersion, '2.2');
+  assert.strictEqual(m.contractVersion, '2.3');
   assert.strictEqual(m.epistemicType, 'formal');
 });
 
