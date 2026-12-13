@@ -2135,13 +2135,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '' }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
     },
-    addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '' }); S.dirty = true; render(); },
+    addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {
       const svg = buildVis(); if (!svg) { toast('Dados insuficientes para esta figura. Veja o formato abaixo do campo.', true); return; }
       const desc = (svg.match(/<desc[^>]*>([^<]*)<\/desc>/) || [])[1] || '';
-      S.draft.blocks.push({ id: C.uid('b'), type: 'visual', title: S.vis.title.trim() || 'Figura', content: desc.replace(/&amp;/g, '&'), svg }); S.dirty = true; render(); toast('Figura inserida no fim do material. Use ↑ para posicionar.');
+      S.draft.blocks.push({ id: C.uid('b'), type: 'visual', title: S.vis.title.trim() || 'Figura', content: desc.replace(/&amp;/g, '&'), svg, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); toast('Figura inserida no fim do material. Use ↑ para posicionar.');
     },
     addref: () => { S.draft.references.push({ authors: '', title: '', year: '', venue: '', doi: '', url: '', accessLevel: 'nao-verificado', verified: false }); S.dirty = true; render(); },
     delref: (el) => { S.draft.references.splice(+el.dataset.i, 1); S.dirty = true; render(); },
