@@ -86,7 +86,7 @@ test('estúdio Motion Lab aparece no grupo Criar e encaminha para o runtime loca
   assert.match(app,/\['motion', '🎞️ Motion Lab'\]/);
   assert.match(app,/motion: vMotion/);
   assert.match(app,/motionValidate/);
-  assert.match(app,/import\('\.\/js\/motion-runtime\.js'\)/);
+  assert.match(app,/import\('\.\/motion-runtime\.js'\)/);
   assert.match(app,/data-a="motionSaveSlides"/);
   assert.match(app,/data-motion="mrdWork"/);
 });
