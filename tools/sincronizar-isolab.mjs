@@ -11,7 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import approvedRegistry from '../data/integracao/isolab-aprovacoes.js';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const approvedRegistry = require('../data/integracao/isolab-aprovacoes.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_URL = 'https://prof-ale.github.io/mathlab-isolab/catalogo.json';
