@@ -2225,7 +2225,7 @@
     if (!block || !material) return '';
     const m = normalize(material);
     if (!m.poster || m.poster.interiorStyle !== 'caderno' || m.poster.illustrationsEnabled === false) return '';
-    const b = m.blocks.find((x) => x.id === block.id) || block;
+    const b = block && typeof block === 'object' ? Object.assign({}, m.blocks.find((x) => x.id === block.id) || {}, block) : m.blocks[0];
     if (b.svg || !b.illustration || b.illustration.enabled === false || !ILLUSTRATED_ENGINE) return '';
     const content = String(b.content || '');
     const spec = ILLUSTRATED_ENGINE.infer({ title: b.title, content, discipline: m.discipline, topic: m.topic, stage: m.level });
