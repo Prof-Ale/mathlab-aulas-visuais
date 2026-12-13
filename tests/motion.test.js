@@ -18,7 +18,7 @@ test('converte as seis cenas em blocos visuais e preserva os dados originais', (
   const r = M.toMaterial(fixture);
   assert.equal(r.ok, true, (r.errors || []).join('\n'));
   assert.equal(r.material.schema, C.SCHEMA);
-  assert.equal(r.material.contractVersion, '2.1');
+  assert.equal(r.material.contractVersion, '2.2');
   assert.equal(r.material.title, fixture.metadata.title);
   assert.equal(r.material.blocks.filter(b => b.type === 'visual').length, 6);
   assert.ok(r.material.blocks.filter(b => b.type === 'visual').every(b => typeof b.svg === 'string' && b.svg.includes('<svg')));
