@@ -1121,7 +1121,7 @@
   }
 
   /* ---------- normalização, validação, importação ---------- */
-  const CALLOUTS = { dica: ['💡 DICA DE OURO', 'gold'], sabia: ['🔎 VOCÊ SABIA?', 'know'], atencao: ['⚠️ ATENÇÃO AOS DETALHES!', 'warn'], prova: ['🎯 COBRANÇA EM PROVAS', 'prova'] };
+  const CALLOUTS = { dica: ['💡 DICA DE OURO', 'gold'], sabia: ['🔎 VOCÊ SABIA?', 'know'], equivalente: ['EQUIVALENTE TEXTUAL', 'know'], atencao: ['⚠️ ATENÇÃO AOS DETALHES!', 'warn'], prova: ['🎯 COBRANÇA EM PROVAS', 'prova'] };
 
   /* ---------- estado de revisão: só o professor valida, aqui no site ---------- */
   function hashConteudo(m) {
