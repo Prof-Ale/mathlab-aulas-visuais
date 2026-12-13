@@ -39,7 +39,7 @@
       const [y,mo,d,h,mi,s]=m.slice(1,7).map(Number);
       const dt=new Date(Date.UTC(y,mo-1,d));
       if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||h>23||mi>59||s>59)return false;
-      if(m[8]!=="Z"){const oh=Number(m[8].slice(1,3)),om=Number(m[8].slice(4,6));if(oh>23||om>59)return false;}
+      if(m[7]!=="Z"){const oh=Number(m[7].slice(1,3)),om=Number(m[7].slice(4,6));if(oh>23||om>59)return false;}
       return Number.isFinite(Date.parse(v));
     };
     const validUri = (v, absolute) => {
