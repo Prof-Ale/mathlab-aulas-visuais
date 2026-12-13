@@ -422,3 +422,42 @@ test('descrição acessível do diagrama de dispersão expõe todos os pares ord
   const svg = I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n3; 4' });
   assert.match(svg, /\(1, 2\); \(3, 4\)/);
 });
+
+
+test('diagrama de caixa calcula quartis pela mediana das metades e descreve os cinco números', () => {
+  const spec = I.infer({ title: 'Diagrama de caixa', content: '1\\n2\\n3\\n4\\n5\\n6\\n7\\n8' });
+  assert.equal(spec.kind, 'boxplot');
+  const svg = I.render(spec);
+  assert.match(svg, /Diagrama de caixa/);
+  assert.match(svg, /Q1 2,5/);
+  assert.match(svg, /mediana 4,5/);
+  assert.match(svg, /Q3 6,5/);
+  assert.match(svg, /máximo 8/);
+  assert.match(svg, /sem classificação de valores atípicos/);
+  assert.match(svg, /role="img"/);
+});
+
+test('diagrama de caixa trata quantidade ímpar e valores negativos', () => {
+  const spec = I.infer({ title: 'Boxplot', content: '-5\\n-1\\n0\\n2\\n4\\n8\\n10' });
+  assert.equal(spec.kind, 'boxplot');
+  const svg = I.render(spec);
+  assert.match(svg, /mínimo -5/);
+  assert.match(svg, /mediana 2/);
+  assert.match(svg, /máximo 10/);
+});
+
+test('diagrama de caixa recusa dados insuficientes, constantes, malformados e fora dos limites', () => {
+  const invalid = ['1\\n2\\n3\\n4', '2\\n2\\n2\\n2\\n2', '1\\n2\\nx\\n4\\n5',
+    '100001\\n2\\n3\\n4\\n5', Array.from({length:31},(_,i)=>String(i)).join('\\n')];
+  for (const content of invalid) {
+    assert.equal(I.illustrateBlock({ title: 'Diagrama de caixa', content }), '');
+  }
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '1\\n2\\n3\\n4\\n5' }), '');
+});
+
+test('diagrama de caixa escapa a inferência lexical e mantém a versão do manifesto', () => {
+  const spec = I.infer({ title: 'Boxplot', content: '1\\n2\\n3\\n4\\n5' });
+  assert.equal(spec.kind, 'boxplot');
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
+  assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
+});
