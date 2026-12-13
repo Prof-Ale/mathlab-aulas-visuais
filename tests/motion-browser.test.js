@@ -173,7 +173,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     assert.equal(exported.material.meta.mrdReferences[0].workId,'MRD-MAT-2025-0005');
     assert.match(exported.html,/bMotionPlay/);
     assert.match(exported.html,/MATHLAB_MOTION_TIMELINE/);
-    assert.match(exported.html,/\.slide\\[data-motion-id\\]\\{display:grid/);
+    assert.ok(exported.html.includes('.slide[data-motion-id]{display:grid'));
     const sceneHtml=exported.html.match(/<section[^>]*data-motion-id=\"expression\"[\\s\\S]*?<\\/section>/)?.[0]||'';
     assert.ok(sceneHtml.length>0,'slide da cena expression ausente');
     assert.doesNotMatch(sceneHtml,/\\\\n/,'quebras de linha foram exportadas como texto literal');
