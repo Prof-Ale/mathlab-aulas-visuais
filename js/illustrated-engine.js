@@ -156,14 +156,14 @@
     const topic = String(input && input.topic || '');
     const text = plain([title, content, topic].join(' '));
     const nums = numberTokens([title, content].join(' '));
-    const vectorMatch = String(input && input.content || '').match(/vetor\\s*\\(\\s*([-+]?\\d+(?:[.,]\\d+)?)\\s*[,;]\\s*([-+]?\\d+(?:[.,]\\d+)?)\\s*\\)/i);
+    const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
     if (/h2o/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
     if (/celula vegetal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como vegetal', values: ['vegetal'] };
     if (/celula animal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como animal', values: ['animal'] };
     if (/pendulo simples/.test(text)) return { kind: 'pendulum', confidence: 'high', evidence: 'modelo de pêndulo simples explicitamente nomeado', values: [] };
     if (/linha do tempo|cronologia/.test(text)) {
-      const years = (String(input && input.content || '').match(/\\b(?:1[0-9]{3}|20[0-9]{2})\\b/g) || []).map(Number);
+      const years = (String(input && input.content || '').match(/\b(?:1[0-9]{3}|20[0-9]{2})\b/g) || []).map(Number);
       return years.length >= 2 ? { kind: 'timeline', confidence: 'high', evidence: 'dois ou mais anos explícitos em contexto cronológico', values: years } : { kind: 'none', confidence: 'none', evidence: 'linha do tempo sem dois anos explícitos', values: [] };
     }
     if (/fracoes?|numerador|denominador|parte(s)? do inteiro|numero racional/.test(text)) {
