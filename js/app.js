@@ -1577,12 +1577,12 @@ function anexarImagemBloco(el, index) {
     const file = el.files && el.files[0];
     const block = S.draft && S.draft.blocks && S.draft.blocks[index];
     if (!file || !block) return;
-    if (!/^image\\/(png|jpeg|webp)$/.test(file.type)) { toast('Use PNG, JPEG ou WebP.', true); el.value = ''; return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Use PNG, JPEG ou WebP.', true); el.value = ''; return; }
     if (file.size > 3 * 1024 * 1024) { toast('A imagem do bloco passa de 3 MB. Reduza a largura ou exporte em JPEG.', true); el.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       resizeCoverIfLarge(reader.result, file.size, (finalUrl, pct, resized) => {
-        const match = String(finalUrl).match(/^data:(image\\/(?:png|jpeg|webp));base64,(.*)$/);
+        const match = String(finalUrl).match(/^data:(image\/(?:png|jpeg|webp));base64,(.*)$/);
         if (!match) { toast('Não consegui interpretar a imagem anexada.', true); return; }
         const image = C.normalizeBridgeImage({ mime: match[1], data: match[2], alt: (block.image && block.image.alt) || block.title || 'Ilustração de apoio' });
         if (!image) { toast('A imagem não passou pela validação local.', true); return; }
