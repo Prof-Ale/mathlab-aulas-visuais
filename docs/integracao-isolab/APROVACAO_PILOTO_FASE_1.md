@@ -39,6 +39,24 @@ Os cinco vínculos abaixo são aprovados como seleção curricular inicial, conf
 
 A proposta descreve cinco cenas piloto, mas a seleção contém sete associações cena-objetivo, porque porcentagem e área/perímetro têm vínculos em mais de um ano. O registro computável deve preservar cada associação distinta pela chave composta `(ano, bimestre, objetivoId)`.
 
+
+## 3.1. Matriz computável de associações aprovadas
+
+A conferência com `data/curriculo/curriculo-sp-2027-estrutura.json` identificou oito associações, não sete: além dos vínculos inicialmente listados, `OBJ-005` também pertence à cena de frações. Todos os anos, bimestres e códigos BNCC abaixo foram lidos da base versionada do projeto.
+
+| Cena | Ano | Bimestre | Objetivo | BNCC | Status |
+|---|---:|---:|---|---|---|
+| `matematica-fracoes` | 6 | 2 | `OBJ-004` | `EF06MA07` | aprovado |
+| `matematica-fracoes` | 6 | 2 | `OBJ-005` | `EF06MA07` | aprovado |
+| `matematica-porcentagem` | 6 | 4 | `OBJ-011` | `EF06MA13` | aprovado |
+| `matematica-porcentagem` | 7 | 4 | `OBJ-022` | `EF07MA17` | aprovado |
+| `matematica-area-perimetro` | 7 | 4 | `OBJ-023` | `EF07MA32` | aprovado |
+| `matematica-area-perimetro` | 8 | 3 | `OBJ-028` | `EF08MA19` | aprovado |
+| `matematica-media` | 8 | 4 | `OBJ-030` | `EF08MA25` | aprovado |
+| `matematica-mediana-moda` | 12 | 3 | `OBJ-066` | `EM13MAT316` | aprovado |
+
+A associação `OBJ-022` tem código `EF07MA17` e pertence ao 4º bimestre, conforme o cadastro curricular real. A chave de unicidade é `ano|bimestre|objetivoId`.
+
 ### Campos de decisão
 
 Para todos os vínculos aprovados, usar:
