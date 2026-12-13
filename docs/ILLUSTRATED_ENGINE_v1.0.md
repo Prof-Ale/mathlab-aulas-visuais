@@ -1,4 +1,4 @@
-# MathLab Illustrated Engine v1.1
+# MathLab Illustrated Engine v1.2
 
 ## Objetivo
 Gerar ilustrações vetoriais pedagógicas determinísticas, acessíveis e offline, integradas ao renderizador editorial existente. O motor não substitui a validação docente nem presume equivalência entre palavras e conceitos.
@@ -30,3 +30,25 @@ A expansão para outras disciplinas exige padrões documentados, evidência de e
 
 ## Critério de expansão multidisciplinar
 Cada representação nova exige vocabulário de identificação inequívoco, limites de entrada, descrição acessível e testes que demonstrem tanto a geração correta quanto a recusa diante de evidência insuficiente. Os esquemas não substituem modelos científicos completos nem diagramas específicos fornecidos pelo professor.
+
+## Composição editorial adaptativa (v1.2)
+
+O motor calcula uma sugestão de composição com base na extensão e na estrutura do texto do bloco:
+- `focus`: texto breve, com a figura em destaque central.
+- `side`: texto de extensão intermediária e estrutura simples, com figura ao lado.
+- `stacked`: texto longo ou com listas, títulos e tabelas, com figura abaixo do texto.
+
+A composição automática é uma sugestão determinística, não uma avaliação semântica da qualidade do texto. O professor pode sobrescrevê-la por bloco no Editor. O peso da ilustração também entra no orçamento editorial da página para reduzir aglomerações e transbordamentos.
+
+## Controles docentes
+
+- Controle global em Apostila completa: `poster.illustrationsEnabled`.
+- Controle individual: `blocks[].illustration.enabled`.
+- Composição por bloco: `blocks[].illustration.layout`, com `auto`, `side`, `stacked` ou `focus`.
+- A prévia no Editor só aparece quando existe uma correspondência segura e o estilo Caderno ilustrado está ativo.
+- SVG autoral do professor tem prioridade sobre a geração automática.
+- A geração continua local e offline. Nenhuma imagem é enviada para serviços externos.
+
+## Contrato de material 2.2
+
+O campo `blocks[].illustration` é opcional e aditivo. Materiais 2.0 e 2.1 continuam válidos. A ausência do campo equivale a geração permitida e composição automática, desde que o professor tenha ativado o estilo Caderno ilustrado.
