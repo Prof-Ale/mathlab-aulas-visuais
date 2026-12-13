@@ -107,6 +107,11 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
     await standalonePage.goto(origin + '/dist/mathlab-standalone.html', { waitUntil: 'networkidle' });
     const globals = await standalonePage.evaluate(() => ({ core: !!window.MathLabCore, motion: !!window.MathLabMotion, app: !!window.__mathlab, scripts: document.scripts.length }));
     assert.ok(globals.core && globals.motion && globals.app, 'standalone não inicializou: ' + JSON.stringify(globals) + '; erros: ' + standaloneErrors.join(' | '));
+    await standalonePage.evaluate(()=>window.__mathlab.A.tab({dataset:{t:'motion'}}));
+    await standalonePage.locator('#ml-json').fill(JSON.stringify(fixture));
+    await standalonePage.locator('[data-a="motionValidate"]').click();
+    await standalonePage.waitForSelector('#motion-preview',{timeout:20000});
+    assert.deepEqual(standaloneErrors,[],'runtime Motion Lab não carregou no standalone: '+standaloneErrors.join(' | '));
     await standaloneContext.close();
   } finally {
     if (browser) await browser.close();
