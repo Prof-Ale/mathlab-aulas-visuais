@@ -57,10 +57,8 @@ test('renderizador editorial integra SVG automático apenas no estilo Caderno', 
 });
 
 test('reta numérica limita a escala para entradas fora do intervalo suportado', () => {
-  const svg = I.render({ kind: 'number-line', values: [-1000000, 0, 1000000] });
-  assert.ok(svg.length < 10000);
-  assert.match(svg, /-3/);
-  assert.match(svg, /3/);
+  assert.equal(I.render({ kind: 'number-line', values: [-1000000, 0, 1000000] }), '');
+  assert.equal(I.render({ kind: 'number-line', values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }), '');
 });
 
 test('gera linha do tempo somente com dois ou mais anos explícitos', () => {
@@ -69,6 +67,7 @@ test('gera linha do tempo somente com dois ou mais anos explícitos', () => {
   assert.match(svg, /1822/);
   assert.match(svg, /1889/);
   assert.equal(I.illustrateBlock({ title: 'Cronologia', content: 'Organize os acontecimentos em ordem.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Linha do tempo', content: 'Linha do tempo: 1000, 1200, 1400, 1600, 1800 e 2000.' }), '');
 });
 
 test('representa molécula de água apenas com fórmula H2O explícita', () => {
@@ -76,6 +75,7 @@ test('representa molécula de água apenas com fórmula H2O explícita', () => {
   assert.match(svg, /Molécula de água/);
   assert.match(svg, /oxigênio/);
   assert.equal(I.illustrateBlock({ title: 'Misturas', content: 'Água e óleo formam uma mistura.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Peróxido', content: 'A fórmula do peróxido é H2O2.' }), '');
 });
 
 test('distingue célula vegetal e animal, sem inferir tipo celular genérico', () => {
@@ -85,6 +85,7 @@ test('distingue célula vegetal e animal, sem inferir tipo celular genérico', (
   assert.match(vegetal, /Parede celular/);
   assert.doesNotMatch(animal, /cloroplastos/);
   assert.equal(I.illustrateBlock({ title: 'Células', content: 'As células formam tecidos.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Comparação celular', content: 'Compare célula vegetal e célula animal.' }), '');
 });
 
 test('representa vetor somente quando as duas componentes estão explícitas', () => {
