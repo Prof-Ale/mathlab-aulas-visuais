@@ -31,6 +31,21 @@ test("runtime distribuído usa a engine temporal oficial e desenha a primeira ce
   runtime.dispose();
 });
 
+
+test("runtime renderiza gráfico quadrático declarativo de uma cena",()=>{
+  const project=structuredClone(fixture);
+  project.scenes[0].data={
+    title:"Parábola",
+    graph:{type:"quadratic",a:1,b:-4,c:3,xMin:-1,xMax:5,yMin:-2,yMax:8}
+  };
+  const canvas=mockCanvas();
+  const runtime=createMotionRuntime(canvas,project,{pixelRatio:1,requestFrame:()=>1,cancelFrame:()=>{}});
+  runtime.renderAt(0);
+  assert.ok(canvas.calls.filter(x=>x[0]==="fillText").length>2);
+  assert.ok(canvas.calls.some(x=>x[0]==="fillRect"));
+  runtime.dispose();
+});
+
 test("runtime rejeita projetos incompatíveis com o contrato",()=>{
   const canvas=mockCanvas();
   assert.throws(()=>createMotionRuntime(canvas,{contractVersion:"9.0.0",scenes:[],film:{}}),/inválido/);
