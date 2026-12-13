@@ -55,3 +55,10 @@ test('renderizador editorial integra SVG automático apenas no estilo Caderno', 
   const editorial = C.toApostila(d, { perfil: 'estudante' });
   assert.doesNotMatch(editorial, /data-generated-by="mathlab-illustrated-engine"/);
 });
+
+test('reta numérica limita a escala para entradas fora do intervalo suportado', () => {
+  const svg = I.render({ kind: 'number-line', values: [-1000000, 0, 1000000] });
+  assert.ok(svg.length < 10000);
+  assert.match(svg, /-3/);
+  assert.match(svg, /3/);
+});
