@@ -1,7 +1,7 @@
 {
   "manifesto": 1,
   "projeto": "MathLab Aulas Visuais (site)",
-  "pacote": "1.8.0",
+  "pacote": "1.9.0",
   "motor": "2.0.0",
   "contrato": {
     "schema": "mathlab.material/2",
@@ -66,7 +66,7 @@
   ],
   "capacidades": {
     "ilustracaoPedagogica": {
-      "versao": "1.6.0",
+      "versao": "1.7.0",
       "arquivo": "js/illustrated-engine.js",
       "testes": [
         "tests/illustrated-engine.test.js"
@@ -84,7 +84,9 @@
         "matematica_funcao_quadratica",
         "estatistica_grafico_barras",
         "estatistica_grafico_linhas",
-        "estatistica_grafico_setores"
+        "estatistica_grafico_setores",
+        "estatistica_tabela_frequencia",
+        "estatistica_histograma"
       ],
       "controles": [
         "poster.illustrationsEnabled",
