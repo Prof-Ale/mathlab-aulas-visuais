@@ -9,6 +9,9 @@
   let CATALOGO = null;
   try { CATALOGO = (typeof module === 'object' && module.exports) ? require('./catalogo-mathlab.js') : (typeof self !== 'undefined' ? self.MathLabCatalogo : null); } catch (e) { CATALOGO = null; }
 
+  let ILLUSTRATED_ENGINE = null;
+  try { ILLUSTRATED_ENGINE = (typeof module === 'object' && module.exports) ? require('./illustrated-engine.js') : (typeof self !== 'undefined' ? self.MathLabIllustratedEngine : null); } catch (e) { ILLUSTRATED_ENGINE = null; }
+
   const VERSION = '2.0.0';
   const SCHEMA = 'mathlab.material/2';
   const DEFAULT_AUTHOR = 'Prof. Alê Barbosa';
@@ -1967,6 +1970,7 @@
     '.mlbook.ml-cad .mlco.gold{background:#fff3b8;border-color:#b07d00;box-shadow:7px 7px 0 #b07d00}',
     '.mlbook.ml-cad .mlco.warn{background:#fde2e2;border-color:#9f1d1d;box-shadow:7px 7px 0 #9f1d1d}',
     '.mlbook.ml-cad .mlc .fig{border:0;background:radial-gradient(ellipse 80% 22% at 50% 92%,#d6dd3c 0 98%,transparent 100%);padding:14px 14px 22px}',
+    '.mlbook.ml-cad .ml-illustration{max-width:100%;margin:16px auto 20px;border:0;background:transparent;padding:8px 12px 18px}.mlbook.ml-cad .ml-illustration svg{display:block;width:100%;height:auto;max-height:320px;margin:auto}',
     '@media print{.mlbook.ml-cad .mlpage:not(.mlcover){background-position:0 0,0 14px}}',
     '.mled-guide{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;border:2px solid var(--c2);border-left:0;border-radius:0 18px 18px 0;padding:16px 18px 16px 0;margin:14px 0}',
     '.mled-guide-emblema{text-align:center}.mled-guide-emblema svg{width:92px;height:92px;display:block;margin:0 auto}',
@@ -2306,7 +2310,13 @@
       n += 1; w += bw;
       const co = b.callout ? calloutHtml(b.callout.kind, inline(b.callout.text), '') : '';
       const corpo = renderMarkdown(perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content);
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo) + (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
+      const generatedIllustration = isCad && !b.svg && ILLUSTRATED_ENGINE
+        ? ILLUSTRATED_ENGINE.illustrateBlock({ title: b.title, content: perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content, discipline: m.discipline, topic: m.topic, stage: m.level })
+        : '';
+      const illustrationHtml = b.svg
+        ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>'
+        : (generatedIllustration ? '<div class="fig ml-illustration" data-generated-by="mathlab-illustrated-engine">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo) + illustrationHtml + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
       cur.items.push({ n: n, title: b.title });
     });
 
