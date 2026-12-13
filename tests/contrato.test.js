@@ -135,3 +135,24 @@ test('controle de ilustração rejeita layout desconhecido e campos internos ext
   n.blocks[0].illustration = { enabled: true, layout: 'auto', unsafe: true };
   falha(n, /illustration.*não previsto/);
 });
+
+
+test('contrato 2.4 preserva ecossistema e vínculo MathLab em questões no round-trip', () => {
+  const base = exemplo();
+  const integrado = Object.assign({}, base, {
+    contractVersion: '2.4',
+    ecossistema: {
+      isolab: { catalogoUrl: 'https://prof-ale.github.io/mathlab-isolab/catalogo.json', catalogoVersao: '0.10.1' },
+      motionLab: { habilitado: true }
+    },
+    questions: [{
+      id: 'q1', texto: 'Compare duas frações.', resposta: 'São equivalentes.',
+      mathlab: { moduloId: 'fra', grupoIds: ['G1', 'G2'], evidenciaEsperada: 'Identifica equivalência.' }
+    }]
+  });
+  const imported = C.normalize(integrado);
+  const exported = JSON.parse(JSON.stringify(imported));
+  assert.deepStrictEqual(exported.ecossistema, integrado.ecossistema);
+  assert.deepStrictEqual(exported.questions[0].mathlab, integrado.questions[0].mathlab);
+  assert.equal(exported.contractVersion, '2.4');
+});
