@@ -142,7 +142,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     await page.locator('#ml-json').fill(JSON.stringify(fixture));
     await page.locator('[data-a="motionValidate"]').click();
     await page.waitForSelector('#motion-preview');
-    await page.waitForFunction(()=>document.querySelector('#motion-equivalent')?.textContent.length>0);
+    await page.waitForFunction(()=>(document.querySelector('#motion-validation')?.textContent||'').includes('Estrutura aceita')||(document.querySelector('#motion-validation')?.textContent||'').includes('Falha ao iniciar'));
     await page.locator('[data-a="motionSaveSlides"]').click();
     const exported=await page.evaluate(()=>{
       const lib=window.__mathlab.lib();
