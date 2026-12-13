@@ -88,7 +88,7 @@
     const text = plain([title, content, topic].join(' '));
     const nums = numberTokens([title, content].join(' '));
     if (/fracoes?|numerador|denominador|parte(s)? do inteiro|numero racional/.test(text)) {
-      let n = 1, d = 2;
+      let n = null, d = null;
       for (const token of [String(input && input.title || ''), content]) {
         const m = token.match(/(^|[^\w])([0-9]{1,2})\s*\/\s*([0-9]{1,2})(?!\w)/);
         if (m) { n = Number(m[2]); d = Number(m[3]); break; }
@@ -99,7 +99,9 @@
       return { kind: 'number-line', confidence: 'high', evidence: 'referência explícita a números inteiros ou reta numérica', values: nums.slice(0,9) };
     }
     if (/proporcao|razao entre|grandezas proporcionais/.test(text)) {
-      return { kind: 'proportion', confidence: 'high', evidence: 'vocabulário explícito de razão ou proporção', values: nums.slice(0,2) };
+      return nums.length >= 2
+        ? { kind: 'proportion', confidence: 'high', evidence: 'vocabulário explícito de razão ou proporção com dois valores identificados', values: nums.slice(0,2) }
+        : { kind: 'none', confidence: 'none', evidence: 'razão/proporção sem valores explícitos para representar', values: [] };
     }
     if (/triangulo/.test(text)) return { kind: 'geometry', confidence: 'high', evidence: 'figura geométrica nomeada', values: ['triangulo'] };
     if (/quadrado/.test(text)) return { kind: 'geometry', confidence: 'high', evidence: 'figura geométrica nomeada', values: ['quadrado'] };
@@ -110,7 +112,7 @@
 
   function render(spec) {
     if (!spec || !spec.kind) return '';
-    if (spec.kind === 'fraction') return fractionSvg(Number(spec.values[0]), Number(spec.values[1]));
+    if (spec.kind === 'fraction') return spec.values && spec.values.every((v) => Number.isInteger(v)) ? fractionSvg(spec.values[0], spec.values[1]) : '';
     if (spec.kind === 'number-line') return numberLineSvg(spec.values || []);
     if (spec.kind === 'proportion') return proportionSvg(spec.values || []);
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);
