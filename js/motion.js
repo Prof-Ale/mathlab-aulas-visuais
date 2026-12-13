@@ -213,15 +213,18 @@
         '**Intervalo:** ' + s.start + ' s a ' + s.end + ' s.',
         '',
         '**Conteúdo da cena:**',
-        ...s.content.map(x => '- ' + x),
-        '',
-        '**Descrição visual:** ' + s.visual.description,
-        s.visual.motion ? '**Movimento:** ' + s.visual.motion : '',
-        Array.isArray(s.visual.emphasis) && s.visual.emphasis.length ? '**Ênfases:** ' + s.visual.emphasis.join(', ') : '',
-        '',
-        '**Equivalente textual:** ' + s.textEquivalent
-      ].filter(Boolean).join('\n');
-      return { id: slugId(s.id, 'scene' + (i + 1)), type: 'visual', title: 'Cena ' + (i + 1) + ': ' + s.id, content, svg: sceneToSvg(s, project.film, project.metadata.title) };
+        ...s.content.map(x => '- ' + x)
+      ].join('\\n');
+      const calloutText = '**Equivalente textual:** ' + s.textEquivalent +
+        (s.visual && s.visual.description ? '\\n\\n**Descrição visual:** ' + s.visual.description : '');
+      return {
+        id: slugId(s.id, 'scene' + (i + 1)),
+        type: 'visual',
+        title: 'Cena ' + (i + 1) + ': ' + s.id,
+        content,
+        svg: sceneToSvg(s, project.film, project.metadata.title),
+        callout: { kind: 'sabia', text: calloutText }
+      };
     });
     const formulas = project.content.formulas || [];
     if (formulas.length) blocks.push({
