@@ -35,13 +35,6 @@
     "js/video.js",
     "js/motion.js",
     "js/mrd.js",
-    "vendor/mathlab-motion-lab/0.1.0/core/labels.js",
-    "vendor/mathlab-motion-lab/0.1.0/core/geometry.js",
-    "vendor/mathlab-motion-lab/0.1.0/core/time.js",
-    "vendor/mathlab-motion-lab/0.1.0/canvas2d.js",
-    "vendor/mathlab-motion-lab/0.1.0/animation-engine.js",
-    "vendor/mathlab-motion-lab/0.1.0/scene-engine.js",
-    "js/motion-runtime.js",
     "js/planejamento.js",
     "js/video-render.js",
     "js/fontes.js",
@@ -59,5 +52,14 @@
   "compatibilidade": {
     "appNode": "Troca de arquivos com o contrato mathlab.material/2 a partir da versão menor 2.1. O App confere isso em tools/conferir-contrato.mjs.",
     "regra": "Subir a versão menor do contrato só quando se acrescenta campo opcional. Mudança que quebra leitores antigos exige mathlab.material/3."
-  }
+  },
+  "runtimeModules": [
+    "vendor/mathlab-motion-lab/0.1.0/core/labels.js",
+    "vendor/mathlab-motion-lab/0.1.0/core/geometry.js",
+    "vendor/mathlab-motion-lab/0.1.0/core/time.js",
+    "vendor/mathlab-motion-lab/0.1.0/canvas2d.js",
+    "vendor/mathlab-motion-lab/0.1.0/animation-engine.js",
+    "vendor/mathlab-motion-lab/0.1.0/scene-engine.js",
+    "js/motion-runtime.js"
+  ]
 }
