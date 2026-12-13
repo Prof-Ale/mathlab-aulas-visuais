@@ -66,7 +66,8 @@ function drawQuadraticGraph(ctx, graph, progress) {
 }
 
 function renderScene(ctx, active, state, project, measure) {
-  const data = active.data && typeof active.data === "object" ? active.data : {};
+  const original = project.scenes.find(scene => scene.id === active.id) || {};
+  const data = active.data && typeof active.data === "object" ? active.data : (original.data && typeof original.data === "object" ? original.data : {});
   const w=1920, h=1080;
   ctx.save(); ctx.fillStyle = typeof data.background === "string" ? data.background : "#fbfaf7"; ctx.fillRect(0,0,w,h); ctx.restore();
 
@@ -76,10 +77,10 @@ function renderScene(ctx, active, state, project, measure) {
   const title = String(data.title || project.metadata.title || "Animação didática");
   const titleLines = wrapText(title, 1680, text => measure(text, 48, 700));
   titleLines.slice(0,2).forEach((line,i)=>drawText(ctx,line,120,92+i*62,{size:48,weight:700,color:COLORS.ink}));
-  const content = Array.isArray(active.content) ? active.content : [];
+  const content = Array.isArray(original.content) ? original.content : [];
   const hasGraph = !!(data.graph && data.graph.type === "quadratic");
   const hasElements = Array.isArray(data.elements) && data.elements.length>0;
-  const body = content.length ? content : [active.textEquivalent || active.pedagogicalPurpose || active.id];
+  const body = content.length ? content : [original.textEquivalent || original.pedagogicalPurpose || active.id];
   const bodyX = hasGraph || hasElements ? 120 : 180;
   const bodyY = hasGraph || hasElements ? 930 : 330;
   body.slice(0,4).forEach((line,i)=>drawText(ctx,String(line),bodyX,bodyY+i*58,{size:34,weight:500,color:COLORS.muted}));
@@ -107,7 +108,8 @@ export function createMotionRuntime(canvas, project, options = {}) {
     const state=animationEngine.renderAt(seconds);
     if(textTarget){
       const active=state.activeScenes[0];
-      textTarget.textContent=active ? [active.pedagogicalPurpose,active.textEquivalent,...(active.content||[])].filter(Boolean).join(" ") : "Nenhuma cena ativa neste instante.";
+      const original=active && project.scenes.find(scene=>scene.id===active.id);
+      textTarget.textContent=original ? [original.pedagogicalPurpose,original.textEquivalent,...(original.content||[])].filter(Boolean).join(" ") : "Nenhuma cena ativa neste instante.";
     }
     return state;
   };
