@@ -46,6 +46,24 @@ test("runtime renderiza gráfico quadrático declarativo de uma cena",()=>{
   runtime.dispose();
 });
 
+
+test("runtime revela raízes, vértice e eixo de simetria nas cenas previstas",()=>{
+  const canvas=mockCanvas();
+  const runtime=createMotionRuntime(canvas,fixture,{pixelRatio:1,requestFrame:()=>1,cancelFrame:()=>{}});
+  runtime.renderAt(1);
+  assert.equal(canvas.calls.some(x=>x[0]==="fillText"&&(x[1]==="x1"||x[1]==="x2")),false);
+  canvas.calls.length=0;
+  runtime.renderAt(19);
+  assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="x1"));
+  canvas.calls.length=0;
+  runtime.renderAt(28);
+  assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="Vértice"));
+  canvas.calls.length=0;
+  runtime.renderAt(37);
+  assert.ok(canvas.calls.some(x=>x[0]==="setLineDash"));
+  runtime.dispose();
+});
+
 test("runtime rejeita projetos incompatíveis com o contrato",()=>{
   const canvas=mockCanvas();
   assert.throws(()=>createMotionRuntime(canvas,{contractVersion:"9.0.0",scenes:[],film:{}}),/inválido/);
