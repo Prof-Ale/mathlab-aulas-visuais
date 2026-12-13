@@ -373,3 +373,36 @@ test('tabela e histograma escapam eixos não textuais e mantêm o motor na vers�
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
 });
+
+
+test('diagrama de dispersão representa pares ordenados explícitos sem inferir correlação', () => {
+  const spec = I.infer({ title: 'Diagrama de dispersão', content: '1; 2\n2; 4\n3; 3,5' });
+  assert.equal(spec.kind, 'scatter-plot');
+  assert.deepEqual(spec.values, [{ x: 1, y: 2 }, { x: 2, y: 4 }, { x: 3, y: 3.5 }]);
+  const svg = I.render(spec);
+  assert.match(svg, /<circle/);
+  assert.match(svg, /Variável x/);
+  assert.match(svg, /Variável y/);
+  assert.match(svg, /sem linha de tendência nem cálculo de correlação/);
+  assert.match(svg, /role="img"/);
+});
+
+test('diagrama de dispersão recusa pares incompletos, malformados, repetidos ou fora do limite', () => {
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n2 sem coordenada' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\nx; 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n1; 2' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '100001; 2\n1; 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '1; 2\n2; 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n2; 3\n3; 4\n4; 5\n5; 6\n6; 7\n7; 8\n8; 9\n9; 10\n10; 11\n11; 12\n12; 13\n13; 14' }), '');
+});
+
+test('diagrama de dispersão representa valores negativos e pontos com uma coordenada constante', () => {
+  const spec = I.infer({ title: 'Gráfico de dispersão', content: '-2; -3\n4; 5' });
+  assert.equal(spec.kind, 'scatter-plot');
+  const svg = I.render(spec);
+  assert.match(svg, /-2/);
+  assert.match(svg, /-3/);
+  assert.equal((svg.match(/<circle /g) || []).length, 2);
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n2; 2\n3; 2' }).includes('linha de tendência'), true);
+});
+
