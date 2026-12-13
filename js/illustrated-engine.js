@@ -156,15 +156,15 @@
   function planComposition(input) {
     const content = String(input && input.content || '');
     const plainText = content
-      .replace(/\x60\x60\x60[\\s\\S]*?\x60\x60\x60/g, ' ')
+      .replace(/\x60{3}[\s\S]*?\x60{3}/g, ' ')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, ' ')
-      .replace(/\\$\\$?[\\s\\S]*?\\$\\$?/g, ' ')
-      .replace(/[\\x60*_>#|]/g, ' ')
-      .replace(/\\s+/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\$\$?[\s\S]*?\$\$?/g, ' ')
+      .replace(/[\x60*_>#|]/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
     const words = plainText ? plainText.split(' ').filter(Boolean).length : 0;
-    const complex = /(^|\\n)\\s*(?:[-*+]\\s+|\\d+[.)]\\s+|#{1,6}\\s+|\\|.*\\|)/m.test(content);
+    const complex = /(^|\n)\s*(?:[-*+]\s+|\d+[.)]\s+|#{1,6}\s+|\|.*\|)/m.test(content);
     if (complex || words > 110) return { layout: 'stacked', reason: complex ? 'estrutura textual complexa' : 'texto extenso', words };
     if (words < 28) return { layout: 'focus', reason: 'texto breve, priorizar a representação', words };
     return { layout: 'side', reason: 'texto e representação podem compartilhar a página', words };
