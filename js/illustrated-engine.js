@@ -40,8 +40,11 @@
   }
 
   function numberLineSvg(values) {
-    let vals = Array.from(new Set(values)).filter((v) => Number.isInteger(v) && v >= -10 && v <= 10).sort((a,b)=>a-b);
-    if (vals.length < 2 || vals.length > 9) vals = [-3,-2,-1,0,1,2,3];
+    const raw = Array.from(new Set(values)).filter(Number.isFinite);
+    if (raw.length && (raw.length > 9 || raw.some((v) => !Number.isInteger(v) || v < -10 || v > 10))) return '';
+    let vals = raw.sort((a,b)=>a-b);
+    if (!vals.length) vals = [-3,-2,-1,0,1,2,3];
+    if (vals.length < 2) return '';
     const min = Math.min(vals[0], 0), max = Math.max(vals[vals.length - 1], 0);
     const span = Math.max(1, max - min), x0 = 72, width = 496, y = 132;
     const x = (v) => x0 + ((v - min) / span) * width;
@@ -83,8 +86,8 @@
   }
 
   function timelineSvg(years) {
-    const vals = Array.from(new Set(years)).filter((v) => Number.isInteger(v) && v >= 1000 && v <= 2100).sort((a,b)=>a-b).slice(0,5);
-    if (vals.length < 2) return '';
+    const vals = Array.from(new Set(years)).filter((v) => Number.isInteger(v) && v >= 1000 && v <= 2100).sort((a,b)=>a-b);
+    if (vals.length < 2 || vals.length > 5) return '';
     const left = 90, width = 460, y = 132;
     const min = vals[0], max = vals[vals.length-1] || min+1;
     const positions = vals.map((v) => left + ((v-min)/(max-min || 1))*width);
@@ -158,7 +161,8 @@
     const nums = numberTokens([title, content].join(' '));
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
-    if (/h2o/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
+    if (/\\bh2o\\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
+    if (/celula vegetal/.test(text) && /celula animal/.test(text)) return { kind: 'none', confidence: 'none', evidence: 'comparação entre tipos celulares exige duas representações coordenadas', values: [] };
     if (/celula vegetal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como vegetal', values: ['vegetal'] };
     if (/celula animal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como animal', values: ['animal'] };
     if (/pendulo simples/.test(text)) return { kind: 'pendulum', confidence: 'high', evidence: 'modelo de pêndulo simples explicitamente nomeado', values: [] };
