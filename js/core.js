@@ -2274,7 +2274,7 @@
     const m = normalize(material);
     if (!m.poster || m.poster.interiorStyle !== 'caderno' || m.poster.illustrationsEnabled === false) return '';
     const b = block && typeof block === 'object' ? Object.assign({}, m.blocks.find((x) => x.id === block.id) || {}, block) : m.blocks[0];
-    if (b.svg || !b.illustration || b.illustration.enabled === false || !ILLUSTRATED_ENGINE) return '';
+    if (b.svg || b.image || !b.illustration || b.illustration.enabled === false || !ILLUSTRATED_ENGINE) return '';
     const content = String(b.content || '');
     const spec = ILLUSTRATED_ENGINE.infer({ title: b.title, content, discipline: m.discipline, topic: m.topic, stage: m.level });
     if (!spec || spec.kind === 'none') return '';
@@ -2374,7 +2374,7 @@
       : m.blocks;
     visibleBlocks.forEach((b) => {
       const blockContent = perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content;
-      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && ILLUSTRATED_ENGINE;
+      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && ILLUSTRATED_ENGINE;
       const illustrationSpec = canAutoIllustrate
         ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
         : null;
