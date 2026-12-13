@@ -1646,7 +1646,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       m.project=parsed.data;saveMotionState();render();
       try {
         await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
-        const module=await import('./js/motion-runtime.js');
+        const module=await import('./motion-runtime.js');
         const canvas=$('#motion-preview');
         if(!canvas)throw new Error('Área de prévia não foi montada.');
         if(m.runtime)m.runtime.dispose();
