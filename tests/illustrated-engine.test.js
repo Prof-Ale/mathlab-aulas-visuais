@@ -319,7 +319,7 @@ test('gráficos estatísticos escapam rótulos e não aceitam contexto genérico
 
 
 test('tabela de frequência calcula frequências relativas e acumuladas a partir das classes informadas', () => {
-  const spec = I.infer({ title: 'Tabela de frequência', content: '0-10: 2\\n10-20: 3\\n20-30: 5' });
+  const spec = I.infer({ title: 'Tabela de frequência', content: '0-10: 2\n10-20: 3\n20-30: 5' });
   assert.equal(spec.kind, 'frequency-table');
   assert.deepEqual(spec.values, [
     { start: 0, end: 10, frequency: 2 },
@@ -336,7 +336,7 @@ test('tabela de frequência calcula frequências relativas e acumuladas a partir
 });
 
 test('histograma representa classes contíguas e de mesma amplitude', () => {
-  const spec = I.infer({ title: 'Histograma', content: '0–10: 2\\n10–20: 5\\n20–30: 3' });
+  const spec = I.infer({ title: 'Histograma', content: '0–10: 2\n10–20: 5\n20–30: 3' });
   assert.equal(spec.kind, 'histogram');
   const svg = I.render(spec);
   assert.match(svg, /<rect/);
@@ -348,13 +348,13 @@ test('histograma representa classes contíguas e de mesma amplitude', () => {
 
 test('tabela de frequência e histograma recusam classes incompletas, sobrepostas, desiguais ou inválidas', () => {
   const invalid = [
-    '0-10: 2\\n10-20 sem frequência',
-    '0-10: 2\\n11-21: 3',
-    '0-10: 2\\n10-25: 3',
-    '10-0: 2\\n0-10: 3',
-    '0-10: -2\\n10-20: 3',
-    '0-10: 0\\n10-20: 0',
-    '0-10: 2\\n10-20: 3\\n20-30: 4\\n30-40: 5\\n40-50: 6\\n50-60: 7\\n60-70: 8\\n70-80: 9\\n80-90: 10'
+    '0-10: 2\n10-20 sem frequência',
+    '0-10: 2\n11-21: 3',
+    '0-10: 2\n10-25: 3',
+    '10-0: 2\n0-10: 3',
+    '0-10: -2\n10-20: 3',
+    '0-10: 0\n10-20: 0',
+    '0-10: 2\n10-20: 3\n20-30: 4\n30-40: 5\n40-50: 6\n50-60: 7\n60-70: 8\n70-80: 9\n80-90: 10'
   ];
   for (const content of invalid) {
     assert.equal(I.illustrateBlock({ title: 'Tabela de frequência', content }), '');
@@ -363,12 +363,12 @@ test('tabela de frequência e histograma recusam classes incompletas, sobreposta
 });
 
 test('classes de frequência com rótulos não numéricos ou sem contexto explícito não são inferidas', () => {
-  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '0-10: 2\\n10-20: 3' }), '');
-  assert.equal(I.illustrateBlock({ title: 'Histograma', content: 'Baixa: 2\\nAlta: 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '0-10: 2\n10-20: 3' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Histograma', content: 'Baixa: 2\nAlta: 3' }), '');
 });
 
 test('tabela e histograma escapam eixos não textuais e mantêm o motor na versão do manifesto', () => {
-  const spec = I.infer({ title: 'Histograma', content: '0-10: 2\\n10-20: 3' });
+  const spec = I.infer({ title: 'Histograma', content: '0-10: 2\n10-20: 3' });
   assert.match(I.render(spec), /Total de observações: 5/);
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
