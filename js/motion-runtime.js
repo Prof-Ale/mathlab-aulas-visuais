@@ -47,8 +47,8 @@ function drawQuadraticGraph(ctx, graph, progress) {
   const a=finite(graph.a,1), b=finite(graph.b,0), c=finite(graph.c,0);
   const xMin=finite(graph.xMin,-5), xMax=finite(graph.xMax,5);
   const yMin=finite(graph.yMin,-5), yMax=finite(graph.yMax,10);
-  const width=finite(graph.width,1400), height=finite(graph.height,620);
-  const viewport=createViewport({width,height,xMin,xMax,yMin,yMax,padding:{left:90,right:60,top:40,bottom:70}});
+  const width=finite(graph.width,1680), height=finite(graph.height,760);
+  const viewport=createViewport({width,height,xMin,xMax,yMin,yMax,padding:{left:100,right:60,top:130,bottom:70}});
   drawGrid(ctx,viewport,{stepX:1,stepY:1,color:COLORS.grid,lineWidth:1});
   drawAxes(ctx,viewport,{color:COLORS.ink,lineWidth:2,tickFont:18});
   const points=sampleFunction(x=>a*x*x+b*x+c,xMin,xMax,361).map(p=>viewport.toScreen(p.x,p.y));
@@ -80,7 +80,7 @@ function renderScene(ctx, active, state, project, measure) {
 
   const title = String(data.title || project.metadata.title || "Animação didática");
   const titleLines = wrapText(title, 1680, text => measure(text, 48, 700));
-  titleLines.slice(0,2).forEach((line,i)=>drawText(ctx,line,120,92+i*62,{size:48,weight:700,color:COLORS.ink}));
+  titleLines.slice(0,2).forEach((line,i)=>drawText(ctx,line,120,70+i*62,{size:48,weight:700,color:COLORS.ink}));
   const content = Array.isArray(original.content) ? original.content : [];
   const hasGraph = !!(data.graph && data.graph.type === "quadratic");
   const hasElements = Array.isArray(data.elements) && data.elements.length>0;
