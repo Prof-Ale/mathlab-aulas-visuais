@@ -8,7 +8,8 @@
     "build": "node tools/build-standalone.js",
     "pdf": "node tools/gerar-pdf.mjs",
     "curriculum:build": "node tools/build-curriculum-registry.mjs",
-    "test:curriculum": "node --test tests/curriculum-engine.test.js tests/curriculum-registry.test.js"
+    "test:curriculum": "node --test tests/curriculum-engine.test.js tests/curriculum-registry.test.js",
+    "isolab:check": "node tools/sincronizar-isolab.mjs --check"
   },
   "license": "MIT"
 }
