@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.8.1';
+  const VERSION = '1.9.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -374,6 +374,70 @@
     return svgFrame('Histograma', 'Histograma de ' + rows.length + ' classes contíguas de mesma amplitude. As alturas representam as frequências absolutas informadas. Total: ' + total + '.', body);
   }
 
+
+  function parseBoxplotValues(content) {
+    const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 5 || lines.length > 30) return null;
+    const values = [];
+    for (const line of lines) {
+      const match = line.match(/^[-+]?\d+(?:[.,]\d+)?$/);
+      if (!match) return null;
+      const value = Number(line.replace(',', '.'));
+      if (!Number.isFinite(value) || Math.abs(value) > 100000) return null;
+      values.push(value);
+    }
+    return values;
+  }
+
+  function medianOf(sorted) {
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function boxplotSummary(values) {
+    if (!Array.isArray(values) || values.length < 5 || values.length > 30 ||
+        !values.every((v) => Number.isFinite(v) && Math.abs(v) <= 100000)) return null;
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const lower = sorted.slice(0, mid);
+    const upper = sorted.slice(Math.ceil(sorted.length / 2));
+    return {
+      min: sorted[0],
+      q1: medianOf(lower),
+      median: medianOf(sorted),
+      q3: medianOf(upper),
+      max: sorted[sorted.length - 1],
+      count: sorted.length
+    };
+  }
+
+  function boxplotSvg(values) {
+    const s = boxplotSummary(values);
+    if (!s || !(s.max > s.min)) return '';
+    const span = s.max - s.min;
+    const pad = span * 0.12 || Math.max(Math.abs(s.min) * 0.12, 1);
+    const lo = s.min - pad, hi = s.max + pad;
+    const left = 86, width = 468, y = 142;
+    const px = (v) => left + (v - lo) / (hi - lo) * width;
+    const fmt = (v) => Number(v.toFixed(3)).toString().replace('.', ',');
+    const xMin = px(s.min), xQ1 = px(s.q1), xMed = px(s.median), xQ3 = px(s.q3), xMax = px(s.max);
+    const ticks = Array.from({length:5}, (_,i) => {
+      const v = lo + (hi-lo)*i/4, x = left + width*i/4;
+      return '<line x1="' + x.toFixed(2) + '" y1="82" x2="' + x.toFixed(2) + '" y2="198" stroke="#D9E2EF"/>' +
+        '<text x="' + x.toFixed(2) + '" y="222" text-anchor="middle" font-size="11" fill="#475569">' + fmt(v) + '</text>';
+    }).join('');
+    const body = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Diagrama de caixa</text>' +
+      ticks +
+      '<line x1="' + xMin.toFixed(2) + '" y1="' + y + '" x2="' + xMax.toFixed(2) + '" y2="' + y + '" stroke="#0D2B5B" stroke-width="3"/>' +
+      '<line x1="' + xMin.toFixed(2) + '" y1="124" x2="' + xMin.toFixed(2) + '" y2="160" stroke="#0D2B5B" stroke-width="3"/>' +
+      '<line x1="' + xMax.toFixed(2) + '" y1="124" x2="' + xMax.toFixed(2) + '" y2="160" stroke="#0D2B5B" stroke-width="3"/>' +
+      '<rect x="' + xQ1.toFixed(2) + '" y="108" width="' + Math.max(1,xQ3-xQ1).toFixed(2) + '" height="68" rx="5" fill="#F7B500" fill-opacity=".72" stroke="#0D2B5B" stroke-width="3"/>' +
+      '<line x1="' + xMed.toFixed(2) + '" y1="108" x2="' + xMed.toFixed(2) + '" y2="176" stroke="#C62828" stroke-width="4"/>' +
+      '<text x="320" y="250" text-anchor="middle" font-size="13" fill="#334155">n = ' + s.count + ' observações · mínimo ' + fmt(s.min) + ' · Q1 ' + fmt(s.q1) + ' · mediana ' + fmt(s.median) + ' · Q3 ' + fmt(s.q3) + ' · máximo ' + fmt(s.max) + '</text>';
+    const desc = 'Diagrama de caixa com ' + s.count + ' observações. Mínimo: ' + fmt(s.min) + '; primeiro quartil: ' + fmt(s.q1) + '; mediana: ' + fmt(s.median) + '; terceiro quartil: ' + fmt(s.q3) + '; máximo: ' + fmt(s.max) + '. Quartis calculados pela mediana das metades, excluindo a mediana central quando a quantidade é ímpar. Os extremos são mínimo e máximo observados, sem classificação de valores atípicos.';
+    return svgFrame('Diagrama de caixa', desc, body, '0 0 640 280');
+  }
+
   function planComposition(input) {
     const content = String(input && input.content || '');
     const plainText = content
@@ -487,6 +551,13 @@
       return { kind: 'none', confidence: 'none', evidence: 'classes ou frequências inválidas, incompletas ou não contíguas', values: [] };
     }
 
+    if (/diagrama de caixa|boxplot/.test(text)) {
+      const values = parseBoxplotValues(input && input.content);
+      const summary = values && boxplotSummary(values);
+      if (summary && summary.max > summary.min) return { kind: 'boxplot', confidence: 'high', evidence: 'cinco a trinta observações numéricas explícitas, uma por linha', values };
+      return { kind: 'none', confidence: 'none', evidence: 'diagrama de caixa exige cinco a trinta observações numéricas válidas, com variação', values: [] };
+    }
+
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
     if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
@@ -537,6 +608,7 @@
     if (spec.kind === 'pie-chart') return pieChartSvg(spec.values || []);
     if (spec.kind === 'frequency-table') return frequencyTableSvg(spec.values || []);
     if (spec.kind === 'histogram') return histogramSvg(spec.values || []);
+    if (spec.kind === 'boxplot') return boxplotSvg(spec.values || []);
     if (spec.kind === 'vector') return vectorSvg(Number(spec.values[0]), Number(spec.values[1]));
     if (spec.kind === 'pendulum') return pendulumSvg();
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);
