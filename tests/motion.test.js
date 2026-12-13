@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const C = require('../js/core.js');
 const M = require('../js/motion.js');
+const Pptx = require('../js/pptx.js');
 const root = path.join(__dirname, '..');
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'motion-lab-quadratic-0.1.0.json'), 'utf8'));
 
@@ -87,6 +88,17 @@ test('estúdio Motion Lab aparece no grupo Criar e encaminha para o runtime loca
   assert.match(app,/import\('\.\/js\/motion-runtime\.js'\)/);
   assert.match(app,/data-a="motionSaveSlides"/);
   assert.match(app,/data-motion="mrdWork"/);
+});
+
+
+test('PPTX representa a sequência Motion Lab com transições temporizadas', () => {
+  const project = structuredClone(fixture);
+  const material = M.toMaterial(project).material;
+  const bytes = Pptx.buildPptxBytes(material, {});
+  const zipText = Buffer.from(bytes).toString('utf8');
+  assert.match(zipText, /<p:transition[^>]*advTm=/);
+  assert.match(zipText, /<p:fade\/>/);
+  assert.match(zipText, /advClick="0"/);
 });
 
 test('não converte projeto inválido em material parcial', () => {
