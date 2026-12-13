@@ -135,6 +135,8 @@ test('professor pode escolher a composição de um bloco sem alterar o conteúdo
   const html = C.toApostila(d, { perfil: 'estudante' });
   assert.match(html, /data-layout="side"/);
   assert.match(html, /ml-illustration--side/);
+  assert.match(html, /mlc-illustrated--side/);
+  assert.match(html, /display:flow-root/);
   assert.match(html, /A turma representa 3\/4 do inteiro/);
 });
 
