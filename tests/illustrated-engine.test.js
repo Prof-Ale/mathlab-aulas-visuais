@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const I = require('../js/illustrated-engine.js');
 const C = require('../js/core.js');
 
@@ -111,9 +113,9 @@ test('planeja composição conforme densidade e estrutura do texto', () => {
 
 test('normaliza controles por bloco e mantém valores padrão seguros', () => {
   const m = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.' }] });
-  assert.deepEqual(m.blocks[0].illustration, { enabled: true, layout: 'auto' });
+  assert.deepEqual(m.blocks[0].illustration, { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' });
   const off = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.', illustration: { enabled: false, layout: 'side' } }] });
-  assert.deepEqual(off.blocks[0].illustration, { enabled: false, layout: 'side' });
+  assert.deepEqual(off.blocks[0].illustration, { enabled: false, layout: 'side', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' });
 });
 
 test('controle global e controle individual desativam geração automática', () => {
@@ -176,4 +178,63 @@ test('gera parábola a partir dos coeficientes explícitos da função quadráti
 test('recusa gráficos com múltiplas equações ou coeficientes fora do intervalo', () => {
   assert.equal(I.illustrateBlock({ title: 'Gráfico da função quadrática', content: 'y = 8x² - 3x + 2' }), '');
   assert.equal(I.illustrateBlock({ title: 'Gráfico de funções', content: 'y = 2x + 1 e y = -x + 3' }), '');
+});
+
+test('revisão docente da ilustração é vinculada ao hash do conteúdo e do motor', () => {
+  const b = { id: 'review-1', type: 'visual', title: 'Função afim', content: 'y = 2x + 1', illustration: { enabled: true, layout: 'focus', reviewed: true, reviewedBy: 'Professora Ana', reviewedAt: '2026-12-13T10:00:00.000Z' } };
+  b.illustration.reviewHash = C.hashIllustrationReview(b);
+  assert.equal(C.illustrationReviewStatus(b).reviewed, true);
+  const changed = C.clone(b);
+  changed.content += ' Alteração posterior.';
+  assert.equal(C.illustrationReviewStatus(changed).stale, true);
+  const relayout = C.clone(b);
+  relayout.illustration.layout = 'side';
+  assert.equal(C.illustrationReviewStatus(relayout).stale, true);
+});
+
+test('normalização preserva metadados da revisão visual', () => {
+  const m = C.normalize({ title: 'Material', blocks: [{ type: 'visual', title: 'Gráfico', content: 'y = 2x + 1', illustration: { enabled: true, layout: 'side', reviewed: true, reviewedBy: 'Prof. Alê', reviewedAt: '2026-12-13T10:00:00.000Z', reviewHash: 'abc123' } }] });
+  assert.equal(m.blocks[0].illustration.reviewed, true);
+  assert.equal(m.blocks[0].illustration.reviewedBy, 'Prof. Alê');
+  assert.equal(m.blocks[0].illustration.reviewHash, 'abc123');
+});
+
+test('prompt de imagem assistida preserva o conteúdo de origem e proíbe dados inventados', () => {
+  const d = C.demo();
+  const b = { id: 'prompt-1', type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.' };
+  d.blocks = [b];
+  const prompt = C.buildIllustrationPrompt(b, d);
+  assert.match(prompt, /3\/4/);
+  assert.match(prompt, /Não acrescente fatos/);
+  assert.match(prompt, /Não escreva palavras/);
+  assert.match(prompt, /Representamos 3\/4 do inteiro/);
+});
+
+test('imagem autoral anexada tem prioridade sobre a geração automática', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  d.blocks = [{ type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.', image: { mime: 'image/png', data: 'aGVsbG8=', alt: 'Frações' }, illustration: { enabled: true, layout: 'auto' } }];
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
+  assert.match(html, /data:image\/png;base64/);
+});
+
+test('Editor oferece prompt visual, anexação de imagem e revisão por bloco', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /data-a="copyblockvisual"/);
+  assert.match(app, /data-a="setblockimage"/);
+  assert.match(app, /data-a="reviewillustration"/);
+  assert.match(app, /data-a="clearillustrationreview"/);
+  assert.match(app, /Nome de quem revisou/);
+});
+
+test('prévia automática cede lugar à imagem autoral anexada', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  const b = { id: 'image-1', type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.', image: { mime: 'image/png', data: 'aGVsbG8=', alt: 'Representação de fração' }, illustration: { enabled: true, layout: 'auto' } };
+  d.blocks = [b];
+  assert.equal(C.previewIllustration(b, d), '');
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
+  assert.match(html, /data:image\/png;base64/);
 });

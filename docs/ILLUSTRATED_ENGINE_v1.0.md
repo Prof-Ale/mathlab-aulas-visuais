@@ -1,4 +1,4 @@
-# MathLab Illustrated Engine v1.3
+# MathLab Illustrated Engine v1.4
 
 ## Objetivo
 Gerar ilustrações vetoriais pedagógicas determinísticas, acessíveis e offline, integradas ao renderizador editorial existente. O motor não substitui a validação docente nem presume equivalência entre palavras e conceitos.
@@ -62,3 +62,27 @@ O campo `blocks[].illustration` é opcional e aditivo. Materiais 2.0 e 2.1 conti
 - O gráfico inclui eixos, grade, escala numérica, curva e descrição acessível. Trechos fora da janela são recortados por amostragem, sem alterar a expressão.
 
 A visualização é esquemática. Não calcula raízes, vértice, domínio, imagem ou intervalos de crescimento. Esses elementos só devem aparecer quando forem calculados e validados separadamente.
+
+## Assistência visual por IA e revisão docente (v1.4)
+
+O Editor oferece um prompt contextual por bloco para ferramentas externas de geração de imagem. O prompt:
+- inclui disciplina, etapa, título e trecho de origem;
+- solicita uma imagem original de apoio;
+- proíbe acréscimo de fatos, valores, fórmulas e relações não sustentados pelo texto;
+- pede ausência de palavras e números dentro da imagem, para evitar erros de renderização tipográfica;
+- mantém o arquivo gerado fora do fluxo automático até o professor anexá-lo e revisar sua adequação.
+
+Imagens PNG, JPEG e WebP podem ser anexadas individualmente ao bloco, até 3 MB antes da otimização local. O texto alternativo é editável. Uma imagem autoral anexada tem prioridade sobre a geração automática do motor.
+
+### Registro de revisão por bloco
+
+Cada bloco visual pode registrar:
+- nome de quem revisou;
+- data e hora da revisão;
+- hash de integridade do conteúdo, da figura, da configuração de composição e da versão do motor.
+
+O status só aparece como revisado quando o hash registrado corresponde ao estado atual. Alterar conteúdo, SVG, imagem, layout ou versão do motor torna a revisão desatualizada. Essa revisão local não aprova o material inteiro nem substitui a validação pedagógica final.
+
+## Contrato 2.3
+
+O campo opcional `blocks[].illustration` agora admite `reviewed`, `reviewHash`, `reviewedBy` e `reviewedAt`. Os campos são aditivos. A normalização atualiza materiais anteriores para a versão 2.3 ao emitir a estrutura de revisão.

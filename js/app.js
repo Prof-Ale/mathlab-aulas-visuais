@@ -1170,13 +1170,23 @@
       area('objectives', 'Objetivos de aprendizagem (um por linha)', 4, true) + area('prerequisites', 'Conhecimentos prévios (um por linha)', 3, true) + '</div>';
     h += revisaoDocenteCardHtml(d, rec);
     h += '<div class="card" id="card-reparo"><h3>Conferência e reparo</h3><p class="muted">O ciclo de correção (pedir à IA, colar o JSON, auditar de novo e comparar) fica na barra de ações no topo desta página. Para revisar sem sair do Editor, use os botões dela.</p></div>';
-    h += '<div class="card"><h3>Blocos do material</h3>' + d.blocks.map((b, i) =>
-      '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
+    h += '<div class="card"><h3>Blocos do material</h3>' + d.blocks.map((b, i) => {
+      const autoPreview = C.previewIllustration(b, d);
+      const hasVisual = !!(b.svg || b.image || autoPreview);
+      const review = C.illustrationReviewStatus(b);
+      const imagePreview = b.image ? '<div class="preview ml-block-image-preview">' + C.renderBlockImageHtml(b.image) + '</div>' : '';
+      const visualActions = '<div class="btns"><button class="b ghost sm" data-a="copyblockvisual" data-i="' + i + '">Copiar prompt visual</button><label class="b ghost sm" style="display:inline-block;cursor:pointer">Anexar imagem<input type="file" accept="image/png,image/jpeg,image/webp" data-a="setblockimage" data-i="' + i + '" style="display:none"></label>' + (b.image ? '<button class="b danger sm" data-a="rmblockimage" data-i="' + i + '">Remover imagem</button>' : '') + '</div>';
+      const reviewControls = hasVisual
+        ? '<div class="ml-illustration-review ' + (review.reviewed ? 'reviewed' : review.stale ? 'stale' : 'pending') + '" style="padding:12px;border:1px solid ' + (review.reviewed ? '#15803d' : review.stale ? '#b45309' : '#94a3b8') + ';border-radius:10px;margin:12px 0;background:var(--surface,#f8fafc)"><strong>' + esc(review.label) + '</strong><div class="row"><div>' + inp('blocks.' + i + '.illustration.reviewedBy', 'Nome de quem revisou') + '</div><div class="btns"><button class="b sm" data-a="reviewillustration" data-i="' + i + '">' + (review.reviewed ? 'Atualizar revisão' : 'Registrar revisão') + '</button>' + (b.illustration.reviewed ? '<button class="b ghost sm" data-a="clearillustrationreview" data-i="' + i + '">Retirar revisão</button>' : '') + '</div></div><small>A revisão fica vinculada ao conteúdo, à figura, à composição e à versão do motor. Qualquer alteração relevante exige nova conferência.</small></div>'
+        : '<p class="muted">A revisão docente ficará disponível quando este bloco tiver uma figura automática, SVG autoral ou imagem anexada.</p>';
+      return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
       area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) +
-      '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + C.previewIllustration(b, d) +
+      '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
-      '<details' + (b.svg ? ' open' : '') + '><summary>Figura SVG ' + (b.svg ? '(com figura)' : '(sem figura)') + '</summary><textarea rows="4" data-f="blocks.' + i + '.svg" aria-label="Código SVG do bloco ' + (i + 1) + '" placeholder="Cole aqui um SVG ou use “Inserir figura” abaixo">' + esc(b.svg) + '</textarea>' + (b.svg ? '<div class="preview">' + C.sanitizeSvg(b.svg) + '</div>' : '') + '</details></div>').join('') +
+      '<details' + (b.svg ? ' open' : '') + '><summary>Figura SVG ' + (b.svg ? '(com figura)' : '(sem figura)') + '</summary><textarea rows="4" data-f="blocks.' + i + '.svg" aria-label="Código SVG do bloco ' + (i + 1) + '" placeholder="Cole aqui um SVG ou use “Inserir figura” abaixo">' + esc(b.svg) + '</textarea>' + (b.svg ? '<div class="preview">' + C.sanitizeSvg(b.svg) + '</div>' : '') + '</details>' +
+      visualActions + imagePreview + (b.image ? inp('blocks.' + i + '.image.alt', 'Texto alternativo da imagem') : '') + reviewControls + '</div>';
+    }).join('') +
       '<div class="btns"><select id="newtype" aria-label="Tipo do novo bloco" style="width:auto">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '">' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select><button class="b" data-a="addblock">+ Adicionar bloco</button></div>' + fixacaoHtml(d) + '</div>';
     h += '<div class="card"><h3>Inserir figura (gerada offline)</h3><div class="row"><div><label for="vis-kind">Tipo de figura</label><select id="vis-kind" data-vis="kind">' + [['numberLine', 'Reta numérica'], ['timeline', 'Linha do tempo'], ['flow', 'Fluxograma'], ['conceptMap', 'Mapa conceitual']].map((x) => '<option value="' + x[0] + '"' + (S.vis.kind === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div><div><label for="vis-title">Título da figura</label><input id="vis-title" data-vis="title" value="' + esc(S.vis.title) + '"></div></div>' +
       '<label for="vis-text">Dados</label><textarea id="vis-text" data-vis="text" rows="4">' + esc(S.vis.text) + '</textarea><p class="muted" id="vishelp">' + visHelp(S.vis.kind) + '</p><div class="btns"><button class="b" data-a="addvis">+ Inserir como bloco visual</button></div></div>';
@@ -1573,6 +1583,31 @@
     };
     fr.readAsDataURL(f);
   }
+function anexarImagemBloco(el, index) {
+    const file = el.files && el.files[0];
+    const block = S.draft && S.draft.blocks && S.draft.blocks[index];
+    if (!file || !block) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Use PNG, JPEG ou WebP.', true); el.value = ''; return; }
+    if (file.size > 3 * 1024 * 1024) { toast('A imagem do bloco passa de 3 MB. Reduza a largura ou exporte em JPEG.', true); el.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      resizeCoverIfLarge(reader.result, file.size, (finalUrl, pct, resized) => {
+        const match = String(finalUrl).match(/^data:(image\/(?:png|jpeg|webp));base64,(.*)$/);
+        if (!match) { toast('Não consegui interpretar a imagem anexada.', true); return; }
+        const image = C.normalizeBridgeImage({ mime: match[1], data: match[2], alt: (block.image && block.image.alt) || block.title || 'Ilustração de apoio' });
+        if (!image) { toast('A imagem não passou pela validação local.', true); return; }
+        block.image = image;
+        block.illustration.reviewed = false;
+        block.illustration.reviewHash = '';
+        S.dirty = true; scheduleAutosave(); render();
+        toast(resized ? 'Imagem anexada e otimizada. Revise o texto alternativo e a adequação pedagógica.' : 'Imagem anexada. Revise o texto alternativo e a adequação pedagógica.', false);
+      });
+    };
+    reader.onerror = () => toast('Falha ao ler a imagem do bloco.', true);
+    reader.readAsDataURL(file);
+    el.value = '';
+  }
+
 function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     const pct = Math.round((rawSize / (5 * 1024 * 1024)) * 100);
     if (pct <= 10 || typeof Image !== 'function' || typeof document === 'undefined') {
@@ -2100,13 +2135,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '' }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
     },
-    addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '' }); S.dirty = true; render(); },
+    addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {
       const svg = buildVis(); if (!svg) { toast('Dados insuficientes para esta figura. Veja o formato abaixo do campo.', true); return; }
       const desc = (svg.match(/<desc[^>]*>([^<]*)<\/desc>/) || [])[1] || '';
-      S.draft.blocks.push({ id: C.uid('b'), type: 'visual', title: S.vis.title.trim() || 'Figura', content: desc.replace(/&amp;/g, '&'), svg }); S.dirty = true; render(); toast('Figura inserida no fim do material. Use ↑ para posicionar.');
+      S.draft.blocks.push({ id: C.uid('b'), type: 'visual', title: S.vis.title.trim() || 'Figura', content: desc.replace(/&amp;/g, '&'), svg, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); toast('Figura inserida no fim do material. Use ↑ para posicionar.');
     },
     addref: () => { S.draft.references.push({ authors: '', title: '', year: '', venue: '', doi: '', url: '', accessLevel: 'nao-verificado', verified: false }); S.dirty = true; render(); },
     delref: (el) => { S.draft.references.splice(+el.dataset.i, 1); S.dirty = true; render(); },
@@ -2118,6 +2153,27 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     copycover: async () => { toast((await copy(C.buildCoverPrompt(S.draft))) ? 'Prompt da capa copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setcoverart: (el) => anexarArte(el, 'coverArt', 'coverArtAlt', 'Ilustração da capa sobre '),
     setinfoart: (el) => anexarArte(el, 'infographicArt', 'infographicArtAlt', 'Infográfico ilustrado sobre '),
+    setblockimage: (el) => anexarImagemBloco(el, Number(el.dataset.i)),
+    rmblockimage: (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; if (!b) return; b.image = null; b.illustration.reviewed = false; b.illustration.reviewHash = ''; S.dirty = true; scheduleAutosave(); render(); },
+    copyblockvisual: async (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; const prompt = C.buildIllustrationPrompt(b, S.draft); if (!prompt) { toast('Adicione conteúdo ao bloco antes de preparar o prompt.', true); return; } toast((await copy(prompt)) ? 'Prompt visual do bloco copiado. Confira a imagem gerada antes de anexá-la.' : 'Não consegui copiar automaticamente.', false); },
+    reviewillustration: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)];
+      if (!b) return;
+      const reviewer = String(b.illustration.reviewedBy || '').trim();
+      if (!reviewer) { toast('Informe o nome de quem revisou a ilustração.', true); return; }
+      if (!b.svg && !b.image && !C.previewIllustration(b, S.draft)) { toast('Este bloco ainda não tem uma representação visual para revisar.', true); return; }
+      b.illustration.reviewed = true;
+      b.illustration.reviewedAt = new Date().toISOString();
+      b.illustration.reviewHash = C.hashIllustrationReview(b);
+      S.dirty = true; scheduleAutosave(); render();
+      toast('Revisão da ilustração registrada. Ela será invalidada se o conteúdo, a figura ou a composição mudar.', false);
+    },
+    clearillustrationreview: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)];
+      if (!b) return;
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render();
+    },
     rminfoart: () => { S.draft.poster.infographicArt = ''; S.draft.poster.infographicArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
@@ -2345,7 +2401,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       else scheduleAutosave();
       const rs = $('#revisao-estado'); if (rs) { const e = C.estadoRevisao(S.draft); rs.textContent = e.texto; rs.className = 'pill ' + (e.validado ? 'ok' : 'warn'); }
       if (S.tab === 'poster' && S.draft.poster) { const pv = $('#posterPreview'); if (pv) pv.innerHTML = (S.draft.poster.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(S.draft) + '</div>' : '') + C.renderPoster(S.draft.poster, S.draft.author, S.draft.epistemicType); }
-      if (/^blocks\.\d+\.illustration\./.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled') render();
+      if (/^blocks\.\d+\.(?:type|title|content|svg|image\.alt|illustration\.)/.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled') render();
     }
   });
   /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) e radiogroups ---------- */
