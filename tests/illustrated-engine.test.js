@@ -268,6 +268,7 @@ test('gráfico de barras escapa rótulos e não infere valores ausentes', () => 
 test('gráfico de barras recusa categorias repetidas, valores negativos e excesso de categorias', () => {
   assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\\nmaçã: 7' }), '');
   assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: -4\\nBanana: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\\nBanana: -7\\nPera: 2' }), '', 'não pode descartar silenciosamente uma categoria negativa');
   assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'A: 1\\nB: 2\\nC: 3\\nD: 4\\nE: 5\\nF: 6\\nG: 7\\nH: 8\\nI: 9' }), '');
 });
 
