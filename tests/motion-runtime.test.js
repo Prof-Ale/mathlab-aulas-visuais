@@ -11,7 +11,7 @@ function mockCanvas() {
     save(){},restore(){},setTransform(){},fillRect(...a){calls.push(["fillRect",...a]);},
     fillText(...a){calls.push(["fillText",...a]);},measureText(t){return {width:String(t).length*12};},
     beginPath(){},moveTo(){},lineTo(){},stroke(){},fill(){},arc(){},rect(){},clip(){},
-    setLineDash(){},strokeRect(){},closePath(){},
+    setLineDash(...a){calls.push(['setLineDash',...a]);},strokeRect(){},closePath(){},
     fillStyle:"",strokeStyle:"",lineWidth:1,font:"",textAlign:"left",textBaseline:"middle"
   };
   return {width:0,height:0,calls,getContext(){return ctx;}};
