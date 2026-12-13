@@ -16,72 +16,135 @@
   function validateProject(p) {
     const errors = [];
     const add = (path, message) => errors.push(path + ': ' + message);
-    if (!isObject(p)) return { valid: false, errors: ['$: deve ser um objeto.'] };
-    if (p.contractVersion !== CONTRACT_VERSION) add('$.contractVersion', 'versão incompatível; esperado 0.1.0.');
-    if (!nonEmpty(p.projectId) || !/^[a-z0-9][a-z0-9._-]*$/.test(p.projectId)) add('$.projectId', 'identificador inválido.');
-    const m = p.metadata;
-    if (!isObject(m)) add('$.metadata', 'deve ser um objeto.');
-    else {
-      ['title', 'author', 'description'].forEach(k => { if (!nonEmpty(m[k])) add('$.metadata.' + k, 'deve ser texto não vazio.'); });
-      if (m.language !== 'pt-BR') add('$.metadata.language', 'deve ser pt-BR.');
-      if (typeof m.projectVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.projectVersion)) add('$.metadata.projectVersion', 'versão inválida.');
+    const obj = (v, path, required, allowed) => {
+      if (!isObject(v)) { add(path, 'deve ser um objeto.'); return false; }
+      for (const key of required) if (!Object.prototype.hasOwnProperty.call(v,key)) add(path+'.'+key,'campo obrigatório ausente.');
+      for (const key of Object.keys(v)) if (!allowed.includes(key)) add(path+'.'+key,'propriedade não permitida pelo contrato 0.1.0.');
+      return true;
+    };
+    const str = (v, path, min=1) => { if (typeof v !== 'string' || v.length < min) add(path,'deve ser texto com comprimento mínimo '+min+'.'); };
+    const arr = (v, path, itemCheck) => {
+      if (!Array.isArray(v)) { add(path,'deve ser uma lista.'); return false; }
+      v.forEach((item,i)=>itemCheck(item,path+'['+i+']')); return true;
+    };
+    const validDate = (v) => {
+      if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+      const [y,m,d]=v.split('-').map(Number), dt=new Date(Date.UTC(y,m-1,d));
+      return dt.getUTCFullYear()===y && dt.getUTCMonth()===m-1 && dt.getUTCDate()===d;
+    };
+    const validDateTime = (v) => {
+      if (typeof v !== 'string') return false;
+      const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(v);
+      if(!m)return false;
+      const [y,mo,d,h,mi,s]=m.slice(1,7).map(Number);
+      const dt=new Date(Date.UTC(y,mo-1,d));
+      if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d||h>23||mi>59||s>59)return false;
+      if(m[8]!=="Z"){const oh=Number(m[8].slice(1,3)),om=Number(m[8].slice(4,6));if(oh>23||om>59)return false;}
+      return Number.isFinite(Date.parse(v));
+    };
+    const validUri = (v, absolute) => {
+      if(typeof v!=="string"||/\s/.test(v)||/%(?![0-9A-Fa-f]{2})/.test(v))return false;
+      try { if(absolute&&!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(v))return false; new URL(v,absolute?undefined:'https://mathlab.invalid/base/'); return true; } catch(_){return false;}
+    };
+    const rootAllowed=['contractVersion','projectId','metadata','learning','content','film','scenes','assets','accessibility','validation'];
+    if (!obj(p,'$',rootAllowed,rootAllowed)) return {valid:false,errors};
+    if (p.contractVersion !== CONTRACT_VERSION) add('$.contractVersion','versão incompatível; esperado 0.1.0.');
+    str(p.projectId,'$.projectId');
+    if(typeof p.projectId==='string'&&!/^[a-z0-9][a-z0-9._-]*$/.test(p.projectId))add('$.projectId','identificador inválido.');
+
+    const metadataAllowed=['title','language','author','projectVersion','description','createdAt'];
+    if(obj(p.metadata,'$.metadata',['title','language','author','projectVersion','description'],metadataAllowed)){
+      ['title','author','description'].forEach(k=>str(p.metadata[k],'$.metadata.'+k));
+      if(p.metadata.language!=='pt-BR')add('$.metadata.language','deve ser pt-BR.');
+      if(typeof p.metadata.projectVersion!=='string'||!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(p.metadata.projectVersion))add('$.metadata.projectVersion','versão inválida.');
+      if(p.metadata.createdAt!==undefined&&!validDateTime(p.metadata.createdAt))add('$.metadata.createdAt','formato date-time inválido.');
     }
-    const l = p.learning;
-    if (!isObject(l)) add('$.learning', 'deve ser um objeto.');
-    else {
-      ['stage', 'audience', 'objective'].forEach(k => { if (!nonEmpty(l[k])) add('$.learning.' + k, 'deve ser texto não vazio.'); });
-      if (!Array.isArray(l.priorKnowledge) || l.priorKnowledge.some(x => !nonEmpty(x))) add('$.learning.priorKnowledge', 'deve ser lista de textos.');
+    const learningAllowed=['stage','audience','objective','priorKnowledge'];
+    if(obj(p.learning,'$.learning',learningAllowed,learningAllowed)){
+      ['stage','audience','objective'].forEach(k=>str(p.learning[k],'$.learning.'+k));
+      arr(p.learning.priorKnowledge,'$.learning.priorKnowledge',(x,path)=>str(x,path));
     }
-    const c = p.content;
-    if (!isObject(c)) add('$.content', 'deve ser um objeto.');
-    else {
-      if (!nonEmpty(c.domain)) add('$.content.domain', 'deve ser texto não vazio.');
-      if (!Array.isArray(c.concepts) || !c.concepts.length || c.concepts.some(x => !nonEmpty(x))) add('$.content.concepts', 'deve conter ao menos um conceito textual.');
-      ['definitions', 'formulas', 'sources'].forEach(k => { if (c[k] !== undefined && !Array.isArray(c[k])) add('$.content.' + k, 'deve ser uma lista.'); });
-    }
-    const f = p.film;
-    if (!isObject(f)) add('$.film', 'deve ser um objeto.');
-    else {
-      ['width', 'height'].forEach(k => { if (!Number.isInteger(f[k]) || f[k] <= 0) add('$.film.' + k, 'deve ser inteiro positivo.'); });
-      if (!validTime(f.fps) || f.fps <= 0 || f.fps > 120) add('$.film.fps', 'deve estar entre 0 e 120.');
-      if (!validTime(f.duration) || f.duration <= 0) add('$.film.duration', 'deve ser positiva.');
-    }
-    if (!Array.isArray(p.scenes) || !p.scenes.length) add('$.scenes', 'deve conter ao menos uma cena.');
-    else {
-      const ids = new Set();
-      p.scenes.forEach((s, i) => {
-        const path = '$.scenes[' + i + ']';
-        if (!isObject(s)) { add(path, 'deve ser um objeto.'); return; }
-        if (!nonEmpty(s.id)) add(path + '.id', 'deve ser texto não vazio.');
-        else if (ids.has(s.id)) add(path + '.id', 'identificador duplicado.');
-        else ids.add(s.id);
-        if (!validTime(s.start) || s.start < 0) add(path + '.start', 'deve ser tempo não negativo.');
-        if (!validTime(s.end) || !validTime(s.start) || s.end <= s.start) add(path + '.end', 'deve ser maior que start.');
-        if (isObject(f) && validTime(f.duration) && validTime(s.end) && s.end > f.duration) add(path + '.end', 'ultrapassa a duração do filme.');
-        if (!nonEmpty(s.pedagogicalPurpose)) add(path + '.pedagogicalPurpose', 'deve ser texto não vazio.');
-        if (!Array.isArray(s.content) || s.content.some(x => !nonEmpty(x))) add(path + '.content', 'deve ser lista de textos.');
-        if (!isObject(s.visual) || !nonEmpty(s.visual.description)) add(path + '.visual.description', 'deve ser texto não vazio.');
-        if (!nonEmpty(s.textEquivalent)) add(path + '.textEquivalent', 'equivalente textual obrigatório.');
-        if (s.data !== undefined && !isObject(s.data)) add(path + '.data', 'deve ser objeto.');
+    const contentAllowed=['domain','concepts','definitions','formulas','sources'];
+    if(obj(p.content,'$.content',['domain','concepts','sources'],contentAllowed)){
+      str(p.content.domain,'$.content.domain');
+      arr(p.content.concepts,'$.content.concepts',(x,path)=>str(x,path));
+      if(Array.isArray(p.content.concepts)&&p.content.concepts.length===0)add('$.content.concepts','deve conter ao menos um conceito.');
+      if(p.content.definitions!==undefined)arr(p.content.definitions,'$.content.definitions',(x,path)=>{
+        if(obj(x,path,['term','meaning'],['term','meaning'])){str(x.term,path+'.term');str(x.meaning,path+'.meaning');}
+      });
+      if(p.content.formulas!==undefined)arr(p.content.formulas,'$.content.formulas',(x,path)=>{
+        if(obj(x,path,['expression','meaning'],['expression','meaning'])){str(x.expression,path+'.expression');str(x.meaning,path+'.meaning');}
+      });
+      arr(p.content.sources,'$.content.sources',(x,path)=>{
+        if(obj(x,path,['title','uri'],['title','uri','accessedAt'])){
+          str(x.title,path+'.title');
+          if(!validUri(x.uri,true))add(path+'.uri','deve ser URI absoluta válida.');
+          if(x.accessedAt!==undefined&&!validDate(x.accessedAt))add(path+'.accessedAt','formato date inválido.');
+        }
       });
     }
-    if (!Array.isArray(p.assets)) add('$.assets', 'deve ser uma lista.');
-    else p.assets.forEach((a, i) => {
-      if (!isObject(a)) { add('$.assets[' + i + ']', 'deve ser objeto.'); return; }
-      ['id', 'license', 'description'].forEach(k => { if (!nonEmpty(a[k])) add('$.assets[' + i + '].' + k, 'deve ser texto não vazio.'); });
-      if (!['image', 'audio', 'video', 'font', 'data', 'other'].includes(a.kind)) add('$.assets[' + i + '].kind', 'tipo inválido.');
-      if (!nonEmpty(a.uri)) add('$.assets[' + i + '].uri', 'URI obrigatória.');
+    const filmAllowed=['width','height','fps','duration'];
+    if(obj(p.film,'$.film',filmAllowed,filmAllowed)){
+      if(!Number.isInteger(p.film.width)||p.film.width<1||p.film.width>7680)add('$.film.width','deve ser inteiro entre 1 e 7680.');
+      if(!Number.isInteger(p.film.height)||p.film.height<1||p.film.height>4320)add('$.film.height','deve ser inteiro entre 1 e 4320.');
+      if(!validTime(p.film.fps)||p.film.fps<=0||p.film.fps>120)add('$.film.fps','deve ser maior que zero e no máximo 120.');
+      if(!validTime(p.film.duration)||p.film.duration<=0)add('$.film.duration','deve ser positiva.');
+    }
+    const sceneAllowed=['id','start','end','pedagogicalPurpose','content','visual','textEquivalent','data'];
+    arr(p.scenes,'$.scenes',(s,path)=>{
+      if(!obj(s,path,['id','start','end','pedagogicalPurpose','content','visual','textEquivalent'],sceneAllowed))return;
+      str(s.id,path+'.id'); if(!validTime(s.start)||s.start<0)add(path+'.start','deve ser número maior ou igual a zero.');
+      if(!validTime(s.end)||s.end<=0)add(path+'.end','deve ser número positivo.');
+      if(validTime(s.start)&&validTime(s.end)&&s.end<=s.start)add(path+'.end','deve ser maior que start.');
+      if(isObject(p.film)&&validTime(p.film.duration)&&validTime(s.end)&&s.end>p.film.duration)add(path+'.end','ultrapassa a duração do filme.');
+      str(s.pedagogicalPurpose,path+'.pedagogicalPurpose');
+      arr(s.content,path+'.content',(x,pth)=>str(x,pth));
+      if(obj(s.visual,path+'.visual',['description'],['description','motion','emphasis'])){
+        str(s.visual.description,path+'.visual.description');
+        if(s.visual.motion!==undefined&&typeof s.visual.motion!=='string')add(path+'.visual.motion','deve ser texto.');
+        if(s.visual.emphasis!==undefined)arr(s.visual.emphasis,path+'.visual.emphasis',(x,pth)=>str(x,pth));
+      }
+      str(s.textEquivalent,path+'.textEquivalent');
+      if(s.data!==undefined&&!isObject(s.data))add(path+'.data','deve ser objeto.');
     });
-    const a = p.accessibility;
-    if (!isObject(a)) add('$.accessibility', 'deve ser um objeto.');
-    else ['essentialInformationHasTextEquivalent', 'colorNotSoleCarrier', 'audioNotRequired'].forEach(k => { if (a[k] !== true) add('$.accessibility.' + k, 'deve ser true.'); });
-    const v = p.validation;
-    if (!isObject(v)) add('$.validation', 'deve ser um objeto.');
-    else {
-      if (!['draft', 'validating', 'approved', 'rejected', 'needs-review'].includes(v.status)) add('$.validation.status', 'estado inválido.');
-      if (!Array.isArray(v.checks)) add('$.validation.checks', 'deve ser uma lista.');
-      if (!Array.isArray(v.limitations) || v.limitations.some(x => !nonEmpty(x))) add('$.validation.limitations', 'deve ser lista de textos.');
-      if (v.status === 'approved' && Array.isArray(v.checks) && v.checks.some(x => x.status === 'failed' || x.status === 'not-run')) add('$.validation.status', 'projeto aprovado contém verificações pendentes ou reprovadas.');
+    if(Array.isArray(p.scenes)){
+      const ids=new Set();p.scenes.forEach((s,i)=>{if(isObject(s)&&typeof s.id==='string'){if(ids.has(s.id))add('$.scenes['+i+'].id','identificador duplicado.');ids.add(s.id);}});
+    }
+    const assetAllowed=['id','kind','uri','license','description','source'];
+    arr(p.assets,'$.assets',(a,path)=>{
+      if(obj(a,path,['id','kind','uri','license','description'],assetAllowed)){
+        ['id','license','description'].forEach(k=>str(a[k],path+'.'+k));
+        if(!['image','audio','video','font','data','other'].includes(a.kind))add(path+'.kind','tipo inválido.');
+        if(!validUri(a.uri,false))add(path+'.uri','deve ser URI-reference válida.');
+        if(a.source!==undefined&&typeof a.source!=='string')add(path+'.source','deve ser texto.');
+      }
+    });
+    const accessAllowed=['essentialInformationHasTextEquivalent','colorNotSoleCarrier','audioNotRequired','keyboardReviewRequired','notes'];
+    if(obj(p.accessibility,'$.accessibility',['essentialInformationHasTextEquivalent','colorNotSoleCarrier','audioNotRequired','keyboardReviewRequired'],accessAllowed)){
+      ['essentialInformationHasTextEquivalent','colorNotSoleCarrier','audioNotRequired'].forEach(k=>{if(p.accessibility[k]!==true)add('$.accessibility.'+k,'deve ser true.');});
+      if(typeof p.accessibility.keyboardReviewRequired!=='boolean')add('$.accessibility.keyboardReviewRequired','deve ser booleano.');
+      if(p.accessibility.notes!==undefined)arr(p.accessibility.notes,'$.accessibility.notes',(x,path)=>str(x,path));
+    }
+    const validationAllowed=['status','checks','limitations','reviewedAt','reviewer'];
+    if(obj(p.validation,'$.validation',['status','checks','limitations'],validationAllowed)){
+      if(!['draft','validating','approved','rejected','needs-review'].includes(p.validation.status))add('$.validation.status','estado inválido.');
+      arr(p.validation.checks,'$.validation.checks',(x,path)=>{
+        if(obj(x,path,['name','status','evidence'],['name','status','evidence','tool'])){
+          str(x.name,path+'.name');
+          if(!['passed','failed','not-run','not-applicable'].includes(x.status))add(path+'.status','estado de verificação inválido.');
+          if(typeof x.evidence!=='string')add(path+'.evidence','deve ser texto.');
+          if(x.tool!==undefined&&typeof x.tool!=='string')add(path+'.tool','deve ser texto.');
+        }
+      });
+      arr(p.validation.limitations,'$.validation.limitations',(x,path)=>str(x,path));
+      if(p.validation.reviewedAt!==undefined&&!validDateTime(p.validation.reviewedAt))add('$.validation.reviewedAt','formato date-time inválido.');
+      if(p.validation.reviewer!==undefined&&typeof p.validation.reviewer!=='string')add('$.validation.reviewer','deve ser texto.');
+      if(p.validation.status==='approved'){
+        if(!Array.isArray(p.validation.checks)||p.validation.checks.length===0)add('$.validation.checks','approved exige ao menos uma verificação registrada.');
+        else p.validation.checks.forEach((x,i)=>{if(isObject(x)){if(!['passed','not-applicable'].includes(x.status))add('$.validation.checks['+i+'].status','approved exige passed ou not-applicable.');if(x.status==='passed'&&!nonEmpty(x.evidence))add('$.validation.checks['+i+'].evidence','verificação aprovada exige evidência.');}});
+        if(!nonEmpty(p.validation.reviewer))add('$.validation.reviewer','approved exige responsável pela revisão.');
+        if(!validDateTime(p.validation.reviewedAt))add('$.validation.reviewedAt','approved exige data de revisão válida.');
+      }
     }
     return { valid: errors.length === 0, errors };
   }
