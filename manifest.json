@@ -34,6 +34,7 @@
     "js/livro.js",
     "js/video.js",
     "js/motion.js",
+    "js/mrd.js",
     "vendor/mathlab-motion-lab/0.1.0/core/labels.js",
     "vendor/mathlab-motion-lab/0.1.0/core/geometry.js",
     "vendor/mathlab-motion-lab/0.1.0/core/time.js",
