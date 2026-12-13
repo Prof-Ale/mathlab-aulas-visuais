@@ -2143,6 +2143,27 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     copycover: async () => { toast((await copy(C.buildCoverPrompt(S.draft))) ? 'Prompt da capa copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setcoverart: (el) => anexarArte(el, 'coverArt', 'coverArtAlt', 'Ilustração da capa sobre '),
     setinfoart: (el) => anexarArte(el, 'infographicArt', 'infographicArtAlt', 'Infográfico ilustrado sobre '),
+    setblockimage: (el) => anexarImagemBloco(el, Number(el.dataset.i)),
+    rmblockimage: (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; if (!b) return; b.image = null; b.illustration.reviewed = false; b.illustration.reviewHash = ''; S.dirty = true; scheduleAutosave(); render(); },
+    copyblockvisual: async (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; const prompt = C.buildIllustrationPrompt(b, S.draft); if (!prompt) { toast('Adicione conteúdo ao bloco antes de preparar o prompt.', true); return; } toast((await copy(prompt)) ? 'Prompt visual do bloco copiado. Confira a imagem gerada antes de anexá-la.' : 'Não consegui copiar automaticamente.', false); },
+    reviewillustration: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)];
+      if (!b) return;
+      const reviewer = String(b.illustration.reviewedBy || '').trim();
+      if (!reviewer) { toast('Informe o nome de quem revisou a ilustração.', true); return; }
+      if (!b.svg && !b.image && !C.previewIllustration(b, S.draft)) { toast('Este bloco ainda não tem uma representação visual para revisar.', true); return; }
+      b.illustration.reviewed = true;
+      b.illustration.reviewedAt = new Date().toISOString();
+      b.illustration.reviewHash = C.hashIllustrationReview(b);
+      S.dirty = true; scheduleAutosave(); render();
+      toast('Revisão da ilustração registrada. Ela será invalidada se o conteúdo, a figura ou a composição mudar.', false);
+    },
+    clearillustrationreview: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)];
+      if (!b) return;
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render();
+    },
     rminfoart: () => { S.draft.poster.infographicArt = ''; S.draft.poster.infographicArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
