@@ -275,3 +275,7 @@ A Biblioteca MRD permanece privada. A importação aceita somente o export contr
 Documentação:
 - [Integração Motion Lab](docs/INTEGRACAO_MOTION_LAB.md)
 - [Integração Biblioteca MRD](docs/INTEGRACAO_MRD_MOTION_LAB.md)
+
+## MathLab Illustrated Engine
+
+Ilustrações vetoriais locais e acessíveis com reconhecimento conservador de padrões em Matemática, Física, Química, Biologia e História. Consulte `docs/ILLUSTRATED_ENGINE_v1.0.md`.

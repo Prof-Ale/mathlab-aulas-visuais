@@ -66,13 +66,21 @@
   ],
   "capacidades": {
     "ilustracaoPedagogica": {
-      "versao": "1.0.0",
+      "versao": "1.1.0",
       "arquivo": "js/illustrated-engine.js",
       "testes": [
         "tests/illustrated-engine.test.js"
       ],
       "documentacao": "docs/ILLUSTRATED_ENGINE_v1.0.md",
-      "modo": "offline e determinístico"
+      "modo": "offline e determinístico",
+      "representacoes": [
+        "matematica",
+        "historia_linha_do_tempo",
+        "quimica_h2o",
+        "biologia_celulas",
+        "fisica_vetores",
+        "fisica_pendulo"
+      ]
     }
   }
 }

@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.0.0
+/* MathLab Illustrated Engine v1.1.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
+  let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -17,7 +18,7 @@
     .map((x) => Number(x.replace(',', '.').replace('−', '-'))).filter(Number.isFinite);
 
   function svgFrame(title, desc, body, viewBox) {
-    const id = 'mlie-' + plain(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    const id = 'mlie-' + plain(title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18) + '-' + (++svgSequence);
     return '<svg xmlns="' + NS + '" viewBox="' + (viewBox || '0 0 640 260') + '" role="img" aria-labelledby="' + id + '-title ' + id + '-desc">' +
       '<title id="' + id + '-title">' + esc(title) + '</title><desc id="' + id + '-desc">' + esc(desc) + '</desc>' +
       '<rect x="8" y="8" width="624" height="244" rx="18" fill="#fffefb" stroke="#0D2B5B" stroke-width="3"/>' + body + '</svg>';
@@ -39,8 +40,11 @@
   }
 
   function numberLineSvg(values) {
-    let vals = Array.from(new Set(values)).filter((v) => Number.isInteger(v) && v >= -10 && v <= 10).sort((a,b)=>a-b);
-    if (vals.length < 2 || vals.length > 9) vals = [-3,-2,-1,0,1,2,3];
+    const raw = Array.from(new Set(values)).filter(Number.isFinite);
+    if (raw.length && (raw.length > 9 || raw.some((v) => !Number.isInteger(v) || v < -10 || v > 10))) return '';
+    let vals = raw.sort((a,b)=>a-b);
+    if (!vals.length) vals = [-3,-2,-1,0,1,2,3];
+    if (vals.length < 2) return '';
     const min = Math.min(vals[0], 0), max = Math.max(vals[vals.length - 1], 0);
     const span = Math.max(1, max - min), x0 = 72, width = 496, y = 132;
     const x = (v) => x0 + ((v - min) / span) * width;
@@ -81,12 +85,91 @@
     return svgFrame('Figura geométrica: ' + kind, 'Representação esquemática de ' + kind + '.', shape);
   }
 
+  function timelineSvg(years) {
+    const vals = Array.from(new Set(years)).filter((v) => Number.isInteger(v) && v >= 1000 && v <= 2100).sort((a,b)=>a-b);
+    if (vals.length < 2 || vals.length > 5) return '';
+    const left = 90, width = 460, y = 132;
+    const min = vals[0], max = vals[vals.length-1] || min+1;
+    const positions = vals.map((v) => left + ((v-min)/(max-min || 1))*width);
+    const marks = vals.map((v,i) => '<circle cx="' + positions[i] + '" cy="' + y + '" r="9" fill="#F7B500" stroke="#0D2B5B" stroke-width="3"/>' +
+      '<line x1="' + positions[i] + '" y1="' + (y+10) + '" x2="' + positions[i] + '" y2="' + (y+32) + '" stroke="#0D2B5B" stroke-width="2"/>' +
+      '<text x="' + positions[i] + '" y="' + (y+57) + '" text-anchor="middle" font-size="17" fill="#1E5FC8">' + v + '</text>').join('');
+    const body = '<text x="320" y="48" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Linha do tempo</text>' +
+      '<line x1="' + left + '" y1="' + y + '" x2="' + (left+width) + '" y2="' + y + '" stroke="#0D2B5B" stroke-width="4"/>' + marks +
+      '<text x="320" y="222" text-anchor="middle" font-size="14" fill="#334155">Marcos cronológicos mencionados no material.</text>';
+    return svgFrame('Linha do tempo', 'Eixo cronológico com os anos ' + vals.join(', ') + '.', body);
+  }
+
+  function waterMoleculeSvg() {
+    const body = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Molécula de água · H₂O</text>' +
+      '<line x1="275" y1="130" x2="215" y2="90" stroke="#0D2B5B" stroke-width="9" stroke-linecap="round"/>' +
+      '<line x1="365" y1="130" x2="425" y2="90" stroke="#0D2B5B" stroke-width="9" stroke-linecap="round"/>' +
+      '<circle cx="320" cy="150" r="48" fill="#F7B500" stroke="#0D2B5B" stroke-width="4"/>' +
+      '<circle cx="205" cy="82" r="31" fill="#9DD7F3" stroke="#0D2B5B" stroke-width="4"/>' +
+      '<circle cx="435" cy="82" r="31" fill="#9DD7F3" stroke="#0D2B5B" stroke-width="4"/>' +
+      '<text x="320" y="159" text-anchor="middle" font-size="27" font-weight="700" fill="#0D2B5B">O</text>' +
+      '<text x="205" y="91" text-anchor="middle" font-size="23" font-weight="700" fill="#0D2B5B">H</text>' +
+      '<text x="435" y="91" text-anchor="middle" font-size="23" font-weight="700" fill="#0D2B5B">H</text>' +
+      '<text x="320" y="225" text-anchor="middle" font-size="14" fill="#334155">1 átomo de oxigênio e 2 de hidrogênio.</text>';
+    return svgFrame('Molécula de água H2O', 'Modelo esquemático da molécula H2O: um átomo de oxigênio ligado a dois átomos de hidrogênio.', body);
+  }
+
+  function cellSvg(kind) {
+    const plant = kind === 'vegetal';
+    const outer = plant
+      ? '<rect x="115" y="62" width="410" height="145" rx="24" fill="#E8F4D7" stroke="#2E7D32" stroke-width="8"/><rect x="128" y="74" width="384" height="121" rx="18" fill="#F8F3E6" stroke="#0D2B5B" stroke-width="3"/>'
+      : '<ellipse cx="320" cy="135" rx="215" ry="82" fill="#F8E7D7" stroke="#0D2B5B" stroke-width="5"/>';
+    const chloroplasts = plant
+      ? '<ellipse cx="205" cy="105" rx="24" ry="10" fill="#7CB342" stroke="#2E7D32" stroke-width="3"/><ellipse cx="435" cy="166" rx="24" ry="10" fill="#7CB342" stroke="#2E7D32" stroke-width="3"/>'
+      : '';
+    const body = '<text x="320" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Célula ' + (plant ? 'vegetal' : 'animal') + '</text>' +
+      outer + '<circle cx="320" cy="132" r="34" fill="#B9A2D8" stroke="#6A1B9A" stroke-width="3"/>' +
+      '<circle cx="320" cy="132" r="11" fill="#6A1B9A"/>' + chloroplasts +
+      '<text x="320" y="235" text-anchor="middle" font-size="14" fill="#334155">' + (plant ? 'Parede celular, membrana, núcleo e cloroplastos (esquema).' : 'Membrana, citoplasma e núcleo (esquema).') + '</text>';
+    return svgFrame('Célula ' + kind, 'Representação esquemática de uma célula ' + kind + '.', body);
+  }
+
+  function vectorSvg(xv, yv) {
+    if (![xv,yv].every(Number.isFinite) || Math.abs(xv)>10 || Math.abs(yv)>10) return '';
+    const ox=320, oy=150, scale=10, ex=ox+xv*scale, ey=oy-yv*scale;
+    const body = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Vetor no plano cartesiano</text>' +
+      '<line x1="95" y1="' + oy + '" x2="545" y2="' + oy + '" stroke="#0D2B5B" stroke-width="2"/>' +
+      '<line x1="' + ox + '" y1="220" x2="' + ox + '" y2="60" stroke="#0D2B5B" stroke-width="2"/>' +
+      '<line x1="' + ox + '" y1="' + oy + '" x2="' + ex + '" y2="' + ey + '" stroke="#C62828" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M ' + (ex-12) + ' ' + (ey+2) + ' L ' + ex + ' ' + ey + ' L ' + (ex-3) + ' ' + (ey+14) + '" fill="none" stroke="#C62828" stroke-width="4"/>' +
+      '<circle cx="' + ex + '" cy="' + ey + '" r="6" fill="#C62828"/>' +
+      '<text x="400" y="230" text-anchor="middle" font-size="18" font-weight="700" fill="#1E5FC8">v = (' + xv + ', ' + yv + ')</text>';
+    return svgFrame('Vetor (' + xv + ', ' + yv + ')', 'Vetor com componentes x igual a ' + xv + ' e y igual a ' + yv + '.', body);
+  }
+
+  function pendulumSvg() {
+    const body = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Pêndulo simples</text>' +
+      '<path d="M 185 82 Q 320 25 455 82" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="6 6"/>' +
+      '<circle cx="320" cy="75" r="8" fill="#0D2B5B"/>' +
+      '<line x1="320" y1="75" x2="410" y2="190" stroke="#0D2B5B" stroke-width="4"/>' +
+      '<circle cx="410" cy="190" r="25" fill="#F7B500" stroke="#0D2B5B" stroke-width="4"/>' +
+      '<path d="M 260 190 A 100 100 0 0 0 410 190" fill="none" stroke="#1E5FC8" stroke-width="3" stroke-dasharray="7 5"/>' +
+      '<text x="320" y="232" text-anchor="middle" font-size="14" fill="#334155">Modelo esquemático de oscilação.</text>';
+    return svgFrame('Pêndulo simples', 'Pêndulo idealizado com ponto de suspensão, fio e massa oscilante.', body);
+  }
+
   function infer(input) {
     const title = String(input && input.title || '');
     const content = String(input && input.content || '');
     const topic = String(input && input.topic || '');
     const text = plain([title, content, topic].join(' '));
     const nums = numberTokens([title, content].join(' '));
+    const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
+    if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
+    if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
+    if (/celula vegetal/.test(text) && /celula animal/.test(text)) return { kind: 'none', confidence: 'none', evidence: 'comparação entre tipos celulares exige duas representações coordenadas', values: [] };
+    if (/celula vegetal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como vegetal', values: ['vegetal'] };
+    if (/celula animal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como animal', values: ['animal'] };
+    if (/pendulo simples/.test(text)) return { kind: 'pendulum', confidence: 'high', evidence: 'modelo de pêndulo simples explicitamente nomeado', values: [] };
+    if (/linha do tempo|cronologia/.test(text)) {
+      const years = (String(input && input.content || '').match(/\b(?:1[0-9]{3}|20[0-9]{2})\b/g) || []).map(Number);
+      return years.length >= 2 ? { kind: 'timeline', confidence: 'high', evidence: 'dois ou mais anos explícitos em contexto cronológico', values: years } : { kind: 'none', confidence: 'none', evidence: 'linha do tempo sem dois anos explícitos', values: [] };
+    }
     if (/fracoes?|numerador|denominador|parte(s)? do inteiro|numero racional/.test(text)) {
       let n = null, d = null;
       for (const token of [String(input && input.title || ''), content]) {
@@ -115,6 +198,11 @@
     if (spec.kind === 'fraction') return spec.values && spec.values.every((v) => Number.isInteger(v)) ? fractionSvg(spec.values[0], spec.values[1]) : '';
     if (spec.kind === 'number-line') return numberLineSvg(spec.values || []);
     if (spec.kind === 'proportion') return proportionSvg(spec.values || []);
+    if (spec.kind === 'timeline') return timelineSvg(spec.values || []);
+    if (spec.kind === 'water-molecule') return waterMoleculeSvg();
+    if (spec.kind === 'cell') return cellSvg(spec.values && spec.values[0]);
+    if (spec.kind === 'vector') return vectorSvg(Number(spec.values[0]), Number(spec.values[1]));
+    if (spec.kind === 'pendulum') return pendulumSvg();
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);
     return '';
   }

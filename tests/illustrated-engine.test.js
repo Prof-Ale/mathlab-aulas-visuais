@@ -57,8 +57,46 @@ test('renderizador editorial integra SVG automático apenas no estilo Caderno', 
 });
 
 test('reta numérica limita a escala para entradas fora do intervalo suportado', () => {
-  const svg = I.render({ kind: 'number-line', values: [-1000000, 0, 1000000] });
-  assert.ok(svg.length < 10000);
-  assert.match(svg, /-3/);
-  assert.match(svg, /3/);
+  assert.equal(I.render({ kind: 'number-line', values: [-1000000, 0, 1000000] }), '');
+  assert.equal(I.render({ kind: 'number-line', values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }), '');
+});
+
+test('gera linha do tempo somente com dois ou mais anos explícitos', () => {
+  const svg = I.illustrateBlock({ title: 'Linha do tempo', content: 'Linha do tempo: 1500, 1822 e 1889.' });
+  assert.match(svg, /1500/);
+  assert.match(svg, /1822/);
+  assert.match(svg, /1889/);
+  assert.equal(I.illustrateBlock({ title: 'Cronologia', content: 'Organize os acontecimentos em ordem.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Linha do tempo', content: 'Linha do tempo: 1000, 1200, 1400, 1600, 1800 e 2000.' }), '');
+});
+
+test('representa molécula de água apenas com fórmula H2O explícita', () => {
+  const svg = I.illustrateBlock({ title: 'Água', content: 'A fórmula molecular da água é H2O.' });
+  assert.match(svg, /Molécula de água/);
+  assert.match(svg, /oxigênio/);
+  assert.equal(I.illustrateBlock({ title: 'Misturas', content: 'Água e óleo formam uma mistura.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Peróxido', content: 'A fórmula do peróxido é H2O2.' }), '');
+});
+
+test('distingue célula vegetal e animal, sem inferir tipo celular genérico', () => {
+  const vegetal = I.illustrateBlock({ title: 'Célula vegetal', content: 'Observe a célula vegetal.' });
+  const animal = I.illustrateBlock({ title: 'Célula animal', content: 'Observe a célula animal.' });
+  assert.match(vegetal, /cloroplastos/);
+  assert.match(vegetal, /Parede celular/);
+  assert.doesNotMatch(animal, /cloroplastos/);
+  assert.equal(I.illustrateBlock({ title: 'Células', content: 'As células formam tecidos.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Comparação celular', content: 'Compare célula vegetal e célula animal.' }), '');
+});
+
+test('representa vetor somente quando as duas componentes estão explícitas', () => {
+  const svg = I.illustrateBlock({ title: 'Vetores', content: 'Considere o vetor (3, 4) no plano cartesiano.' });
+  assert.match(svg, /v = \(3, 4\)/);
+  assert.match(svg, /line/);
+  assert.equal(I.illustrateBlock({ title: 'Vetores', content: 'Um vetor possui módulo e direção.' }), '');
+});
+
+test('gera esquema de pêndulo quando o modelo físico é nomeado', () => {
+  const svg = I.illustrateBlock({ title: 'Pêndulo simples', content: 'Analise o movimento de um pêndulo simples.' });
+  assert.match(svg, /Pêndulo simples/);
+  assert.match(svg, /oscilação/);
 });
