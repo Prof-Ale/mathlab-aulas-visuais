@@ -1615,6 +1615,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     const material=result.material;
     material.meta=material.meta||{};
     material.meta.motionLab=Object.assign({},material.meta.motionLab,{renderStatus:m.runtime?'previewed':'not-rendered'});
+    if(m.runtime) material.limitations=(material.limitations||[]).filter(x=>!/não executa nem renderiza a animação/i.test(x));
     const selected=motionSelectedMrd();
     if(selected){
       const section=selected.sec;
