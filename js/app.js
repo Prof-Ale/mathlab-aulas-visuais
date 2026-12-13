@@ -92,7 +92,7 @@
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.schema !== 'mathlab.biblioteca-export/1' || !Array.isArray(data.obras)) return fail('Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.');
     if (Object.keys(data).some(k=>!allowedTop.has(k))) return fail('O arquivo contém campos não autorizados no nível principal.');
     const serialized=JSON.stringify(data);
-    if(/drive\\.google\\.com|ID Drive\\s+[A-Za-z0-9_-]{20,}/i.test(serialized)) return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
+    if(/drive\.google\.com|ID Drive\s+[A-Za-z0-9_-]{20,}/i.test(serialized)) return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
     for (const obra of data.obras) {
       if (!obra || typeof obra !== 'object' || Array.isArray(obra) || Object.keys(obra).some(k=>!allowedWork.has(k) || forbidden.test(k))) return fail('Uma obra contém campos não autorizados ou dados internos.');
       if (typeof obra.id !== 'string' || typeof obra.titulo !== 'string' || !Array.isArray(obra.secoes) || !Array.isArray(obra.limites)) return fail('Uma obra não atende à estrutura mínima do export.');
