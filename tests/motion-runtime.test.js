@@ -51,10 +51,10 @@ test("runtime revela raízes, vértice e eixo de simetria nas cenas previstas",(
   const canvas=mockCanvas();
   const runtime=createMotionRuntime(canvas,fixture,{pixelRatio:1,requestFrame:()=>1,cancelFrame:()=>{}});
   runtime.renderAt(1);
-  assert.equal(canvas.calls.some(x=>x[0]==="fillText"&&(x[1]==="x1"||x[1]==="x2")),false);
+  assert.equal(canvas.calls.some(x=>x[0]==="fillText"&&(x[1]==="x₁"||x[1]==="x₂")),false);
   canvas.calls.length=0;
   runtime.renderAt(26);
-  assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="x1"));
+  assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="x₁"));
   canvas.calls.length=0;
   runtime.renderAt(33);
   assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="Vértice"));
