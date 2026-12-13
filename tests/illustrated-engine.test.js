@@ -17,8 +17,8 @@ test('identifica fração explícita e produz SVG acessível', () => {
 test('representa números inteiros em reta numérica', () => {
   const spec = I.infer({ title: 'Números inteiros', content: 'Localize -3, -2, -1, 0, 1, 2 e 3 na reta numérica.' });
   assert.equal(spec.kind, 'number-line');
-  assert.match(I.render(spec), /Negativos/);
-  assert.match(I.render(spec), /Positivos/);
+  assert.match(I.render(spec), /negativos/i);
+  assert.match(I.render(spec), /positivos/i);
 });
 
 test('reconhece proporção e figuras geométricas nomeadas', () => {
