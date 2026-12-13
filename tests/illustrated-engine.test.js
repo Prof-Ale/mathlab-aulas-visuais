@@ -113,9 +113,9 @@ test('planeja composição conforme densidade e estrutura do texto', () => {
 
 test('normaliza controles por bloco e mantém valores padrão seguros', () => {
   const m = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.' }] });
-  assert.deepEqual(m.blocks[0].illustration, { enabled: true, layout: 'auto' });
+  assert.deepEqual(m.blocks[0].illustration, { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' });
   const off = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.', illustration: { enabled: false, layout: 'side' } }] });
-  assert.deepEqual(off.blocks[0].illustration, { enabled: false, layout: 'side' });
+  assert.deepEqual(off.blocks[0].illustration, { enabled: false, layout: 'side', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' });
 });
 
 test('controle global e controle individual desativam geração automática', () => {
