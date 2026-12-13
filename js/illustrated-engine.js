@@ -276,9 +276,9 @@
     const chartContext = /grafico de barras|grafico de colunas/.test(text);
     if (chartContext) {
       const rows = [];
-      const rawLines = String(input && input.content || '').split(/\\r?\\n/);
+      const rawLines = String(input && input.content || '').split(/\r?\n/);
       for (const line of rawLines) {
-        const match = line.match(/^\\s*(?:[-*+]\\s*)?([^:=\\n]{1,24}?)\\s*:\\s*(\\d+(?:[.,]\\d+)?)\\s*$/);
+        const match = line.match(/^\s*(?:[-*+]\s*)?([^:=\n]{1,24}?)\s*:\s*(\d+(?:[.,]\d+)?)\s*$/);
         if (match) rows.push({ label: match[1].trim(), value: Number(match[2].replace(',', '.')) });
       }
       if (rows.length >= 2 && rows.length <= 8 && rows.every((r) => Number.isFinite(r.value) && r.value >= 0 && r.value <= 100000) &&
