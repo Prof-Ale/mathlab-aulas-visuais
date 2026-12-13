@@ -155,7 +155,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     await page.waitForTimeout(3600);
     await page.screenshot({path:path.join(root,'artifacts','motion-studio-preview.png'),fullPage:true});
     await page.locator('[data-a="motionSaveSlides"]').click();
-    const exported=await page.evaluate(()=>{
+    const exported=await page.evaluate(async ()=>{
       const lib=window.__mathlab.lib();
       let material=null;
       for(const p of lib.projects)for(const m of p.materials){const v=m.versions.find(x=>x.vid===m.cur);if(v&&v.data.meta&&v.data.meta.motionLabProject){material=v.data;break;}}
