@@ -1,0 +1,39 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const I = require('../js/illustrated-engine.js');
+
+test('identifica fração explícita e produz SVG acessível', () => {
+  const spec = I.infer({ title: 'Frações', content: 'A turma representa 3/4 do inteiro.' });
+  assert.equal(spec.kind, 'fraction');
+  const svg = I.render(spec);
+  assert.match(svg, /<title/);
+  assert.match(svg, /<desc/);
+  assert.match(svg, /3\/4/);
+  assert.match(svg, /role="img"/);
+});
+
+test('representa números inteiros em reta numérica', () => {
+  const spec = I.infer({ title: 'Números inteiros', content: 'Localize -3, -2, -1, 0, 1, 2 e 3 na reta numérica.' });
+  assert.equal(spec.kind, 'number-line');
+  assert.match(I.render(spec), /Negativos/);
+  assert.match(I.render(spec), /Positivos/);
+});
+
+test('reconhece proporção e figuras geométricas nomeadas', () => {
+  assert.equal(I.infer({ title: 'Proporção', content: 'Razão entre 2 e 3.' }).kind, 'proportion');
+  assert.match(I.illustrateBlock({ title: 'Triângulo', content: 'Classificação de triângulos.' }), /polygon/);
+  assert.match(I.illustrateBlock({ title: 'Quadrado', content: 'Lados iguais.' }), /<rect/);
+});
+
+test('não inventa figura quando a evidência textual é insuficiente', () => {
+  const spec = I.infer({ title: 'Pensamento crítico', content: 'Analise a situação e argumente.' });
+  assert.equal(spec.kind, 'none');
+  assert.equal(I.render(spec), '');
+});
+
+test('limita frações a representações inteiras e válidas', () => {
+  assert.equal(I.render({ kind: 'fraction', values: [5, 4] }), '');
+  assert.equal(I.render({ kind: 'fraction', values: [1, 0] }), '');
+  assert.equal(I.render({ kind: 'fraction', values: [1, 13] }), '');
+});
