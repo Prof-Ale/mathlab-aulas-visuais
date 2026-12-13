@@ -177,3 +177,42 @@ test('recusa gráficos com múltiplas equações ou coeficientes fora do interva
   assert.equal(I.illustrateBlock({ title: 'Gráfico da função quadrática', content: 'y = 8x² - 3x + 2' }), '');
   assert.equal(I.illustrateBlock({ title: 'Gráfico de funções', content: 'y = 2x + 1 e y = -x + 3' }), '');
 });
+
+test('revisão docente da ilustração é vinculada ao hash do conteúdo e do motor', () => {
+  const b = { id: 'review-1', type: 'visual', title: 'Função afim', content: 'y = 2x + 1', illustration: { enabled: true, layout: 'focus', reviewed: true, reviewedBy: 'Professora Ana', reviewedAt: '2026-12-13T10:00:00.000Z' } };
+  b.illustration.reviewHash = C.hashIllustrationReview(b);
+  assert.equal(C.illustrationReviewStatus(b).reviewed, true);
+  const changed = C.clone(b);
+  changed.content += ' Alteração posterior.';
+  assert.equal(C.illustrationReviewStatus(changed).stale, true);
+  const relayout = C.clone(b);
+  relayout.illustration.layout = 'side';
+  assert.equal(C.illustrationReviewStatus(relayout).stale, true);
+});
+
+test('normalização preserva metadados da revisão visual', () => {
+  const m = C.normalize({ title: 'Material', blocks: [{ type: 'visual', title: 'Gráfico', content: 'y = 2x + 1', illustration: { enabled: true, layout: 'side', reviewed: true, reviewedBy: 'Prof. Alê', reviewedAt: '2026-12-13T10:00:00.000Z', reviewHash: 'abc123' } }] });
+  assert.equal(m.blocks[0].illustration.reviewed, true);
+  assert.equal(m.blocks[0].illustration.reviewedBy, 'Prof. Alê');
+  assert.equal(m.blocks[0].illustration.reviewHash, 'abc123');
+});
+
+test('prompt de imagem assistida preserva o conteúdo de origem e proíbe dados inventados', () => {
+  const d = C.demo();
+  const b = { id: 'prompt-1', type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.' };
+  d.blocks = [b];
+  const prompt = C.buildIllustrationPrompt(b, d);
+  assert.match(prompt, /3\/4/);
+  assert.match(prompt, /Não acrescente fatos/);
+  assert.match(prompt, /Não escreva palavras/);
+  assert.match(prompt, /Representamos 3\/4 do inteiro/);
+});
+
+test('imagem autoral anexada tem prioridade sobre a geração automática', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  d.blocks = [{ type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.', image: { mime: 'image/png', data: 'aGVsbG8=', alt: 'Frações' }, illustration: { enabled: true, layout: 'auto' } }];
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
+  assert.match(html, /data:image\/png;base64/);
+});
