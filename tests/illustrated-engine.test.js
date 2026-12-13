@@ -37,3 +37,8 @@ test('limita frações a representações inteiras e válidas', () => {
   assert.equal(I.render({ kind: 'fraction', values: [1, 0] }), '');
   assert.equal(I.render({ kind: 'fraction', values: [1, 13] }), '');
 });
+
+test('não escolhe numerador, denominador ou valores de razão ausentes no material', () => {
+  assert.equal(I.illustrateBlock({ title: 'Frações', content: 'Estude numerador e denominador.' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Proporção', content: 'Razões entre grandezas.' }), '');
+});
