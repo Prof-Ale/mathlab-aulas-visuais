@@ -114,3 +114,22 @@ test('contractVersion aceita 2.x e 2.x.y, e rejeita outras famílias', () => {
   const w = C.avisosDeImportacao(Object.assign({}, base, { contractVersion: '2.1.0' }));
   assert.ok(!w.some((x) => /contrato/i.test(typeof x === 'string' ? x : x.msg || '')), 'semver 2.1.0 não deve gerar aviso');
 });
+
+test('contrato 2.2 admite controle opcional de ilustração por bloco', () => {
+  const m = exemplo();
+  m.contractVersion = '2.2';
+  m.blocks[0].illustration = { enabled: false, layout: 'side' };
+  ok(m);
+  const legado = exemplo();
+  delete legado.contractVersion;
+  ok(legado);
+});
+
+test('controle de ilustração rejeita layout desconhecido e campos internos extras', () => {
+  const m = exemplo();
+  m.blocks[0].illustration = { enabled: true, layout: 'floating' };
+  falha(m, /illustration\.layout/);
+  const n = exemplo();
+  n.blocks[0].illustration = { enabled: true, layout: 'auto', unsafe: true };
+  falha(n, /illustration.*não previsto/);
+});
