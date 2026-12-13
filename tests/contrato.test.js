@@ -109,16 +109,16 @@ test('todo tipo epistêmico que o site emite é aceito pelo schema', () => {
 
 test('contractVersion aceita 2.x e 2.x.y, e rejeita outras famílias', () => {
   const base = { schema: 'mathlab.material/2', title: 'T', author: 'A', blocks: [{ id: 'b', type: 'conceito', title: 'x', content: 'y' }] };
-  for (const v of ['2.1', '2.1.0', '2.2', '2.2.1']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, '2.3', v + ' deve ser atualizado ao contrato aditivo atual');
-  for (const v of ['2.3', '2.3.3']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
+  for (const v of ['2.1', '2.1.0', '2.2', '2.2.1']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, '2.4', v + ' deve ser atualizado ao contrato aditivo atual');
+  for (const v of ['2.4', '2.4.3']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
   for (const v of ['3.0', '1.9', '2', '2.x', '2.1.0.1']) assert.notStrictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
   const w = C.avisosDeImportacao(Object.assign({}, base, { contractVersion: '2.1.0' }));
   assert.ok(!w.some((x) => /contrato/i.test(typeof x === 'string' ? x : x.msg || '')), 'semver 2.1.0 não deve gerar aviso');
 });
 
-test('contrato 2.3 admite controle e revisão opcional de ilustração por bloco', () => {
+test('contrato 2.4 admite controle e revisão opcional de ilustração por bloco', () => {
   const m = exemplo();
-  m.contractVersion = '2.3';
+  m.contractVersion = '2.4';
   m.blocks[0].illustration = { enabled: false, layout: 'side', reviewed: true, reviewHash: 'a1b2c3', reviewedBy: 'Prof. Alê', reviewedAt: '2026-12-13T10:00:00.000Z' };
   m.poster = { illustrationsEnabled: false };
   ok(m);
