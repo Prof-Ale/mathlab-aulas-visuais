@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.6.0
+/* MathLab Illustrated Engine v1.7.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -256,6 +256,79 @@
     return svgFrame('Gráfico de setores', 'Distribuição de ' + rows.length + ' categorias. Total dos valores informados: ' + total + '. Percentuais calculados a partir desses valores.', body);
   }
 
+
+  function parseFrequencyClasses(content) {
+    const lines = String(content || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2 || lines.length > 8) return null;
+    const rows = [];
+    for (const line of lines) {
+      const match = line.match(/^(-?\\d+(?:[.,]\\d+)?)\\s*(?:-|–|—|\\ba\\b)\\s*(-?\\d+(?:[.,]\\d+)?)\\s*:\\s*(\\d+)\\s*$/i);
+      if (!match) return null;
+      rows.push({ start: Number(match[1].replace(',', '.')), end: Number(match[2].replace(',', '.')), frequency: Number(match[3]) });
+    }
+    if (!rows.every((r) => Number.isFinite(r.start) && Number.isFinite(r.end) && Number.isSafeInteger(r.frequency) && r.frequency >= 0 && r.frequency <= 100000)) return null;
+    const width = rows[0].end - rows[0].start;
+    if (!(width > 0) || rows.some((r, i) => !(r.end > r.start) || Math.abs((r.end - r.start) - width) > 1e-9 || (i > 0 && Math.abs(rows[i - 1].end - r.start) > 1e-9))) return null;
+    if (!rows.some((r) => r.frequency > 0) || rows.reduce((sum, r) => sum + r.frequency, 0) > 100000) return null;
+    return rows;
+  }
+
+  function frequencyTableSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 8) return '';
+    const total = rows.reduce((sum, r) => sum + r.frequency, 0);
+    if (!Number.isSafeInteger(total) || total <= 0) return '';
+    const left = 72, top = 76, rowH = 25, cols = [72, 250, 355, 470, 568];
+    const header = '<rect x="72" y="76" width="496" height="30" rx="5" fill="#0D2B5B"/>' +
+      '<text x="161" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Classe</text>' +
+      '<text x="302" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">fi</text>' +
+      '<text x="412" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">fr (%)</text>' +
+      '<text x="520" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Fac</text>';
+    let cumulative = 0;
+    const body = rows.map((r, i) => {
+      cumulative += r.frequency;
+      const y = top + 30 + i * rowH;
+      const fill = i % 2 ? '#E8F1FA' : '#FFF8E1';
+      return '<rect x="' + left + '" y="' + y + '" width="496" height="' + rowH + '" fill="' + fill + '" stroke="#D9E2EF"/>' +
+        '<text x="161" y="' + (y + 17) + '" text-anchor="middle" font-size="12" fill="#0D2B5B">' + esc(String(r.start).replace('.', ',')) + ' a ' + esc(String(r.end).replace('.', ',')) + '</text>' +
+        '<text x="302" y="' + (y + 17) + '" text-anchor="middle" font-size="12" fill="#0D2B5B">' + r.frequency + '</text>' +
+        '<text x="412" y="' + (y + 17) + '" text-anchor="middle" font-size="12" fill="#0D2B5B">' + (r.frequency / total * 100).toFixed(1).replace('.', ',') + '</text>' +
+        '<text x="520" y="' + (y + 17) + '" text-anchor="middle" font-size="12" fill="#0D2B5B">' + cumulative + '</text>';
+    }).join('');
+    const yTotal = top + 30 + rows.length * rowH;
+    const footer = '<rect x="72" y="' + yTotal + '" width="496" height="27" fill="#DCE7F5" stroke="#0D2B5B"/>' +
+      '<text x="161" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">Total</text>' +
+      '<text x="302" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">' + total + '</text>' +
+      '<text x="412" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">100,0</text>' +
+      '<text x="520" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">' + total + '</text>';
+    const bodySvg = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Tabela de frequência</text>' + header + body + footer;
+    return svgFrame('Tabela de frequência', 'Tabela com classes de mesma amplitude, frequências absolutas, frequências relativas percentuais e frequências acumuladas. Total de observações: ' + total + '.', bodySvg, '0 0 640 330');
+  }
+
+  function histogramSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 8) return '';
+    const max = Math.max(...rows.map((r) => r.frequency));
+    if (!(max > 0)) return '';
+    const left = 92, top = 72, width = 456, bottom = 208, height = bottom - top;
+    const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
+    const step = width / rows.length;
+    const grid = [];
+    for (let i = 0; i <= 4; i++) {
+      const value = niceMax * i / 4, y = bottom - value / niceMax * height;
+      grid.push('<line x1="' + left + '" y1="' + y.toFixed(2) + '" x2="' + (left + width) + '" y2="' + y.toFixed(2) + '" stroke="#D9E2EF"/>' +
+        '<text x="' + (left - 10) + '" y="' + (y + 4).toFixed(2) + '" text-anchor="end" font-size="11" fill="#475569">' + Number(value.toFixed(2)).toString().replace('.', ',') + '</text>');
+    }
+    const bars = rows.map((r, i) => {
+      const h = r.frequency / niceMax * height, x = left + i * step, y = bottom - h;
+      return '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + step.toFixed(2) + '" height="' + h.toFixed(2) + '" fill="#F7B500" fill-opacity=".82" stroke="#0D2B5B" stroke-width="2"/>' +
+        '<text x="' + (x + step / 2).toFixed(2) + '" y="' + Math.max(60, y - 7).toFixed(2) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">' + r.frequency + '</text>' +
+        '<text x="' + (x + step / 2).toFixed(2) + '" y="228" text-anchor="middle" font-size="11" fill="#334155">' + esc(String(r.start).replace('.', ',')) + ' a ' + esc(String(r.end).replace('.', ',')) + '</text>';
+    }).join('');
+    const total = rows.reduce((sum, r) => sum + r.frequency, 0);
+    const body = '<text x="320" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Histograma</text>' +
+      grid.join('') + bars + '<text x="320" y="250" text-anchor="middle" font-size="12" fill="#334155">Total de observações: ' + total + '</text>';
+    return svgFrame('Histograma', 'Histograma de ' + rows.length + ' classes contíguas de mesma amplitude. As alturas representam as frequências absolutas informadas. Total: ' + total + '.', body);
+  }
+
   function planComposition(input) {
     const content = String(input && input.content || '');
     const plainText = content
@@ -355,6 +428,14 @@
       return { kind: 'none', confidence: 'none', evidence: 'gráfico sem quantidade válida de categorias distintas e valores explícitos', values: [] };
     }
 
+    const frequencyKind = /tabela de frequencia/.test(text) ? 'frequency-table'
+      : /histograma/.test(text) ? 'histogram' : '';
+    if (frequencyKind) {
+      const rows = parseFrequencyClasses(input && input.content);
+      if (rows) return { kind: frequencyKind, confidence: 'high', evidence: 'intervalos contíguos de mesma amplitude e frequências absolutas inteiras explícitas', values: rows };
+      return { kind: 'none', confidence: 'none', evidence: 'classes ou frequências inválidas, incompletas ou não contíguas', values: [] };
+    }
+
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
     if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
@@ -402,6 +483,8 @@
     if (spec.kind === 'bar-chart') return barChartSvg(spec.values || []);
     if (spec.kind === 'line-chart') return lineChartSvg(spec.values || []);
     if (spec.kind === 'pie-chart') return pieChartSvg(spec.values || []);
+    if (spec.kind === 'frequency-table') return frequencyTableSvg(spec.values || []);
+    if (spec.kind === 'histogram') return histogramSvg(spec.values || []);
     if (spec.kind === 'vector') return vectorSvg(Number(spec.values[0]), Number(spec.values[1]));
     if (spec.kind === 'pendulum') return pendulumSvg();
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);
