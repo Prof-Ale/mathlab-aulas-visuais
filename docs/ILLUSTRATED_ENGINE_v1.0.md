@@ -113,3 +113,15 @@ O campo opcional `blocks[].illustration` agora admite `reviewed`, `reviewHash`, 
 - Categorias sem valor, valores negativos, total nulo ou excesso de categorias são recusados.
 
 Ambos os gráficos escapam os rótulos, incluem título e descrição SVG acessíveis e são gerados localmente. Nenhum deles infere observações ausentes, frequência, tendência causal ou previsão.
+
+
+## Tabelas de frequência e histogramas (v1.7)
+
+- Reconhece somente quando o título ou conteúdo nomeia explicitamente "tabela de frequência" ou "histograma".
+- Cada linha deve informar uma classe numérica e sua frequência absoluta inteira, no formato `0-10: 4` ou `0–10: 4`.
+- Exige de duas a oito classes contíguas, sem lacunas ou sobreposição, de mesma amplitude e com limites crescentes.
+- Frequências devem ser inteiras, não negativas, limitadas a 100.000 por classe, e a soma deve ser positiva e não exceder 100.000.
+- A tabela calcula frequência relativa percentual e frequência acumulada a partir das frequências fornecidas.
+- O histograma usa barras adjacentes, com a altura proporcional à frequência absoluta. Como as classes têm amplitude igual, a comparação das alturas é válida.
+- Classes desiguais, não contíguas, incompletas, com frequências negativas ou total nulo são recusadas.
+- O motor não cria observações individuais nem estima dados ausentes. A tabela e o histograma são representações dos intervalos e frequências informados pelo autor.
