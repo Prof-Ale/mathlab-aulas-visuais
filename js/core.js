@@ -1975,6 +1975,7 @@
     '.mlbook.ml-cad .mlc .fig{border:0;background:radial-gradient(ellipse 80% 22% at 50% 92%,#d6dd3c 0 98%,transparent 100%);padding:14px 14px 22px}',
     '.mlbook.ml-cad .ml-illustration{max-width:100%;margin:16px auto 20px;border:0;background:transparent;padding:8px 12px 18px}.mlbook.ml-cad .ml-illustration svg{display:block;width:100%;height:auto;max-height:320px;margin:auto}',
     '.mlbook.ml-cad .ml-illustration--side{float:right;width:40%;max-width:285px;min-width:170px;margin:4px 0 14px 18px;clear:right}.mlbook.ml-cad .ml-illustration--side svg{max-height:190px}.mlbook.ml-cad .ml-illustration--focus{width:76%;max-width:470px;margin:16px auto 20px;clear:both}.mlbook.ml-cad .ml-illustration--stacked{width:100%;max-width:610px;margin:18px auto 22px;clear:both}.mlbook.ml-cad .mlc .mlco{clear:both}@media(max-width:560px){.mlbook.ml-cad .ml-illustration--side{float:none;width:100%;max-width:420px;min-width:0;margin:12px auto 18px;clear:both}}',
+    '.mlbook.ml-cad .mlc-illustrated--side{display:flow-root}',
     '@media print{.mlbook.ml-cad .mlpage:not(.mlcover){background-position:0 0,0 14px}}',
     '.mled-guide{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;border:2px solid var(--c2);border-left:0;border-radius:0 18px 18px 0;padding:16px 18px 16px 0;margin:14px 0}',
     '.mled-guide-emblema{text-align:center}.mled-guide-emblema svg{width:92px;height:92px;display:block;margin:0 auto}',
@@ -2253,7 +2254,7 @@
     const head = (pn) => isEd
       ? '<div class="mlph"><div class="mlph-left">' + (lg || emblemSmall) + '<div><b>' + esc(m.title) + '</b><small>' + [m.discipline, m.level].filter(Boolean).map(esc).join(' · ') + '</small></div></div><span class="mlph-pg">' + (pn || '') + '</span></div>'
       : '<div class="mlph"><div class="mlph-left">' + (lg || emblemSmall) + '<div><b>' + esc(m.title) + '</b><small>' + [m.discipline, m.level].filter(Boolean).map(esc).join(' · ') + '</small></div></div><span class="mlph-badge">' + esc(m.author || DEFAULT_AUTHOR) + '</span></div>';
-    const card = (n, icon, label, inner, c, ttl, ped, tp) => '<section class="mlc mlmove"' + (tp ? ' data-tp="' + esc(tp) + '"' : '') + ' data-n="' + (typeof n === 'number' ? n : '') + '" data-t="' + esc(ttl || '') + '" style="--c:var(--c' + c + ')"><div class="mlc-tag"><span class="mlc-num">' + n + '</span>' + (isEd ? '' : icon + ' ') + esc(label) + '</div>' + (ped ? '<div class="mlc-ped">' + esc(ped) + '</div>' : '') + inner + '</section>';
+    const card = (n, icon, label, inner, c, ttl, ped, tp, extraClass) => '<section class="mlc mlmove' + (extraClass ? ' ' + esc(extraClass) : '') + '"' + (tp ? ' data-tp="' + esc(tp) + '"' : '') + ' data-n="' + (typeof n === 'number' ? n : '') + '" data-t="' + esc(ttl || '') + '" style="--c:var(--c' + c + ')"><div class="mlc-tag"><span class="mlc-num">' + n + '</span>' + (isEd ? '' : icon + ' ') + esc(label) + '</div>' + (ped ? '<div class="mlc-ped">' + esc(ped) + '</div>' : '') + inner + '</section>';
 
     /* abertura do miolo: percurso histórico-cultural */
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
@@ -2346,7 +2347,7 @@
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
       const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
       cur.items.push({ n: n, title: b.title });
     });
 
