@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.0.0
+/* MathLab Illustrated Engine v1.1.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -128,10 +128,10 @@
 
   function vectorSvg(xv, yv) {
     if (![xv,yv].every(Number.isFinite) || Math.abs(xv)>10 || Math.abs(yv)>10) return '';
-    const ox=190, oy=190, scale=22, ex=ox+xv*scale, ey=oy-yv*scale;
+    const ox=320, oy=150, scale=10, ex=ox+xv*scale, ey=oy-yv*scale;
     const body = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Vetor no plano cartesiano</text>' +
       '<line x1="95" y1="' + oy + '" x2="545" y2="' + oy + '" stroke="#0D2B5B" stroke-width="2"/>' +
-      '<line x1="' + ox + '" y1="215" x2="' + ox + '" y2="65" stroke="#0D2B5B" stroke-width="2"/>' +
+      '<line x1="' + ox + '" y1="220" x2="' + ox + '" y2="60" stroke="#0D2B5B" stroke-width="2"/>' +
       '<line x1="' + ox + '" y1="' + oy + '" x2="' + ex + '" y2="' + ey + '" stroke="#C62828" stroke-width="5" stroke-linecap="round"/>' +
       '<path d="M ' + (ex-12) + ' ' + (ey+2) + ' L ' + ex + ' ' + ey + ' L ' + (ex-3) + ' ' + (ey+14) + '" fill="none" stroke="#C62828" stroke-width="4"/>' +
       '<circle cx="' + ex + '" cy="' + ey + '" r="6" fill="#C62828"/>' +
