@@ -2345,7 +2345,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       else scheduleAutosave();
       const rs = $('#revisao-estado'); if (rs) { const e = C.estadoRevisao(S.draft); rs.textContent = e.texto; rs.className = 'pill ' + (e.validado ? 'ok' : 'warn'); }
       if (S.tab === 'poster' && S.draft.poster) { const pv = $('#posterPreview'); if (pv) pv.innerHTML = (S.draft.poster.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(S.draft) + '</div>' : '') + C.renderPoster(S.draft.poster, S.draft.author, S.draft.epistemicType); }
-      if (/^blocks\\.\\d+\\.illustration\\./.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled') render();
+      if (/^blocks\.\d+\.illustration\./.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled') render();
     }
   });
   /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) e radiogroups ---------- */
