@@ -9,6 +9,7 @@ const ler = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const M = JSON.parse(ler('manifest.json'));
 const C = require('../js/core.js');
 const D = require('../js/dominios.js');
+const P = require('../js/planejamento.js');
 
 test('versão do pacote e do motor batem com package.json e core.js', () => {
   assert.equal(M.pacote, JSON.parse(ler('package.json')).version);
@@ -20,6 +21,7 @@ test('identificadores de contrato e formatos auxiliares batem com o código', ()
   assert.equal(M.formatosAuxiliares.unidade, C.UNIT_SCHEMA);
   assert.equal(M.formatosAuxiliares.reparo, C.REPAIR_SCHEMA);
   assert.equal(M.formatosAuxiliares.dominio, D.DOMAIN_SCHEMA);
+  assert.equal(M.formatosAuxiliares.planoBimestre, P.SCHEMA);
 });
 test('o schema JSON, o exemplo e a documentação falam a mesma versão de contrato', () => {
   const sch = JSON.parse(ler(M.contrato.arquivo));

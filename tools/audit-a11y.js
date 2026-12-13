@@ -54,6 +54,11 @@ const exportedPairs = [
   { name: 'exportado badge marinho/dourado (#0d2b5b on #f7b500)', fg: '#0d2b5b', bg: '#f7b500' },
   { name: 'exportado texto miolo (#1d2433 on #ffffff)', fg: '#1d2433', bg: '#ffffff' },
   { name: 'exportado legenda (#475569 on #ffffff)', fg: '#475569', bg: '#ffffff' },
+  { name: 'caderno número destaque (#1d5fd1 on #fffefb)', fg: '#1d5fd1', bg: '#fffefb' },
+  { name: 'caderno grifo texto (#13224f on #ffe94d)', fg: '#13224f', bg: '#ffe94d' },
+  { name: 'caderno rodapé página (#1b2a6b on #ffe94d)', fg: '#1b2a6b', bg: '#ffe94d' },
+  { name: 'caderno etiqueta exemplo (#7a1f3d on #f6c9d6)', fg: '#7a1f3d', bg: '#f6c9d6' },
+  { name: 'caderno caixa definição (#0d2b5b on #bfe6fb)', fg: '#0d2b5b', bg: '#bfe6fb' },
 ];
 
 // Verifica que o CSS exportado em js/core.js não usa laranja (#F57C00) como cor de texto

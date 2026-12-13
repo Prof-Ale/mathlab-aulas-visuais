@@ -13,7 +13,8 @@
     "blueprint": "mathlab.blueprint/1",
     "unidade": "mathlab.unit/1",
     "reparo": "mathlab.repair/1",
-    "dominio": "mathlab.domain/1"
+    "dominio": "mathlab.domain/1",
+    "planoBimestre": "mathlab.plano-bimestre/1"
   },
   "instrucoes": {
     "versao": "2.6.0",

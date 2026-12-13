@@ -775,6 +775,7 @@
     '.mlclean-stage .mlclean-balao{margin:0 0 16px}',
     '.mlclean-balao--lado::after{left:-13px;bottom:auto;top:18px;transform:rotate(135deg)}',
     '.mlclean--caderno{--bg:#fffefb;border-left:14px solid #3aa0dc;background-image:linear-gradient(90deg,transparent 0 33px,#7fb2e8 33px 35px,transparent 35px),repeating-linear-gradient(180deg,transparent 0 31px,#dbe7f7 31px 32px);-webkit-print-color-adjust:exact;print-color-adjust:exact}',
+    '.mlclean--caderno.mlclean--caderno-eco{--bg:#ffffff;background-image:none}',
     '.mlclean--caderno .mlclean-title{font-family:"Patrick Hand","Caveat",cursive;font-weight:400;letter-spacing:.3px}',
     '.mlclean--ludico{--bg:#fff8e6;border:4px solid var(--tt);box-shadow:6px 8px 0 rgba(13,43,91,.22)}',
     '.mlclean--ludico .mlclean-top{border-bottom:8px solid var(--c4)}',
@@ -867,7 +868,8 @@
 
   function coverArtOk(v) { return typeof v === 'string' && v.length < 4200000 && COVER_ART_RE.test(v); }
 
-  function renderCleanCover(m) {
+  function renderCleanCover(m, o) {
+    o = o || {};
     m = normalize(m);
     const p = m.poster || {};
     const auth = String(p.author || m.author || DEFAULT_AUTHOR).trim();
@@ -899,7 +901,8 @@
       : '';
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const pills = [m.discipline, m.level, profLabel].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('');
-    return '<article class="mlclean' + (p.interiorStyle === 'ludico' ? ' mlclean--ludico' : p.interiorStyle === 'caderno' ? ' mlclean--caderno' : '') + '" style="' + themeStyle(p.theme) + '">' +
+    const cadEco = p.interiorStyle === 'caderno' && (p.cadernoSemPauta === true || o.semPauta === true);
+    return '<article class="mlclean' + (p.interiorStyle === 'ludico' ? ' mlclean--ludico' : p.interiorStyle === 'caderno' ? (' mlclean--caderno' + (cadEco ? ' mlclean--caderno-eco' : '')) : '') + '" style="' + themeStyle(p.theme) + '">' +
       '<header class="mlclean-top">' + (lg || '<div></div>') + '<div class="mlclean-brand">' + esc(m.discipline || '') + (m.level ? '<small>' + esc(m.level) + '</small>' : '') + '</div></header>' +
       '<section class="mlclean-mid">' +
       '<h1 class="mlclean-title">' + esc(title) + '</h1>' +
@@ -1237,6 +1240,7 @@
         openingInfographic: p.openingInfographic === true,
         profAleDiscipline: PROFESSOR_ALE_IDENTITY.disciplines[p.profAleDiscipline] ? p.profAleDiscipline : 'none',
         interiorStyle: INTERIOR_STYLES[p.interiorStyle] ? p.interiorStyle : (isLegacy ? 'ludico' : 'editorial'),
+        cadernoSemPauta: p.cadernoSemPauta === true,
         avatarChoice: AVATAR_OPTIONS[p.avatarChoice] ? p.avatarChoice : 'avatar-prof-ale-1.jpg',
         logoChoice: LOGO_OPTIONS[p.logoChoice] ? p.logoChoice : 'logo-mathlab-clean.jpg',
         coverArt: coverArtOk(p.coverArt) ? p.coverArt : '',
@@ -1946,6 +1950,7 @@
     '.mlbook.ml-ed .mlc .fig{border:1px solid #dbe4f0;background:#fafcff;padding:14px;margin:14px 0}',
     /* Estilo Caderno ilustrado: página pautada, números em azul, caixas por função */
     '.mlbook.ml-cad .mlpage:not(.mlcover){background-color:#fffefb;background-image:linear-gradient(90deg,transparent 0 33px,#7fb2e8 33px 35px,transparent 35px),repeating-linear-gradient(180deg,transparent 0 31px,#dbe7f7 31px 32px);background-position:0 0,0 14px;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-left:12px solid #3aa0dc}',
+    '.mlbook.ml-cad.ml-cad-eco .mlpage:not(.mlcover){background-color:#ffffff;background-image:none}',
     '.mlbook.ml-cad .mlph{border-bottom:0}',
     '.mlbook.ml-cad .mlpf{border-top:0}',
     '.mlbook.ml-cad .mlpf>span:last-child{background:#ffe94d;color:#1b2a6b;font-family:"Patrick Hand","Caveat",cursive;font-size:17px;font-weight:400;padding:3px 22px 3px 14px;border-radius:14px 40px 12px 30px;-webkit-print-color-adjust:exact;print-color-adjust:exact}',
@@ -2070,23 +2075,142 @@
     return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
-  /* Estilo Caderno: números do texto em azul, fora de fórmulas, links, código e títulos. */
+  /* Estilo Caderno: números do texto em azul via percurso seguro de nós de texto (DOM real no navegador;
+     parser HTML por máquina de estados no Node), excluindo fórmulas KaTeX/MathML, códigos, títulos, links,
+     frações textuais, datas, horários, ordinais e expressões aritméticas. */
   const NUM_DESTAQUE_TIPOS = new Set(['problematizacao', 'contexto', 'exemplo', 'atividade']);
-  function destacarNumeros(html) {
-    const partes = String(html).split(/(<[^>]*>)/);
-    const voids = /^<(br|hr|img|input|meta|link|path|circle|rect|line|ellipse|polygon|polyline|use)\b/i;
-    let pular = 0;
-    return partes.map((t) => {
-      if (t.charAt(0) === '<') {
-        if (/^<!--/.test(t) || voids.test(t) || /\/>$/.test(t)) return t;
-        const fecha = /^<\//.test(t);
-        if (pular) { pular += fecha ? -1 : 1; return t; }
-        if (!fecha && (/\bclass="[^"]*(katex|mlmath|math)[^"]*"/i.test(t) || /^<(a|code|h[1-6]|svg|script|style|strong)\b/i.test(t))) pular = 1;
-        return t;
+  const NUM_SKIP_TAGS = new Set(['A', 'CODE', 'PRE', 'KBD', 'SAMP', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'SVG', 'MATH', 'ANNOTATION', 'SCRIPT', 'STYLE', 'STRONG', 'TH', 'CAPTION', 'SUP', 'SUB']);
+  const NUM_SKIP_CLASS_RE = /\b(katex|katex-html|katex-mathml|mlmath|math|cn|fig)\b/i;
+  const NUM_VOID_TAGS = new Set(['AREA', 'BASE', 'BR', 'COL', 'EMBED', 'HR', 'IMG', 'INPUT', 'LINK', 'META', 'PARAM', 'SOURCE', 'TRACK', 'WBR', 'PATH', 'CIRCLE', 'RECT', 'LINE', 'ELLIPSE', 'POLYGON', 'POLYLINE', 'USE']);
+
+  function destacarNumerosTexto(txt, isHtmlEncoded) {
+    if (!txt || !/\d/.test(txt)) return txt;
+    /* Tokens protegidos (não destacar): entidades HTML, datas (12/05/2026, 2026-12-11), frações textuais (3/4),
+       horários/razões (14:30), versões/códigos (v2.1, 2.0.0, EF06MA07, OBJ-004), ordinais (6º, 1ª),
+       e expressões aritméticas (20 ÷ 4 = 5, 3 × 18 = 54, 6 + 6 = 12). */
+    const tokenRe = new RegExp([
+      '(?:&(?:#x[0-9a-fA-F]+|#\\d+|[a-zA-Z]+);)',
+      '(?:\\b\\d{1,4}[/-]\\d{1,2}(?:[/-]\\d{1,4})\\b)',
+      '(?:\\b\\d+(?:[.,]\\d+)?\\s*(?:[+−×÷*=<>≤≥≠]|-(?=\\s*\\d))\\s*\\d+(?:[.,]\\d+)?(?:\\s*(?:[+−×÷*=<>≤≥≠]|-(?=\\s*\\d))\\s*\\d+(?:[.,]\\d+)?)*)',
+      '(?:\\b\\d+\\s*\\/\\s*\\d+\\b)',
+      '(?:\\b\\d{1,2}:\\d{2}(?::\\d{2})?\\b)',
+      '(?:\\b\\d+(?:\\.\\d+){2,}\\b)',
+      '(?:\\b[A-Za-zÀ-ÿ]+[A-Za-zÀ-ÿ0-9_-]*\\d[A-Za-zÀ-ÿ0-9_.-]*)',
+      '(?:\\b\\d+[ºª°](?![\\w]))',
+      '(\\d+(?:[.,]\\d+)?)',
+    ].join('|'), 'g');
+    return txt.replace(tokenRe, (match, num, offset, full) => {
+      if (!num) return match;
+      const prev = offset > 0 ? full.charAt(offset - 1) : '';
+      const after = full.slice(offset + match.length);
+      if (/[A-Za-zÀ-ÿ0-9_./:\-;&#]/.test(prev) || /^(?:[A-Za-zÀ-ÿ0-9_/\-;ºª°]|[.:](?=[A-Za-zÀ-ÿ0-9]))/.test(after)) return match;
+      return '<span class="cn">' + (isHtmlEncoded ? num : esc(num)) + '</span>';
+    });
+  }
+
+  function temDomReal() {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+    try {
+      const p = document.createElement('div');
+      p.innerHTML = '<span>x</span>';
+      return !!(p.childNodes && p.childNodes.length === 1 && p.childNodes[0].nodeType === 1);
+    } catch (_) { return false; }
+  }
+
+  function destacarNumerosDom(html) {
+    const root = document.createElement('div');
+    root.innerHTML = String(html);
+    function walk(node) {
+      const filhos = Array.prototype.slice.call(node.childNodes || []);
+      for (let i = 0; i < filhos.length; i++) {
+        const ch = filhos[i];
+        if (ch.nodeType === 1) {
+          const tag = String(ch.tagName || '').toUpperCase();
+          const cls = typeof ch.className === 'string' ? ch.className : (ch.getAttribute ? (ch.getAttribute('class') || '') : '');
+          if (NUM_SKIP_TAGS.has(tag) || NUM_SKIP_CLASS_RE.test(cls)) continue;
+          walk(ch);
+        } else if (ch.nodeType === 3) {
+          const orig = ch.nodeValue || '';
+          if (!/\d/.test(orig)) continue;
+          const marcado = destacarNumerosTexto(orig, false);
+          if (marcado === orig) continue;
+          const tmp = document.createElement('span');
+          tmp.innerHTML = marcado;
+          const frag = document.createDocumentFragment();
+          while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+          node.replaceChild(frag, ch);
+        }
       }
-      if (pular || !t) return t;
-      return t.replace(/(^|[^\w.,;&#-])(\d+(?:[.,]\d+)?)(?![\w;])/g, '$1<span class="cn">$2</span>');
-    }).join('');
+    }
+    walk(root);
+    return root.innerHTML;
+  }
+
+  function destacarNumerosFallback(html) {
+    const s = String(html);
+    const out = [];
+    const skipStack = [];
+    let i = 0, n = s.length;
+    while (i < n) {
+      const lt = s.indexOf('<', i);
+      if (lt < 0) {
+        const txt = s.slice(i);
+        out.push(skipStack.length ? txt : destacarNumerosTexto(txt, true));
+        break;
+      }
+      if (lt > i) {
+        const txt = s.slice(i, lt);
+        out.push(skipStack.length ? txt : destacarNumerosTexto(txt, true));
+      }
+      if (s.startsWith('<!--', lt)) {
+        const endC = s.indexOf('-->', lt + 4);
+        const stop = endC < 0 ? n : endC + 3;
+        out.push(s.slice(lt, stop));
+        i = stop;
+        continue;
+      }
+      /* Lê tag respeitando aspas simples e duplas em atributos (mesmo com '>' dentro de atributo) */
+      let j = lt + 1, quote = '';
+      while (j < n) {
+        const ch = s.charAt(j);
+        if (quote) { if (ch === quote) quote = ''; }
+        else if (ch === '"' || ch === "'") quote = ch;
+        else if (ch === '>') { j++; break; }
+        j++;
+      }
+      const tagStr = s.slice(lt, j);
+      out.push(tagStr);
+      i = j;
+      const mClose = /^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/.exec(tagStr);
+      if (mClose) {
+        const tName = mClose[1].toUpperCase();
+        if (skipStack.length && skipStack[skipStack.length - 1] === tName) skipStack.pop();
+        else if (skipStack.length) {
+          const idx = skipStack.lastIndexOf(tName);
+          if (idx >= 0) skipStack.splice(idx);
+        }
+        continue;
+      }
+      const mOpen = /^<\s*([A-Za-z][A-Za-z0-9:-]*)\b/.exec(tagStr);
+      if (mOpen) {
+        const tName = mOpen[1].toUpperCase();
+        const selfClose = /\/\s*>$/.test(tagStr) || NUM_VOID_TAGS.has(tName);
+        if (!selfClose) {
+          const clsM = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tagStr);
+          const cls = clsM ? (clsM[1] || clsM[2] || '') : '';
+          if (skipStack.length || NUM_SKIP_TAGS.has(tName) || NUM_SKIP_CLASS_RE.test(cls)) {
+            skipStack.push(tName);
+          }
+        }
+      }
+    }
+    return out.join('');
+  }
+
+  function destacarNumeros(html) {
+    const src = String(html == null ? '' : html);
+    if (!src || !/\d/.test(src)) return src;
+    return temDomReal() ? destacarNumerosDom(src) : destacarNumerosFallback(src);
   }
 
   function toApostila(m, o) {
@@ -2095,6 +2219,7 @@
     const theme = (m.poster && m.poster.theme) || 'alegre';
     const isEd = !m.poster || m.poster.interiorStyle !== 'ludico';
     const isCad = !!(m.poster && m.poster.interiorStyle === 'caderno');
+    const isCadEco = isCad && (o.semPauta === true || !!(m.poster && m.poster.cadernoSemPauta === true));
     const BUDGET = isEd ? 640 : 580;
     const pages = []; /* cada página: { kind, html, title } */
     const lg = m.poster ? logoHtml(m.poster.logoChoice) : '';
@@ -2198,7 +2323,7 @@
     if (m.references.length) fin += card('📚', '', 'Referências', '<ul class="mlrefs">' + m.references.map((r) => '<li>' + esc(r.authors) + ' (' + esc(r.year) + '). <em>' + esc(r.title) + '</em>. ' + esc(r.venue) + (r.doi ? ' DOI: ' + esc(r.doi) : '') + ' <small>[acesso: ' + esc(r.accessLevel) + ']</small></li>').join('') + '</ul>', 3);
     if (perfil !== 'estudante' && m.limitations.length) fin += card('⚠️', '', 'Sobre este material', '<ul>' + m.limitations.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 4);
     fin += '<div class="mlauthor-box mlmove">' + (m.poster && m.poster.avatarChoice !== 'svg' ? av : '') + '<div><strong>' + esc(m.author || DEFAULT_AUTHOR) + '</strong><br></div></div>';
-    if (perfil !== 'estudante') fin += '<div class="mlcolophon mlmove" id="ml-colophon"><div><b>Título:</b> ' + esc(m.title) + '</div><div><b>Autoria:</b> ' + esc(m.author || DEFAULT_AUTHOR) + '</div><div><b>Perfil:</b> ' + esc(profLabel) + '</div><div><b>Estilo do miolo:</b> ' + (isEd ? 'Editorial Clean' : 'Lúdico / HQ') + '</div><div><b>Tipografia:</b> Fredoka · Caveat · Nunito</div><div><b>Formato:</b> A4 · Versão ' + VERSION + '</div></div>';
+    if (perfil !== 'estudante') fin += '<div class="mlcolophon mlmove" id="ml-colophon"><div><b>Título:</b> ' + esc(m.title) + '</div><div><b>Autoria:</b> ' + esc(m.author || DEFAULT_AUTHOR) + '</div><div><b>Perfil:</b> ' + esc(profLabel) + '</div><div><b>Estilo do miolo:</b> ' + (isCad ? ('Caderno ilustrado' + (isCadEco ? ' (econômico sem linhas)' : ' (com pauta)')) : (isEd ? 'Editorial Clean' : 'Lúdico / HQ')) + '</div><div><b>Tipografia:</b> ' + (isCad ? 'Patrick Hand · Fredoka · Nunito' : 'Fredoka · Caveat · Nunito') + '</div><div><b>Formato:</b> A4 · Versão ' + VERSION + '</div></div>';
     pages.push({ kind: 'final', html: fin, title: 'Em resumo' });
 
     /* numeração das páginas: Capa Clean (1) + Folha de Rosto/Pôster (2) + [Infográfico de Abertura (3)] + Miolo */
@@ -2212,14 +2337,14 @@
     pages.forEach((p, i) => { p.pn = first + i; if (p.items) p.items.forEach((it) => toc.push('<li><b>' + it.n + '.</b> ' + esc(it.title) + '<i></i><b>pág. ' + p.pn + '</b></li>')); });
     const tocHtml = toc.length ? '<h2 class="mlh2" style="margin-top:4px;font-size:22px">Nesta apostila</h2><ul class="mltoc">' + toc.join('') + '</ul>' : '';
     const out = [];
-    if (hasCleanCover) out.push('<div class="mlpage mlcover mlcleanwrap" id="ml-top">' + renderCleanCover(m) + '</div>');
+    if (hasCleanCover) out.push('<div class="mlpage mlcover mlcleanwrap" id="ml-top">' + renderCleanCover(m, { semPauta: isCadEco }) + '</div>');
     if (hasPoster) out.push('<div class="mlpage mlcover"' + (!hasCleanCover ? ' id="ml-top"' : '') + '>' + renderPoster(m.poster, m.author, m.epistemicType) + '</div>');
     if (hasOpeningInfo) out.push('<div class="mlpage mlcover mlopenwrap">' + renderOpeningInfographic(m) + '</div>');
     pages.forEach((p) => {
       const nav = isEd ? '<span class="mlnav"><a href="#ml-toc" title="Sumário">📑</a><a href="#ml-top" title="Início">🏠</a></span>' : '';
       out.push('<div class="mlpage" data-kind="' + p.kind + '">' + p.html.replace('@@HEAD@@', head(p.pn)).replace('@@TOC@@', tocHtml) + '<div class="mlpf">' + nav + '<span>MathLab Educação · ' + esc(m.title) + (m.author ? ' · ' + esc(m.author) : '') + '</span><span>' + p.pn + ' / ' + total + '</span></div></div>');
     });
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + (isCadEco ? ' ml-cad-eco' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
   }
 
   /* ---------- esqueleto offline (honesto: não finge conteúdo) ---------- */
@@ -2630,5 +2755,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });
