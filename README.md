@@ -261,3 +261,15 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 | **1.2** | Remoção do teto de 6 páginas, perfis modulares (`completo`, `expositivo`, `expositivo_visual`, `pratica`) e auditoria coerente com o perfil. |
 | **1.1** | Miolo A4 completo na aba *Apostila completa* e caixas de destaque (`callout`: dica, sabia, atenção, prova). |
 
+
+## Estúdio MathLab Motion Lab
+
+O grupo **Criar** inclui o Estúdio Motion Lab para importar projetos JSON 0.1.0, validar o contrato, pré-visualizar cenas no Canvas 2D, controlar a linha temporal e salvar o projeto como material MathLab.
+
+A saída HTML reproduz a sequência temporal. O PowerPoint contém slides de cena com imagens estáticas rasterizadas e transições temporizadas. O projeto JSON original permanece preservado nos metadados do material.
+
+A Biblioteca MRD permanece privada. A importação aceita somente o export controlado de metadados autorizados, sem PDFs, texto integral ou identificadores internos do Drive.
+
+Documentação:
+- [Integração Motion Lab](docs/INTEGRACAO_MOTION_LAB.md)
+- [Integração Biblioteca MRD](docs/INTEGRACAO_MRD_MOTION_LAB.md)
