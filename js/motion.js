@@ -173,8 +173,8 @@
         let d='';for(let n=0;n<=180;n++){const x=xMin+(xMax-xMin)*n/180,y=a*x*x+b*x+cc;d+=(n?'L':'M')+sx(x).toFixed(2)+' '+sy(y).toFixed(2)+' ';}
         parts.push('<path d="'+d.trim()+'" fill="none" stroke="'+svgColor(g.color,'#1769aa')+'" stroke-width="9" stroke-linecap="round"/>');
         const delta=b*b-4*a*cc;
-        if(a!==0&&delta>=0){const r1=(-b-Math.sqrt(delta))/(2*a),r2=(-b+Math.sqrt(delta))/(2*a);[r1,r2].forEach((x,i)=>parts.push('<circle cx="'+sx(x)+'" cy="'+sy(0)+'" r="14" fill="#c44d36"/><text x="'+(sx(x)+18)+'" y="'+(sy(0)-18)+'" font-size="30" fill="#172b4d">x'+(i+1)+'</text>'));}
-        if(a!==0){const vx=-b/(2*a),vy=a*vx*vx+b*vx+cc;parts.push('<circle cx="'+sx(vx)+'" cy="'+sy(vy)+'" r="17" fill="#d18a24"/><text x="'+(sx(vx)+20)+'" y="'+(sy(vy)-22)+'" font-size="30" fill="#172b4d">Vértice</text>');}
+        if(a!==0&&delta>=0&&g.showRoots!==false){const r1=(-b-Math.sqrt(delta))/(2*a),r2=(-b+Math.sqrt(delta))/(2*a);[r1,r2].forEach((x,i)=>parts.push('<circle cx="'+sx(x)+'" cy="'+sy(0)+'" r="14" fill="#c44d36"/><text x="'+(sx(x)+18)+'" y="'+(sy(0)-18)+'" font-size="30" fill="#172b4d">x'+(i+1)+'</text>'));}
+        if(a!==0&&g.showVertex!==false){const vx=-b/(2*a),vy=a*vx*vx+b*vx+cc;parts.push('<circle cx="'+sx(vx)+'" cy="'+sy(vy)+'" r="17" fill="#d18a24"/><text x="'+(sx(vx)+20)+'" y="'+(sy(vy)-22)+'" font-size="30" fill="#172b4d">Vértice</text>');}if(a!==0&&g.showAxisOfSymmetry===true){const vx=-b/(2*a);parts.push('<line x1="'+sx(vx)+'" y1="'+pad.t+'" x2="'+sx(vx)+'" y2="'+(h-pad.b)+'" stroke="#d18a24" stroke-width="4" stroke-dasharray="16 12"/>');}
       }
     }
     if(Array.isArray(data.elements))data.elements.forEach(el=>{
