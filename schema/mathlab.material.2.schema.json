@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mathlab:material:2",
-  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.1)",
-  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao).",
+  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.2)",
+  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao).",
   "type": "object",
   "required": ["schema", "title", "blocks"],
   "additionalProperties": true,
@@ -72,6 +72,14 @@
         "content": { "type": "string" },
         "svg": { "type": "string" },
         "image": { "$ref": "#/$defs/image" },
+        "illustration": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "layout": { "enum": ["auto", "side", "stacked", "focus"] }
+          },
+          "additionalProperties": false
+        },
         "callout": {
           "type": ["object", "null"],
           "properties": {
