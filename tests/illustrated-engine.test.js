@@ -152,3 +152,28 @@ test('prévia editorial retorna SVG seguro e respeita estilo e controle do bloco
   d.poster.interiorStyle = 'editorial';
   assert.equal(C.previewIllustration(b, d), '');
 });
+
+test('gera gráfico de função afim somente com equação explícita', () => {
+  const spec = I.infer({ title: 'Gráfico da função afim', content: 'y = 2x + 1' });
+  assert.equal(spec.kind, 'linear-function');
+  assert.deepEqual(spec.values, [2, 1]);
+  const svg = I.render(spec);
+  assert.match(svg, /Função afim/);
+  assert.match(svg, /<path d=/);
+  assert.match(svg, /janela x de menos 5 a 5/);
+  assert.equal(I.illustrateBlock({ title: 'Equação', content: 'y = 2x + 1' }), '');
+});
+
+test('gera parábola a partir dos coeficientes explícitos da função quadrática', () => {
+  const spec = I.infer({ title: 'Função quadrática', content: 'y = x² - 3x + 2' });
+  assert.equal(spec.kind, 'quadratic-function');
+  assert.deepEqual(spec.values, [1, -3, 2]);
+  const svg = I.render(spec);
+  assert.match(svg, /Função quadrática/);
+  assert.match(svg, /<path d=/);
+});
+
+test('recusa gráficos com múltiplas equações ou coeficientes fora do intervalo', () => {
+  assert.equal(I.illustrateBlock({ title: 'Gráfico da função quadrática', content: 'y = 8x² - 3x + 2' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de funções', content: 'y = 2x + 1 e y = -x + 3' }), '');
+});
