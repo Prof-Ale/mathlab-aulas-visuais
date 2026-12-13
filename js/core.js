@@ -1281,7 +1281,7 @@
     // A normalização atual emite o controle opcional de ilustração por bloco; por isso, a saída é declarada como contrato 2.2.
     const contractIn = String(o.contractVersion || '');
     const contractMinor = /^2\.(\d+)/.exec(contractIn);
-    m.contractVersion = contractMinor && Number(contractMinor[1]) >= 3 ? contractIn : '2.3';
+    m.contractVersion = contractMinor && Number(contractMinor[1]) >= 4 ? contractIn : '2.4';
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
