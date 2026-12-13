@@ -301,7 +301,7 @@
       '<text x="412" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">100,0</text>' +
       '<text x="520" y="' + (yTotal + 18) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">' + total + '</text>';
     const bodySvg = '<text x="320" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Tabela de frequência</text>' + header + body + footer;
-    return svgFrame('Tabela de frequência', 'Tabela com classes de mesma amplitude, frequências absolutas, frequências relativas percentuais e frequências acumuladas. Total de observações: ' + total + '.', bodySvg, '0 0 640 330');
+    return svgFrame('Tabela de frequência', 'Tabela com classes de mesma amplitude, frequências absolutas, frequências relativas percentuais e frequências acumuladas. Total de observações: ' + total + '.', bodySvg, '0 0 640 350');
   }
 
   function histogramSvg(rows) {
