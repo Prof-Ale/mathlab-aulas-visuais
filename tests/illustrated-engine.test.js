@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const I = require('../js/illustrated-engine.js');
 const C = require('../js/core.js');
 
@@ -212,6 +214,26 @@ test('imagem autoral anexada tem prioridade sobre a geração automática', () =
   const d = C.demo();
   d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
   d.blocks = [{ type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.', image: { mime: 'image/png', data: 'aGVsbG8=', alt: 'Frações' }, illustration: { enabled: true, layout: 'auto' } }];
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
+  assert.match(html, /data:image\/png;base64/);
+});
+
+test('Editor oferece prompt visual, anexação de imagem e revisão por bloco', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /data-a="copyblockvisual"/);
+  assert.match(app, /data-a="setblockimage"/);
+  assert.match(app, /data-a="reviewillustration"/);
+  assert.match(app, /data-a="clearillustrationreview"/);
+  assert.match(app, /Nome de quem revisou/);
+});
+
+test('prévia automática cede lugar à imagem autoral anexada', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  const b = { id: 'image-1', type: 'visual', title: 'Frações', content: 'Representamos 3/4 do inteiro.', image: { mime: 'image/png', data: 'aGVsbG8=', alt: 'Representação de fração' }, illustration: { enabled: true, layout: 'auto' } };
+  d.blocks = [b];
+  assert.equal(C.previewIllustration(b, d), '');
   const html = C.toApostila(d, { perfil: 'estudante' });
   assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
   assert.match(html, /data:image\/png;base64/);
