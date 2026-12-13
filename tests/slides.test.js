@@ -98,6 +98,30 @@ test('material vazio ou quase vazio não quebra', () => {
   }
 });
 
+
+test('projeto Motion Lab exporta sequência HTML com reprodução temporal das cenas', () => {
+  const m = C.normalize(base([
+    bloco('visual', 'Cena 1: abertura', 'Apresentar a parábola.'),
+    bloco('visual', 'Cena 2: raízes', 'Identificar as raízes.')
+  ], {
+    meta: { motionLabProject: {
+      film: { duration: 6 },
+      scenes: [{ id: 'abertura', start: 0, end: 2 }, { id: 'raizes', start: 2, end: 6 }]
+    } }
+  }));
+  const plan=C.slidePlan(m);
+  const timed=plan.slides.filter(s=>s.motionTiming);
+  assert.equal(timed.length,2);
+  assert.equal(timed[0].motionTiming.start,0);
+  assert.equal(timed[0].motionTiming.end,2);
+  assert.equal(timed[1].motionTiming.start,2);
+  const html=C.toSlides(m);
+  assert.match(html,/bMotionPlay/);
+  assert.match(html,/MATHLAB_MOTION_TIMELINE/);
+  assert.match(html,/data-motion-start="0"/);
+  assert.match(html,/data-motion-end="6"/);
+});
+
 test('callout aparece no último slide do bloco', () => {
   const m = base([bloco('nota', 'Erros', 'texto', { callout: { kind: 'atencao', text: 'Cuidado com o sinal.' } })]);
   const p = C.slidePlan(m);

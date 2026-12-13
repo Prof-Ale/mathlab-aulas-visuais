@@ -1121,7 +1121,7 @@
   }
 
   /* ---------- normalização, validação, importação ---------- */
-  const CALLOUTS = { dica: ['💡 DICA DE OURO', 'gold'], sabia: ['🔎 VOCÊ SABIA?', 'know'], atencao: ['⚠️ ATENÇÃO AOS DETALHES!', 'warn'], prova: ['🎯 COBRANÇA EM PROVAS', 'prova'] };
+  const CALLOUTS = { dica: ['💡 DICA DE OURO', 'gold'], sabia: ['🔎 VOCÊ SABIA?', 'know'], equivalente: ['EQUIVALENTE TEXTUAL', 'know'], atencao: ['⚠️ ATENÇÃO AOS DETALHES!', 'warn'], prova: ['🎯 COBRANÇA EM PROVAS', 'prova'] };
 
   /* ---------- estado de revisão: só o professor valida, aqui no site ---------- */
   function hashConteudo(m) {
@@ -2297,9 +2297,12 @@
   /* slidePlan: dados puros (testáveis). toSlides: um HTML único, autocontido, com navegação por teclado. */
   function slidePlan(m, o) {
     m = normalize(m); o = o || {};
-    const maxW = o.maxPalavras > 20 ? o.maxPalavras : 90;
-    const maxWFig = Math.min(maxW, 35);
+    const motionProject = m.meta && m.meta.motionLabProject;
+    const maxW = o.maxPalavras > 20 ? o.maxPalavras : (motionProject ? 160 : 90);
+    const maxWFig = motionProject ? maxW : Math.min(maxW, 35);
     const rev = estadoRevisao(m);
+    const motionSceneList = motionProject && Array.isArray(motionProject.scenes) ? motionProject.scenes.slice().sort((a,b)=>a.start-b.start) : [];
+    let motionSceneIndex = 0;
     const slides = [];
     const rep = { slides: 0, blocosDivididos: 0, gabaritoOmitido: 0, densos: 0 };
     slides.push({ kind: 'capa', title: m.title, meta: [m.discipline, m.level, m.duration, m.author].filter(Boolean), status: '', validado: rev.validado });
@@ -2316,7 +2319,8 @@
     };
     m.blocks.forEach((b) => {
       if (b.type === 'gabarito' && !o.gabarito) { rep.gabaritoOmitido++; return; }
-      const [label, icon] = BLOCK_TYPES[b.type] || BLOCK_TYPES.nota;
+      const motionScene = b.type === 'visual' && motionSceneList.length ? motionSceneList[motionSceneIndex++] : null;
+      const [label, icon] = motionScene ? ['Cena Motion Lab', '🎞️'] : (BLOCK_TYPES[b.type] || BLOCK_TYPES.nota);
       const base = String(b.content || '').replace(/\r\n?/g, '\n');
       const raw = (o.docente ? base : semSecoesDocentes(base)).trim();
       if (!raw && !b.svg && !b.callout) return;
@@ -2354,6 +2358,7 @@
           callout: i === groups.length - 1 && !(b.svg && wc(raw) > maxWFig) ? b.callout : null,
           svg: i === groups.length - 1 && b.svg && wc(raw) <= maxWFig ? b.svg : '',
           words: wc(text),
+          motionTiming: motionScene ? { id: motionScene.id, start: motionScene.start + (motionScene.end - motionScene.start) * i / groups.length, end: motionScene.start + (motionScene.end - motionScene.start) * (i + 1) / groups.length } : null,
         });
       });
       if (b.svg && wc(raw) > maxWFig) slides.splice(posFig, 0, { kind: 'figura', tipo: b.type, icon, label, blockId: b.id, title: b.title + ' · figura', svg: b.svg, callout: b.callout, words: 0 });
@@ -2363,7 +2368,7 @@
     slides.push({ kind: 'fim', title: 'Fim', meta: [m.title], status: '', validado: rev.validado });
     slides.forEach((s) => { if (s.words > maxW * 1.4) rep.densos++; });
     rep.slides = slides.length;
-    return { slides, relatorio: rep, titulo: m.title, idioma: 'pt-BR' };
+    return { slides, relatorio: rep, titulo: m.title, idioma: 'pt-BR', motionDuration: motionProject && motionProject.film ? motionProject.film.duration : null };
   }
 
   const SLIDES_CSS = [
@@ -2380,6 +2385,13 @@
     '.slide .body blockquote{border-left:6px solid var(--gold);margin:.4em 0;padding:2px 16px;background:#fffbea}',
     '.slide .body .math{font-family:Cambria,"Times New Roman",serif;font-style:italic}',
     '.slide .fig{text-align:center;margin:8px 0;flex:1;min-height:0}.slide .fig svg{max-width:100%;max-height:100%;height:auto;width:auto}',
+    '.slide[data-motion-id]{display:grid;grid-template-columns:minmax(300px,.82fr) minmax(0,1.18fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:24px;row-gap:8px;align-content:stretch}',
+    '.slide[data-motion-id]>.tag{grid-column:1/-1;grid-row:1}',
+    '.slide[data-motion-id]>h2{grid-column:1/-1;grid-row:2;margin-bottom:8px}',
+    '.slide[data-motion-id] .body{grid-column:1;grid-row:3;font-size:24px;line-height:1.3;min-height:0;overflow:auto;padding-right:8px}',
+    '.slide[data-motion-id] .fig{grid-column:2;grid-row:3;display:flex;justify-content:center;align-items:center;width:100%;height:100%;min-height:0;margin:0}',
+    '.slide[data-motion-id] .fig svg{width:100%;max-width:100%;max-height:100%;height:auto}',
+    '.slide[data-motion-id] .co{grid-column:1/-1;grid-row:4;font-size:20px;line-height:1.25;max-height:100px;overflow:auto;margin:0}',
     '.slide .co{border-left:10px solid var(--navy);background:#fff;border-radius:10px;padding:10px 18px;margin-top:12px;font-size:.78em;line-height:1.35}',
     '.slide .co.gold{border-color:#b07d00;background:#fff3b8}.slide .co.know{border-color:#0369a1;background:#e0f2fe}.slide .co.warn{border-color:#b91c1c;background:#fee2e2}.slide .co.prova{border-color:#6d28d9;background:#efe6ff}',
     '.slide .co b{display:block;font-size:.8em;letter-spacing:.3px}',
@@ -2409,12 +2421,14 @@
     'body .slide:last-of-type,body.js .slide:last-of-type{page-break-after:auto!important;break-after:auto!important}.hud,#ov,#help,.skip{display:none!important}.slide,.slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}',
   ].join('\n');
 
-  const SLIDES_JS = '(function(){var d=document,b=d.body;var S=[].slice.call(d.querySelectorAll(".slide"));if(!S.length)return;b.className="js";var i=0,live=d.getElementById("live"),bar=d.getElementById("bar"),cnt=d.getElementById("cnt"),ov=d.getElementById("ov"),help=d.getElementById("help");' +
+  const SLIDES_JS = '(function(){var d=document,b=d.body;var S=[].slice.call(d.querySelectorAll(".slide"));if(!S.length)return;var motion=window.MATHLAB_MOTION_TIMELINE||null,motionTimer=null,motionStart=0,lastMotionIndex=-1;b.className="js";var i=0,live=d.getElementById("live"),bar=d.getElementById("bar"),cnt=d.getElementById("cnt"),ov=d.getElementById("ov"),help=d.getElementById("help");' +
     'function fit(){var k=Math.min(innerWidth/1280,(innerHeight-52)/720);S.forEach(function(s){s.style.setProperty("--k",String(k))});}' +
     'function shrink(s){var bd=s.querySelector(".body");if(!bd)return;bd.style.fontSize="";var f=1;while(bd.scrollHeight>bd.clientHeight+2&&f>0.62){f-=0.06;bd.style.fontSize=(32*f)+"px";}}' +
     'function show(n,say){i=Math.max(0,Math.min(S.length-1,n));S.forEach(function(s,j){s.classList.toggle("on",j===i);s.setAttribute("aria-hidden",j===i?"false":"true")});shrink(S[i]);cnt.textContent=(i+1)+" / "+S.length;bar.style.width=((i+1)/S.length*100)+"%";' +
     'if(say!==false)live.textContent="Slide "+(i+1)+" de "+S.length+": "+(S[i].getAttribute("data-title")||"");try{history.replaceState(null,"","#s"+(i+1))}catch(e){}}' +
-    'function go(n){show(n)}function next(){go(i+1)}function prev(){go(i-1)}' +
+    'function stopMotion(){if(motionTimer!==null){clearTimeout(motionTimer);motionTimer=null}}' +
+    'function playMotion(){if(!motion||!motion.scenes.length)return;stopMotion();motionStart=performance.now();lastMotionIndex=-1;function tick(){var t=(performance.now()-motionStart)/1000;var current=motion.scenes.find(function(x){return t>=x.start&&t<x.end});if(current&&current.index!==lastMotionIndex){show(current.index,false);lastMotionIndex=current.index}if(t<motion.duration){motionTimer=setTimeout(tick,50)}else{stopMotion()}}tick()}' +
+    'function go(n){stopMotion();show(n)}function next(){go(i+1)}function prev(){go(i-1)}' +
     'function toggle(el,on){el.hidden=on===undefined?!el.hidden:!on}' +
     'function openOv(){var l=d.getElementById("ovl");l.innerHTML=S.map(function(s,j){return \'<li><a href="#s\'+(j+1)+\'" data-n="\'+j+\'">\'+(s.getAttribute("data-title")||"Slide "+(j+1)).replace(/</g,"&lt;")+"</a></li>"}).join("");toggle(ov,true);var a=l.querySelector("a");if(a)a.focus()}' +
     'function fs(){if(d.fullscreenElement){d.exitFullscreen()}else if(d.documentElement.requestFullscreen){d.documentElement.requestFullscreen()}}' +
@@ -2423,7 +2437,7 @@
     'else if(k==="ArrowLeft"||k==="PageUp"||k==="Backspace"){prev();e.preventDefault()}else if(k==="Home"){go(0);e.preventDefault()}else if(k==="End"){go(S.length-1);e.preventDefault()}' +
     'else if(k==="f"||k==="F"){fs()}else if(k==="o"||k==="O"){openOv()}else if(k==="?"||k==="h"||k==="H"){toggle(help)}else if(k==="Escape"){toggle(help,false)}});' +
     'd.getElementById("ovl").addEventListener("click",function(e){var a=e.target.closest("a");if(!a)return;e.preventDefault();toggle(ov,false);go(+a.getAttribute("data-n"))});' +
-    'd.getElementById("bPrev").onclick=prev;d.getElementById("bNext").onclick=next;d.getElementById("bOv").onclick=openOv;d.getElementById("bFs").onclick=fs;d.getElementById("bHelp").onclick=function(){toggle(help)};' +
+    'd.getElementById("bPrev").onclick=prev;d.getElementById("bNext").onclick=next;var mp=d.getElementById("bMotionPlay"),mq=d.getElementById("bMotionPause");if(mp)mp.onclick=playMotion;if(mq)mq.onclick=stopMotion;d.getElementById("bOv").onclick=openOv;d.getElementById("bFs").onclick=fs;d.getElementById("bHelp").onclick=function(){toggle(help)};' +
     'var x0=null;d.addEventListener("touchstart",function(e){x0=e.touches[0].clientX},{passive:true});d.addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50){dx<0?next():prev()}x0=null},{passive:true});' +
     'addEventListener("resize",function(){fit();shrink(S[i])});addEventListener("hashchange",function(){var m=/^#s(\\d+)$/.exec(location.hash);if(m)show(+m[1]-1)});' +
     'fit();var m0=/^#s(\\d+)$/.exec(location.hash);show(m0?+m0[1]-1:0,false);})();';
@@ -2435,7 +2449,8 @@
     const parts = plan.slides.map((s, idx) => {
       const id = 's' + (idx + 1), num = '<span class="num" aria-hidden="true">' + (idx + 1) + '/' + n + '</span>';
       const label = (idx + 1) + ' de ' + n + ': ' + s.title;
-      const head = '<section class="slide ' + s.kind + '" id="' + id + '" data-title="' + esc(s.title) + '" role="group" aria-roledescription="slide" aria-label="' + esc(label) + '">';
+      const motionAttr = s.motionTiming ? ' data-motion-start="' + esc(s.motionTiming.start) + '" data-motion-end="' + esc(s.motionTiming.end) + '" data-motion-id="' + esc(s.motionTiming.id) + '"' : '';
+      const head = '<section class="slide ' + s.kind + '" id="' + id + '" data-title="' + esc(s.title) + '"' + motionAttr + ' role="group" aria-roledescription="slide" aria-label="' + esc(label) + '">';
       if (s.kind === 'capa' || s.kind === 'fim') {
         return head + '<h1>' + esc(s.title) + '</h1><div class="meta">' + s.meta.map(esc).join(' · ') + '</div>' + (s.status ? '<div class="status">' + esc(s.status) + '</div>' : '') + num + '</section>';
       }
@@ -2453,14 +2468,18 @@
       return head + '<span class="tag"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.label) + '</span><h2>' + esc(s.title) + '</h2>' + (body ? '<div class="body">' + body + '</div>' : '') + fig + co + num + '</section>';
     });
     const titulo = esc(plan.titulo);
+    const motionScenes = plan.slides.map((s,index)=>s.motionTiming?{index,start:s.motionTiming.start,end:s.motionTiming.end,id:s.motionTiming.id}:null).filter(Boolean);
+    const motionEnabled = motionScenes.length > 0 && Number.isFinite(plan.motionDuration) && plan.motionDuration > 0;
+    const motionConfig = motionEnabled ? '<script>window.MATHLAB_MOTION_TIMELINE=' + JSON.stringify({duration:plan.motionDuration,scenes:motionScenes}) + ';</script>' : '';
+    const motionControls = motionEnabled ? '<button id="bMotionPlay" type="button" aria-label="Reproduzir sequência temporal">▶ Reproduzir animação</button><button id="bMotionPause" type="button" aria-label="Pausar sequência temporal">Pausar</button>' : '';
     return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + titulo + ' · apresentação</title>' + getKatexStyleTag() + '<style>' + SLIDES_CSS + '</style></head>' +
       '<body class="no-js"><a class="skip" href="#deck">Ir para a apresentação</a><main id="deck" aria-label="Apresentação: ' + titulo + '">' + parts.join('\n') + '</main>' +
       '<div id="live" class="sr" aria-live="polite" role="status"></div>' +
-      '<nav class="hud" aria-label="Controles da apresentação"><button id="bPrev" type="button" aria-label="Slide anterior">◀</button><button id="bNext" type="button" aria-label="Próximo slide">▶</button><span id="cnt" aria-hidden="true">1 / ' + n + '</span><div class="bar" aria-hidden="true"><i id="bar"></i></div>' +
+      '<nav class="hud" aria-label="Controles da apresentação"><button id="bPrev" type="button" aria-label="Slide anterior">◀</button><button id="bNext" type="button" aria-label="Próximo slide">▶</button>' + motionControls + '<span id="cnt" aria-hidden="true">1 / ' + n + '</span><div class="bar" aria-hidden="true"><i id="bar"></i></div>' +
       '<button id="bOv" type="button">Índice (O)</button><button id="bFs" type="button">Tela cheia (F)</button><button id="bHelp" type="button">Ajuda (?)</button></nav>' +
       '<div id="ov" hidden role="dialog" aria-modal="true" aria-label="Índice dos slides"><h2>Índice</h2><ol id="ovl"></ol><p>Esc fecha.</p></div>' +
       '<div id="help" hidden role="dialog" aria-label="Atalhos"><b>Atalhos</b><br>→ ↓ Espaço: próximo · ← ↑: anterior<br>Home/End: primeiro/último · O: índice · F: tela cheia<br>Imprimir (Ctrl+P): um slide por página.</div>' +
-      '<script>' + SLIDES_JS + '</script></body></html>';
+      motionConfig + '<script>' + SLIDES_JS + '</script></body></html>';
   }
 
   /* ---------- Banco de questões por habilidade (mathlab.bank/1) ---------- */

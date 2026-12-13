@@ -1,0 +1,18 @@
+{
+  "name": "MathLab Motion Lab runtime",
+  "contractVersion": "0.1.0",
+  "distributionVersion": "0.1.0",
+  "sourceRepository": "https://github.com/Prof-Ale/mathlab-motion-lab",
+  "sourceCommit": "18b925268cdbf464f735f4ccc27c79845735ef0b",
+  "license": "MIT",
+  "licenseFile": "LICENSE",
+  "files": [
+    "scene-engine.js",
+    "animation-engine.js",
+    "canvas2d.js",
+    "core/time.js",
+    "core/geometry.js",
+    "core/labels.js"
+  ],
+  "policy": "Vendored, version-pinned browser distribution. Update only from a reviewed Motion Lab release; do not edit the copied engine files locally."
+}

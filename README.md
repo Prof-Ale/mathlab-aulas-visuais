@@ -223,7 +223,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 41 suítes em tests/
+npm test                                  # executa todas as 43 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -241,7 +241,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 41 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 43 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
@@ -261,3 +261,15 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 | **1.2** | Remoção do teto de 6 páginas, perfis modulares (`completo`, `expositivo`, `expositivo_visual`, `pratica`) e auditoria coerente com o perfil. |
 | **1.1** | Miolo A4 completo na aba *Apostila completa* e caixas de destaque (`callout`: dica, sabia, atenção, prova). |
 
+
+## Estúdio MathLab Motion Lab
+
+O grupo **Criar** inclui o Estúdio Motion Lab para importar projetos JSON 0.1.0, validar o contrato, pré-visualizar cenas no Canvas 2D, controlar a linha temporal e salvar o projeto como material MathLab.
+
+A saída HTML reproduz a sequência temporal. O PowerPoint contém slides de cena com imagens estáticas rasterizadas e transições temporizadas. O projeto JSON original permanece preservado nos metadados do material.
+
+A Biblioteca MRD permanece privada. A importação aceita somente o export controlado de metadados autorizados, sem PDFs, texto integral ou identificadores internos do Drive.
+
+Documentação:
+- [Integração Motion Lab](docs/INTEGRACAO_MOTION_LAB.md)
+- [Integração Biblioteca MRD](docs/INTEGRACAO_MRD_MOTION_LAB.md)

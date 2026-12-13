@@ -1,0 +1,39 @@
+{
+  "schema": "mathlab.biblioteca-export/1",
+  "geradoEm": "2026-12-12",
+  "versaoCatalogo": "2026-12-12",
+  "aviso": "Somente metadados autorizados.",
+  "obras": [
+    {
+      "id": "MRD-MAT-2025-0005",
+      "referencia": "Autor. Matemática em contextos. Editora, 2025.",
+      "titulo": "Matemática em contextos",
+      "subtitulo": null,
+      "editora": "Editora",
+      "anoPublicacao": 2025,
+      "anoEscolar": "1ª série EM",
+      "etapa": "Ensino Médio",
+      "tipoMaterial": "livro_didatico_estudante",
+      "colecao": "Coleção",
+      "nivelAnalise": "mapeado",
+      "secoes": [
+        {
+          "titulo": "Medidas e notação científica",
+          "paginaInicio": 8,
+          "paginaFim": 23,
+          "habilidadesBncc": [
+            "EM13MAT103"
+          ],
+          "bimestre": 1,
+          "eixo": null,
+          "topicos": [
+            "Grandezas"
+          ],
+          "grupo": null,
+          "anoEscolar": null
+        }
+      ],
+      "limites": []
+    }
+  ]
+}
