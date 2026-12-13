@@ -358,3 +358,11 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 .ae-evidence dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:760px){.curriculum-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.curriculum-intro .b{width:100%}}
 @media(max-width:480px){.curriculum-stats{grid-template-columns:1fr 1fr}.ae-evidence dl{grid-template-columns:1fr;gap:2px}.ae-evidence dd{margin-bottom:8px}.curriculum-filter .row{display:grid;grid-template-columns:1fr}}
+
+
+/* MathLab Motion Lab authoring and preview */
+.motion-preview-card canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#fbfaf7;border:1px solid var(--line);border-radius:12px}
+.motion-preview-card input[type=range]{max-width:280px;min-height:32px}
+#motion-validation{margin-top:10px}
+#motion-equivalent{min-height:2.5em;margin:.6em 0}
+@media(max-width:680px){.motion-preview-card .btns{align-items:stretch}.motion-preview-card input[type=range]{width:100%;max-width:none}}
