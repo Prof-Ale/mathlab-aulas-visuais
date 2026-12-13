@@ -161,7 +161,7 @@
     const nums = numberTokens([title, content].join(' '));
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
-    if (/\\bh2o\\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
+    if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
     if (/celula vegetal/.test(text) && /celula animal/.test(text)) return { kind: 'none', confidence: 'none', evidence: 'comparação entre tipos celulares exige duas representações coordenadas', values: [] };
     if (/celula vegetal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como vegetal', values: ['vegetal'] };
     if (/celula animal/.test(text)) return { kind: 'cell', confidence: 'high', evidence: 'tipo celular explicitamente identificado como animal', values: ['animal'] };
