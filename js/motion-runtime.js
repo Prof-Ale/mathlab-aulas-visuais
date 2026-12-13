@@ -54,14 +54,18 @@ function drawQuadraticGraph(ctx, graph, progress) {
   const points=sampleFunction(x=>a*x*x+b*x+c,xMin,xMax,361).map(p=>viewport.toScreen(p.x,p.y));
   drawPolyline(ctx,points,{color:COLORS.blue,width:5,progress});
   const delta=b*b-4*a*c;
-  if (a!==0 && delta>=0) {
+  if (a!==0 && delta>=0 && graph.showRoots!==false) {
     const root1=(-b-Math.sqrt(delta))/(2*a), root2=(-b+Math.sqrt(delta))/(2*a);
     drawPoint(ctx,viewport.toScreen(root1,0),{color:COLORS.red,radius:10,label:"x₁"});
     if (Math.abs(root2-root1)>1e-8) drawPoint(ctx,viewport.toScreen(root2,0),{color:COLORS.red,radius:10,label:"x₂",shape:"diamond"});
   }
-  if (a!==0) {
+  if (a!==0 && graph.showVertex!==false) {
     const vx=-b/(2*a), vy=a*vx*vx+b*vx+c;
     drawPoint(ctx,viewport.toScreen(vx,vy),{color:COLORS.gold,radius:12,label:"Vértice"});
+  }
+  if (a!==0 && graph.showAxisOfSymmetry===true) {
+    const vx=-b/(2*a), top=viewport.toScreen(vx,yMax), bottom=viewport.toScreen(vx,yMin);
+    ctx.save();ctx.strokeStyle=COLORS.gold;ctx.lineWidth=3;ctx.setLineDash([14,10]);ctx.beginPath();ctx.moveTo(top.x,top.y);ctx.lineTo(bottom.x,bottom.y);ctx.stroke();ctx.restore();
   }
 }
 
