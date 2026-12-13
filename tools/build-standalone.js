@@ -36,22 +36,29 @@ function inlineExportFonts() {
 
 function inlineStylesCss() {
   let css = rd('css/styles.css');
-  const prefix = 'url("../assets/fontes/';
-  const suffix = '.woff2")';
+  const marker = 'url(';
   let cursor = 0;
-  while ((cursor = css.indexOf(prefix, cursor)) !== -1) {
-    const nameStart = cursor + prefix.length;
-    const nameEnd = css.indexOf(suffix, nameStart);
-    if (nameEnd === -1) break;
-    const file = css.slice(nameStart, nameEnd);
-    const p = path.join(root, 'assets', 'fontes', file);
-    if (fs.existsSync(p)) {
-      const data = 'url("data:font/woff2;base64,' + fs.readFileSync(p).toString('base64') + '")';
-      css = css.slice(0, cursor) + data + css.slice(nameEnd + suffix.length);
+  while ((cursor = css.indexOf(marker, cursor)) !== -1) {
+    const valueStart = cursor + marker.length;
+    const valueEnd = css.indexOf(')', valueStart);
+    if (valueEnd === -1) break;
+    const raw = css.slice(valueStart, valueEnd).trim();
+    const url = raw.replace(/^["']|["']$/g, '');
+    if (url.startsWith('../assets/fontes/')) {
+      const file = url.slice('../assets/fontes/'.length);
+      const fontPath = path.join(root, 'assets', 'fontes', file);
+      if (!fs.existsSync(fontPath)) {
+        throw new Error('Fonte referenciada no CSS não encontrada: ' + file);
+      }
+      const data = 'url("data:font/woff2;base64,' + fs.readFileSync(fontPath).toString('base64') + '")';
+      css = css.slice(0, cursor) + data + css.slice(valueEnd + 1);
       cursor += data.length;
     } else {
-      cursor = nameEnd + suffix.length;
+      cursor = valueEnd + 1;
     }
+  }
+  if (css.includes('../assets/fontes/')) {
+    throw new Error('CSS standalone ainda contém caminhos relativos para assets/fontes');
   }
   return css;
 }
