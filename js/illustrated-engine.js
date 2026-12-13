@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.3.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -170,12 +170,76 @@
     return { layout: 'side', reason: 'texto e representação podem compartilhar a página', words };
   }
 
+  function coefficient(token, defaultValue) {
+    if (token == null || token === '') return defaultValue;
+    const t = String(token).replace(/\s+/g, '').replace(',', '.');
+    if (t === '+') return 1;
+    if (t === '-') return -1;
+    return Number(t);
+  }
+
+  function functionGraphSvg(kind, values, equation) {
+    if (!Array.isArray(values) || values.length !== (kind === 'quadratic-function' ? 3 : 2) || !values.every(Number.isFinite)) return '';
+    if (values.some((v) => Math.abs(v) > 5)) return '';
+    const xmin = -5, xmax = 5, ymin = -10, ymax = 10;
+    const left = 100, top = 70, width = 440, height = 145;
+    const px = (x) => left + ((x - xmin) / (xmax - xmin)) * width;
+    const py = (y) => top + ((ymax - y) / (ymax - ymin)) * height;
+    const grid = [];
+    for (let x = xmin; x <= xmax; x++) {
+      grid.push('<line x1="' + px(x) + '" y1="' + top + '" x2="' + px(x) + '" y2="' + (top + height) + '" stroke="#D9E2EF" stroke-width="1"/>' +
+        '<text x="' + px(x) + '" y="' + (top + height + 18) + '" text-anchor="middle" font-size="11" fill="#475569">' + x + '</text>');
+    }
+    for (let y = ymin; y <= ymax; y += 2) {
+      grid.push('<line x1="' + left + '" y1="' + py(y) + '" x2="' + (left + width) + '" y2="' + py(y) + '" stroke="#D9E2EF" stroke-width="1"/>' +
+        (y !== 0 ? '<text x="' + (left - 12) + '" y="' + (py(y) + 4) + '" text-anchor="end" font-size="11" fill="#475569">' + y + '</text>' : ''));
+    }
+    let path = '', active = false;
+    for (let i = 0; i <= 120; i++) {
+      const x = xmin + (xmax - xmin) * i / 120;
+      const y = kind === 'linear-function' ? values[0] * x + values[1] : values[0] * x * x + values[1] * x + values[2];
+      if (y < ymin || y > ymax || !Number.isFinite(y)) { active = false; continue; }
+      path += (active ? ' L ' : ' M ') + px(x).toFixed(2) + ' ' + py(y).toFixed(2);
+      active = true;
+    }
+    if (!path) return '';
+    const axes = '<line x1="' + left + '" y1="' + py(0) + '" x2="' + (left + width) + '" y2="' + py(0) + '" stroke="#0D2B5B" stroke-width="2.5"/>' +
+      '<line x1="' + px(0) + '" y1="' + top + '" x2="' + px(0) + '" y2="' + (top + height) + '" stroke="#0D2B5B" stroke-width="2.5"/>' +
+      '<text x="555" y="' + (py(0) - 7) + '" font-size="14" font-weight="700" fill="#0D2B5B">x</text><text x="' + (px(0) + 8) + '" y="64" font-size="14" font-weight="700" fill="#0D2B5B">y</text>';
+    const curve = '<path d="' + path + '" fill="none" stroke="#C62828" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+    const label = kind === 'linear-function' ? 'Função afim' : 'Função quadrática';
+    const body = '<text x="320" y="35" text-anchor="middle" font-size="21" font-weight="700" fill="#0D2B5B">' + label + '</text>' +
+      grid.join('') + axes + curve +
+      '<text x="320" y="252" text-anchor="middle" font-size="14" font-weight="700" fill="#1E5FC8">' + esc(equation || '') + '</text>';
+    return svgFrame('Gráfico de ' + label.toLowerCase(), 'Gráfico esquemático da expressão ' + (equation || '') + ', na janela x de menos 5 a 5 e y de menos 10 a 10.', body);
+  }
+
   function infer(input) {
     const title = String(input && input.title || '');
     const content = String(input && input.content || '');
     const topic = String(input && input.topic || '');
     const text = plain([title, content, topic].join(' '));
     const nums = numberTokens([title, content].join(' '));
+    const equationCount = (content.match(/(?:\by\b|f\s*\(\s*x\s*\))\s*=/gi) || []).length;
+    if (equationCount === 1) {
+      const quad = content.match(/(?:\by\b|f\s*\(\s*x\s*\))\s*=\s*([+-]?(?:\d+(?:[.,]\d+)?)?)\s*x(?:\^2|²)\s*([+-]\s*(?:\d+(?:[.,]\d+)?)?\s*x)?\s*([+-]\s*\d+(?:[.,]\d+)?)?/i);
+      if (quad && (/funcao quadratica|parabola|grafico/.test(text) || /f\s*\(/i.test(content))) {
+        const values = [coefficient(quad[1], 1), coefficient(quad[2] ? quad[2].replace(/x/i, '') : '', 0), coefficient(quad[3], 0)];
+        if (values.every(Number.isFinite) && values.every((v) => Math.abs(v) <= 5)) {
+          return { kind: 'quadratic-function', confidence: 'high', evidence: 'equação quadrática explícita com coeficientes identificados', values, equation: quad[0].replace(/\s+/g, ' ').trim() };
+        }
+        return { kind: 'none', confidence: 'none', evidence: 'coeficientes fora do intervalo gráfico suportado', values: [] };
+      }
+      const linear = content.match(/(?:\by\b|f\s*\(\s*x\s*\))\s*=\s*([+-]?(?:\d+(?:[.,]\d+)?)?)\s*x(?!\s*(?:\^|²))\s*([+-]\s*\d+(?:[.,]\d+)?)?/i);
+      if (linear && (/funcao afim|funcao linear|grafico/.test(text) || /f\s*\(/i.test(content))) {
+        const values = [coefficient(linear[1], 1), coefficient(linear[2], 0)];
+        if (values.every(Number.isFinite) && values.every((v) => Math.abs(v) <= 5)) {
+          return { kind: 'linear-function', confidence: 'high', evidence: 'equação afim explícita com coeficientes identificados', values, equation: linear[0].replace(/\s+/g, ' ').trim() };
+        }
+        return { kind: 'none', confidence: 'none', evidence: 'coeficientes fora do intervalo gráfico suportado', values: [] };
+      }
+    }
+
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
     if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
@@ -212,6 +276,8 @@
 
   function render(spec) {
     if (!spec || !spec.kind) return '';
+    if (spec.kind === 'linear-function') return functionGraphSvg(spec.kind, spec.values, spec.equation);
+    if (spec.kind === 'quadratic-function') return functionGraphSvg(spec.kind, spec.values, spec.equation);
     if (spec.kind === 'fraction') return spec.values && spec.values.every((v) => Number.isInteger(v)) ? fractionSvg(spec.values[0], spec.values[1]) : '';
     if (spec.kind === 'number-line') return numberLineSvg(spec.values || []);
     if (spec.kind === 'proportion') return proportionSvg(spec.values || []);

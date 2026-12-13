@@ -1,4 +1,4 @@
-# MathLab Illustrated Engine v1.2
+# MathLab Illustrated Engine v1.3
 
 ## Objetivo
 Gerar ilustrações vetoriais pedagógicas determinísticas, acessíveis e offline, integradas ao renderizador editorial existente. O motor não substitui a validação docente nem presume equivalência entre palavras e conceitos.
@@ -11,7 +11,7 @@ Gerar ilustrações vetoriais pedagógicas determinísticas, acessíveis e offli
 5. O renderizador editorial aplica sanitização, paginação e exportação existentes.
 
 ## Representações disponíveis
-- Matemática: frações com valores explícitos, reta numérica de inteiros, razão/proporção com dois valores explícitos e figuras geométricas nomeadas (triângulo, quadrado, retângulo e círculo).
+- Matemática: frações com valores explícitos, reta numérica de inteiros, razão/proporção com dois valores explícitos, figuras geométricas nomeadas (triângulo, quadrado, retângulo e círculo), gráfico de função afim e gráfico de função quadrática com equação explícita.
 - História: linha do tempo com dois ou mais anos explícitos entre 1000 e 2100.
 - Química: molécula de água somente quando a fórmula H2O aparece explicitamente.
 - Biologia: esquemas distintos de célula vegetal e célula animal, apenas quando o tipo celular é nomeado.
@@ -52,3 +52,13 @@ A composição automática é uma sugestão determinística, não uma avaliaçã
 ## Contrato de material 2.2
 
 O campo `blocks[].illustration` é opcional e aditivo. Materiais 2.0 e 2.1 continuam válidos. A ausência do campo equivale a geração permitida e composição automática, desde que o professor tenha ativado o estilo Caderno ilustrado.
+
+## Gráficos de funções (v1.3)
+
+- Função afim: exige uma equação explícita no formato `y = mx + b` ou `f(x) = mx + b`, com coeficientes identificados.
+- Função quadrática: exige uma equação explícita no formato `y = ax² + bx + c` ou `f(x) = ax^2 + bx + c`; coeficientes omitidos na expressão são interpretados pela notação algébrica usual (coeficiente unitário ou termo nulo).
+- A janela gráfica fixa é x de −5 a 5 e y de −10 a 10. Os coeficientes têm módulo máximo 5. A janela é um recorte de visualização, não uma afirmação sobre domínio ou imagem da função.
+- Equações múltiplas no mesmo bloco, expressões ambíguas e coeficientes fora dos limites são recusados.
+- O gráfico inclui eixos, grade, escala numérica, curva e descrição acessível. Trechos fora da janela são recortados por amostragem, sem alterar a expressão.
+
+A visualização é esquemática. Não calcula raízes, vértice, domínio, imagem ou intervalos de crescimento. Esses elementos só devem aparecer quando forem calculados e validados separadamente.
