@@ -406,3 +406,19 @@ test('diagrama de dispersão representa valores negativos e pontos com uma coord
   assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n2; 2\n3; 2' }).includes('linha de tendência'), true);
 });
 
+
+
+test('diagrama de dispersão recusa qualquer par repetido e preserva escala decimal pequena', () => {
+  assert.equal(I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n1; 2\n2; 3' }), '');
+  const svg = I.illustrateBlock({ title: 'Diagrama de dispersão', content: '0,001; 0,001\n0,002; 0,002' });
+  assert.match(svg, /<circle/);
+  const coords = Array.from(svg.matchAll(/<circle cx="([0-9.]+)" cy="([0-9.]+)"/g));
+  assert.equal(coords.length, 2);
+  assert.ok(Math.abs(Number(coords[0][1]) - Number(coords[1][1])) > 100);
+  assert.ok(Math.abs(Number(coords[0][2]) - Number(coords[1][2])) > 30);
+});
+
+test('descrição acessível do diagrama de dispersão expõe todos os pares ordenados', () => {
+  const svg = I.illustrateBlock({ title: 'Diagrama de dispersão', content: '1; 2\n3; 4' });
+  assert.match(svg, /\(1, 2\); \(3, 4\)/);
+});

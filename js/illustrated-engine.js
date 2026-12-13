@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.8.0
+/* MathLab Illustrated Engine v1.8.1
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.8.0';
+  const VERSION = '1.8.1';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -198,17 +198,19 @@
       rows.push({ x: Number(match[1].replace(',', '.')), y: Number(match[2].replace(',', '.')) });
     }
     if (!rows.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 100000 && Math.abs(p.y) <= 100000)) return null;
-    if (new Set(rows.map((p) => p.x + '|' + p.y)).size < 2) return null;
+    if (new Set(rows.map((p) => p.x + '|' + p.y)).size !== rows.length) return null;
     return rows;
   }
 
   function scatterPlotSvg(rows) {
     if (!Array.isArray(rows) || rows.length < 2 || rows.length > 12 ||
         !rows.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 100000 && Math.abs(p.y) <= 100000)) return '';
-    if (new Set(rows.map((p) => p.x + '|' + p.y)).size < 2) return '';
+    if (new Set(rows.map((p) => p.x + '|' + p.y)).size !== rows.length) return '';
     const minX = Math.min(...rows.map((p) => p.x)), maxX = Math.max(...rows.map((p) => p.x));
     const minY = Math.min(...rows.map((p) => p.y)), maxY = Math.max(...rows.map((p) => p.y));
-    const padX = Math.max((maxX - minX) * 0.12, 1), padY = Math.max((maxY - minY) * 0.12, 1);
+    const spanX = maxX - minX, spanY = maxY - minY;
+    const padX = spanX > 0 ? spanX * 0.12 : Math.max(Math.abs(minX) * 0.12, 1);
+    const padY = spanY > 0 ? spanY * 0.12 : Math.max(Math.abs(minY) * 0.12, 1);
     const x0 = minX - padX, x1 = maxX + padX, y0 = minY - padY, y1 = maxY + padY;
     const left = 100, top = 70, width = 440, height = 140, bottom = top + height;
     const px = (v) => left + (v - x0) / (x1 - x0) * width;
@@ -227,7 +229,7 @@
     const axes = '<text x="320" y="252" text-anchor="middle" font-size="13" font-weight="700" fill="#0D2B5B">Variável x</text>' +
       '<text x="28" y="140" text-anchor="middle" transform="rotate(-90 28 140)" font-size="13" font-weight="700" fill="#0D2B5B">Variável y</text>';
     const body = '<text x="320" y="38" text-anchor="middle" font-size="21" font-weight="700" fill="#0D2B5B">Diagrama de dispersão</text>' + grid.join('') + points + axes;
-    return svgFrame('Diagrama de dispersão', 'Diagrama de dispersão com ' + rows.length + ' pares ordenados informados explicitamente. Os pontos são mostrados sem linha de tendência nem cálculo de correlação.', body);
+    return svgFrame('Diagrama de dispersão', 'Diagrama de dispersão com os pares ordenados: ' + rows.map((p) => '(' + fmt(p.x) + ', ' + fmt(p.y) + ')').join('; ') + '. Os pontos são mostrados sem linha de tendência nem cálculo de correlação.', body);
   }
 
   function chartRowsFromContent(content, maxRows) {
