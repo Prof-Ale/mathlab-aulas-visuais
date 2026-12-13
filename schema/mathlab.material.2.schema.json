@@ -36,7 +36,7 @@
       "type": "array",
       "items": { "$ref": "#/$defs/reference" }
     },
-    "poster": { "type": ["object", "null"] },
+    "poster": { "type": ["object", "null"], "properties": { "illustrationsEnabled": { "type": "boolean" } } },
     "coverImage": { "$ref": "#/$defs/image" },
     "claims": { "type": "array", "items": { "$ref": "#/$defs/claim" } },
     "calculations": { "type": "array", "items": { "$ref": "#/$defs/calculation" } },
