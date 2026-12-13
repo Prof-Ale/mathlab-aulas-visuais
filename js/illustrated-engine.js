@@ -208,7 +208,9 @@
     if (new Set(rows.map((p) => p.x + '|' + p.y)).size !== rows.length) return '';
     const minX = Math.min(...rows.map((p) => p.x)), maxX = Math.max(...rows.map((p) => p.x));
     const minY = Math.min(...rows.map((p) => p.y)), maxY = Math.max(...rows.map((p) => p.y));
-    const spanX = maxX - minX, spanY = maxY - minY;\n    const padX = spanX > 0 ? spanX * 0.12 : Math.max(Math.abs(minX) * 0.12, 1);\n    const padY = spanY > 0 ? spanY * 0.12 : Math.max(Math.abs(minY) * 0.12, 1);
+    const spanX = maxX - minX, spanY = maxY - minY;
+    const padX = spanX > 0 ? spanX * 0.12 : Math.max(Math.abs(minX) * 0.12, 1);
+    const padY = spanY > 0 ? spanY * 0.12 : Math.max(Math.abs(minY) * 0.12, 1);
     const x0 = minX - padX, x1 = maxX + padX, y0 = minY - padY, y1 = maxY + padY;
     const left = 100, top = 70, width = 440, height = 140, bottom = top + height;
     const px = (v) => left + (v - x0) / (x1 - x0) * width;
