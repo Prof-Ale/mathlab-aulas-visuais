@@ -1273,7 +1273,7 @@
       m.revisao = { aprovado: o.revisao.aprovado === true, revisadoPor: String(o.revisao.revisadoPor || ''), data: String(o.revisao.data || ''), hash: String(o.revisao.hash || '') };
     }
     if (!m.title) m.title = m.topic || (m.poster && m.poster.title) || 'Material sem título';
-    // Contrato 2.1 (opcional): guarda o que veio, sem inventar nada.
+    // Contrato 2.2 (opcional): guarda a versão declarada sem inventar nem atualizar materiais antigos.
     if (/^2\.\d+(\.\d+)?$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
