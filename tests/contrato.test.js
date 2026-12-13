@@ -156,3 +156,34 @@ test('contrato 2.4 preserva ecossistema e vínculo MathLab em questões no round
   assert.deepStrictEqual(exported.questions[0].mathlab, integrado.questions[0].mathlab);
   assert.equal(exported.contractVersion, '2.4');
 });
+
+
+test('contrato 2.4 normaliza ecossistema de modo aditivo sem alterar materiais legados', () => {
+  const legado = exemplo();
+  const normalizadoLegado = C.normalize(legado);
+  assert.equal(normalizadoLegado.ecossistema, null);
+
+  const integrado = Object.assign({}, legado, {
+    contractVersion: '2.4',
+    ecossistema: { isolab: { versao: '0.10.1', cena: 'matematica-fracoes' } },
+    questions: [{
+      id: 'q1',
+      texto: 'Compare 1/2 e 2/4.',
+      resposta: 'São equivalentes.',
+      mathlab: { moduloId: 'fra', grupoIds: ['G1'], evidenciaEsperada: 'Reconhece equivalência.' }
+    }]
+  });
+  const roundTrip = JSON.parse(JSON.stringify(C.normalize(integrado)));
+  assert.deepStrictEqual(roundTrip.ecossistema, integrado.ecossistema);
+  assert.deepStrictEqual(roundTrip.questions[0].mathlab, integrado.questions[0].mathlab);
+  assert.equal(roundTrip.contractVersion, '2.4');
+});
+
+test('associações curriculares usam a chave composta e não duplicam ciclos', () => {
+  const registry = require('../data/integracao/isolab-aprovacoes.js');
+  const keys = registry.associacoes.map(a => a.curriculumKey);
+  assert.equal(keys.length, 8);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(registry.associacoes.every(a => a.status === 'aprovado' && a.decididoPor === 'Prof. Alê' && a.decididoEm === '2026-12-13'));
+  assert.ok(registry.associacoes.some(a => a.objetivoId === 'OBJ-022' && a.ano === 7 && a.bimestres.includes(4) && a.bnccCodigos.includes('EF07MA17')));
+});
