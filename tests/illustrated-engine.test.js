@@ -226,6 +226,11 @@ test('Editor oferece prompt visual, anexação de imagem e revisão por bloco', 
   assert.match(app, /data-a="reviewillustration"/);
   assert.match(app, /data-a="clearillustrationreview"/);
   assert.match(app, /Nome de quem revisou/);
+  assert.match(app, /setblockimage: \(el\) => anexarImagemBloco/);
+  assert.match(app, /function anexarImagemBloco/);
+  assert.match(app, /file\.size > 3 \* 1024 \* 1024/);
+  assert.match(app, /C\.normalizeBridgeImage/);
+  assert.match(app, /illustration: \{ enabled: true, layout: 'auto'/);
 });
 
 test('prévia automática cede lugar à imagem autoral anexada', () => {
