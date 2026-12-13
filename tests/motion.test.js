@@ -120,12 +120,15 @@ test('adaptador integra index, manifesto e build offline na mesma ordem', () => 
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   const build = fs.readFileSync(path.join(root, 'tools', 'build-standalone.js'), 'utf8');
   assert.ok(html.indexOf('js/core.js') < html.indexOf('js/motion.js'));
-  assert.ok(html.indexOf('js/motion.js') < html.indexOf('js/app.js'));
+  assert.ok(html.indexOf('js/motion.js') < html.indexOf('js/mrd.js'));
+  assert.ok(html.indexOf('js/mrd.js') < html.indexOf('js/app.js'));
   assert.ok(manifest.modulos.includes('js/motion.js'));
   assert.ok(build.indexOf("'js/motion.js'") > build.indexOf("'js/video.js'"));
   assert.ok(build.indexOf("'js/motion.js'") < build.indexOf("'js/planejamento.js'"));
+  assert.ok(manifest.modulos.includes('js/mrd.js'));
   assert.ok(manifest.modulos.includes('js/motion-runtime.js'));
   assert.ok(manifest.modulos.includes('vendor/mathlab-motion-lab/0.1.0/scene-engine.js'));
   assert.match(build, /inlineMotionImportMap/);
+  assert.match(build, /'js\/mrd.js'/);
   assert.match(build, /mathlab-motion\/runtime/);
 });
