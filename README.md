@@ -2,7 +2,7 @@
 
 > **▶ [Usar agora no navegador (GitHub Pages)](https://prof-ale.github.io/mathlab-aulas-visuais/)** · **📥 [Baixar versão offline única (`dist/mathlab-standalone.html`)](https://github.com/Prof-Ale/mathlab-aulas-visuais/releases/latest)** · **Licença:** [MIT](LICENSE)
 
-**Versão do pacote:** `1.10.1` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.3`)  
+**Versão do pacote:** `1.10.1` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.4`)  
 *Fonte única de versão:* [`manifest.json`](manifest.json) (verificada automaticamente por `tests/manifesto.test.js`).
 
 Ambiente de **autoria docente multidisciplinar** para criar, estruturar, editar, auditar, validar e exportar aulas, apostilas visuais e cadernos didáticos para **qualquer disciplina**: não apenas Matemática.
@@ -64,7 +64,7 @@ O repositório reúne duas peças complementares que operam **sem servidor e sem
 
 ## Contrato `mathlab.material/2` e formatos auxiliares
 
-- **Contrato principal:** `mathlab.material/2`, versão menor `2.1` ([`docs/CONTRATO_MATERIAL_2.md`](docs/CONTRATO_MATERIAL_2.md), [`schema/mathlab.material.2.schema.json`](schema/mathlab.material.2.schema.json), exemplo em [`schema/exemplos/exemplo-material2-1.json`](schema/exemplos/exemplo-material2-1.json)). Campos opcionais introduzidos na `2.1`: `claims`, `calculations`, `provenance` e `contractVersion`.
+- **Contrato principal:** `mathlab.material/2`, versão menor `2.4` ([`docs/CONTRATO_MATERIAL_2.md`](docs/CONTRATO_MATERIAL_2.md), [`schema/mathlab.material.2.schema.json`](schema/mathlab.material.2.schema.json), exemplo em [`schema/exemplos/exemplo-material2-1.json`](schema/exemplos/exemplo-material2-1.json)). Campos opcionais históricos: `claims`, `calculations`, `provenance`, `ecossistema` e `questions[].mathlab`; ver a documentação de contrato.
 - **Formatos auxiliares:**
   - `mathlab.blueprint/1`: plano de curso/apostila por unidades.
   - `mathlab.unit/1`: unidade individual gerada a partir de um plano aprovado.
@@ -278,4 +278,4 @@ Documentação:
 
 ## MathLab Illustrated Engine
 
-Ilustrações vetoriais locais e acessíveis com reconhecimento conservador de padrões em Matemática, Física, Química, Biologia e História. A versão 1.2 acrescenta composição adaptativa por densidade textual, controle global e individual por bloco, prévia no Editor e prioridade para SVG autoral. A versão 1.3 acrescenta gráficos de funções afim e quadrática a partir de equações explícitas, com janela gráfica declarada e limites de coeficientes. A versão 1.4 inclui prompts visuais por bloco, anexação de imagens autorais e revisão docente vinculada a hash. A versão 1.5 acrescenta gráficos de barras a partir de categorias e valores explícitos. A versão 1.6 acrescenta gráficos de linhas e setores com dados estruturados e validação conservadora. A versão 1.7 acrescenta tabelas de frequência e histogramas com classes contíguas de mesma amplitude e frequências absolutas explícitas. A versão 1.8 acrescenta diagramas de dispersão com pares ordenados explícitos, sem inferir correlação. A versão 1.9 acrescenta diagramas de caixa com quartis calculados pelo método das metades e extremos observados. O contrato 2.3 mantém os campos novos opcionais e compatíveis com materiais anteriores. Consulte `docs/ILLUSTRATED_ENGINE_v1.0.md`.
+Ilustrações vetoriais locais e acessíveis com reconhecimento conservador de padrões em Matemática, Física, Química, Biologia e História. A versão 1.2 acrescenta composição adaptativa por densidade textual, controle global e individual por bloco, prévia no Editor e prioridade para SVG autoral. A versão 1.3 acrescenta gráficos de funções afim e quadrática a partir de equações explícitas, com janela gráfica declarada e limites de coeficientes. A versão 1.4 inclui prompts visuais por bloco, anexação de imagens autorais e revisão docente vinculada a hash. A versão 1.5 acrescenta gráficos de barras a partir de categorias e valores explícitos. A versão 1.6 acrescenta gráficos de linhas e setores com dados estruturados e validação conservadora. A versão 1.7 acrescenta tabelas de frequência e histogramas com classes contíguas de mesma amplitude e frequências absolutas explícitas. A versão 1.8 acrescenta diagramas de dispersão com pares ordenados explícitos, sem inferir correlação. A versão 1.9 acrescenta diagramas de caixa com quartis calculados pelo método das metades e extremos observados. O contrato 2.4 mantém os campos novos opcionais e compatíveis com materiais anteriores. Consulte `docs/ILLUSTRATED_ENGINE_v1.0.md`.
