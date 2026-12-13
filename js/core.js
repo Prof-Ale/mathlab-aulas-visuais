@@ -1179,7 +1179,7 @@
       const type = BLOCK_TYPES[b.type] ? b.type : 'nota';
       const co = b.callout && typeof b.callout === 'object' && String(b.callout.text || '').trim() ? { kind: CALLOUTS[b.callout.kind] ? b.callout.kind : 'dica', text: String(b.callout.text).trim() } : null;
       const bImg = normalizeBridgeImage(b.image);
-      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co, illustration: { enabled: !(b.illustration && b.illustration.enabled === false), layout: b.illustration && ['auto', 'side', 'stacked', 'focus'].includes(b.illustration.layout) ? b.illustration.layout : 'auto' } };
+      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co, illustration: { enabled: !(b.illustration && b.illustration.enabled === false), layout: b.illustration && ['auto', 'side', 'stacked', 'focus'].includes(b.illustration.layout) ? b.illustration.layout : 'auto', reviewed: !!(b.illustration && b.illustration.reviewed === true), reviewHash: String((b.illustration && b.illustration.reviewHash) || ''), reviewedBy: String((b.illustration && b.illustration.reviewedBy) || '').trim().slice(0, 120), reviewedAt: String((b.illustration && b.illustration.reviewedAt) || '') } };
       if (Array.isArray(b.objetivoIds)) blkObj.objetivoIds = [...new Set(b.objetivoIds.map(String).filter(Boolean))];
       if (Array.isArray(b.dimensionIds)) blkObj.dimensionIds = [...new Set(b.dimensionIds.map(String).filter(Boolean))];
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
@@ -2222,6 +2222,53 @@
     return temDomReal() ? destacarNumerosDom(src) : destacarNumerosFallback(src);
   }
 
+  function hashIllustrationReview(block) {
+    const b = block || {};
+    const image = b.image || {};
+    const payload = JSON.stringify({
+      id: b.id || '', type: b.type || '', title: b.title || '', content: b.content || '',
+      svg: b.svg || '', image: [image.mime || '', image.data || '', image.alt || '', image.caption || ''],
+      enabled: !(b.illustration && b.illustration.enabled === false),
+      layout: (b.illustration && b.illustration.layout) || 'auto',
+      engine: ILLUSTRATED_ENGINE ? ILLUSTRATED_ENGINE.VERSION : 'unavailable'
+    });
+    let h = 0x811c9dc5;
+    for (let i = 0; i < payload.length; i++) { h ^= payload.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+  }
+
+  function illustrationReviewStatus(block) {
+    const b = block || {};
+    const v = b.illustration || {};
+    if (!v.reviewed) return { reviewed: false, stale: false, status: 'pending', label: 'Aguardando revisão docente' };
+    const current = hashIllustrationReview(b);
+    if (!v.reviewHash || v.reviewHash !== current || !String(v.reviewedBy || '').trim() || !String(v.reviewedAt || '').trim()) {
+      return { reviewed: false, stale: true, status: 'stale', label: 'Revisão desatualizada · conferir novamente' };
+    }
+    return { reviewed: true, stale: false, status: 'reviewed', label: 'Revisada por ' + String(v.reviewedBy).trim() + ' · ' + fmtData(v.reviewedAt) };
+  }
+
+  function buildIllustrationPrompt(block, material) {
+    if (!block || !material) return '';
+    const m = normalize(material);
+    const b = m.blocks.find((x) => x.id === block.id) || block;
+    const source = String(b.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1600);
+    if (!source) return '';
+    const spec = ILLUSTRATED_ENGINE ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: source, discipline: m.discipline, topic: m.topic, stage: m.level }) : null;
+    const visual = spec && spec.kind !== 'none' ? spec.kind : 'ilustração contextual sem dados numéricos inferidos';
+    return [
+      'Crie uma ilustração didática original para uma apostila escolar do MathLab.',
+      'Área: ' + (m.discipline || 'não especificada') + '. Etapa: ' + (m.level || 'não especificada') + '.',
+      'Bloco: ' + String(b.title || 'sem título') + '. Representação sugerida: ' + visual + '.',
+      'Baseie a imagem exclusivamente no conteúdo fornecido. Não acrescente fatos, objetos, números, medidas, fórmulas, relações causais ou partes anatômicas que não estejam sustentados pelo texto.',
+      'Não escreva palavras, letras, legendas ou números na imagem. Deixe espaço visual limpo para legendas que serão inseridas pelo professor no material.',
+      'Use composição clara, proporções coerentes, fundo claro, azul-marinho e amarelo como cores de apoio, contornos limpos e poucos elementos.',
+      'A imagem deve funcionar como apoio à explicação, não substituir o texto nem afirmar algo além dele.',
+      'Se o conteúdo não permitir uma representação específica, faça uma cena contextual discreta sem inventar detalhes.',
+      'Conteúdo de referência: ' + source
+    ].join('\n\n');
+  }
+
   function previewIllustration(block, material) {
     if (!block || !material) return '';
     const m = normalize(material);
@@ -2796,5 +2843,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });
