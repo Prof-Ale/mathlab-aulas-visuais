@@ -107,7 +107,7 @@ test('planeja composição conforme densidade e estrutura do texto', () => {
   assert.equal(I.planComposition({ content: 'A fração representa partes iguais do inteiro.' }).layout, 'focus');
   const medium = 'A fração representa partes iguais do inteiro. '.repeat(10);
   assert.equal(I.planComposition({ content: medium }).layout, 'side');
-  assert.equal(I.planComposition({ content: '- primeira ideia\\n- segunda ideia' }).layout, 'stacked');
+  assert.equal(I.planComposition({ content: '- primeira ideia\n- segunda ideia' }).layout, 'stacked');
   assert.equal(I.planComposition({ content: 'Texto longo. '.repeat(120) }).layout, 'stacked');
 });
 
@@ -245,7 +245,7 @@ test('versão do motor ilustrado coincide com a versão registrada no manifesto'
 });
 
 test('gera gráfico de barras apenas com categorias e valores explícitos', () => {
-  const spec = I.infer({ title: 'Gráfico de barras', content: 'Maçã: 12\\nBanana: 8\\nPera: 5' });
+  const spec = I.infer({ title: 'Gráfico de barras', content: 'Maçã: 12\nBanana: 8\nPera: 5' });
   assert.equal(spec.kind, 'bar-chart');
   assert.deepEqual(spec.values, [{ label: 'Maçã', value: 12 }, { label: 'Banana', value: 8 }, { label: 'Pera', value: 5 }]);
   const svg = I.render(spec);
@@ -258,17 +258,17 @@ test('gera gráfico de barras apenas com categorias e valores explícitos', () =
 });
 
 test('gráfico de barras escapa rótulos e não infere valores ausentes', () => {
-  const svg = I.illustrateBlock({ title: 'Gráfico de barras', content: '<Maçã>: 4\\nPera & Uva: 7' });
+  const svg = I.illustrateBlock({ title: 'Gráfico de barras', content: '<Maçã>: 4\nPera & Uva: 7' });
   assert.match(svg, /&lt;Maçã&gt;/);
   assert.match(svg, /Pera &amp; Uva/);
-  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã\\nBanana' }), '');
-  assert.equal(I.illustrateBlock({ title: 'Estatística', content: 'Maçã: 4\\nBanana: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã\nBanana' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: 'Maçã: 4\nBanana: 7' }), '');
 });
 
 test('gráfico de barras recusa categorias repetidas, valores negativos e excesso de categorias', () => {
-  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\\nmaçã: 7' }), '');
-  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: -4\\nBanana: 7' }), '');
-  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\\nBanana: -7\\nPera: 2' }), '', 'não pode descartar silenciosamente uma categoria negativa');
-  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'A: 1\\nB: 2\\nC: 3\\nD: 4\\nE: 5\\nF: 6\\nG: 7\\nH: 8\\nI: 9' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\nmaçã: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: -4\nBanana: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\nBanana: -7\nPera: 2' }), '', 'não pode descartar silenciosamente uma categoria negativa');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'A: 1\nB: 2\nC: 3\nD: 4\nE: 5\nF: 6\nG: 7\nH: 8\nI: 9' }), '');
 });
 
