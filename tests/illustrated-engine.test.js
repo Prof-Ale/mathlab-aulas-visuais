@@ -243,3 +243,31 @@ test('versão do motor ilustrado coincide com a versão registrada no manifesto'
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
 });
+
+test('gera gráfico de barras apenas com categorias e valores explícitos', () => {
+  const spec = I.infer({ title: 'Gráfico de barras', content: 'Maçã: 12\\nBanana: 8\\nPera: 5' });
+  assert.equal(spec.kind, 'bar-chart');
+  assert.deepEqual(spec.values, [{ label: 'Maçã', value: 12 }, { label: 'Banana', value: 8 }, { label: 'Pera', value: 5 }]);
+  const svg = I.render(spec);
+  assert.match(svg, /<title/);
+  assert.match(svg, /<desc/);
+  assert.match(svg, /Maçã/);
+  assert.match(svg, /Banana/);
+  assert.match(svg, /12/);
+  assert.match(svg, /role="img"/);
+});
+
+test('gráfico de barras escapa rótulos e não infere valores ausentes', () => {
+  const svg = I.illustrateBlock({ title: 'Gráfico de barras', content: '<Maçã>: 4\\nPera & Uva: 7' });
+  assert.match(svg, /&lt;Maçã&gt;/);
+  assert.match(svg, /Pera &amp; Uva/);
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã\\nBanana' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: 'Maçã: 4\\nBanana: 7' }), '');
+});
+
+test('gráfico de barras recusa categorias repetidas, valores negativos e excesso de categorias', () => {
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: 4\\nmaçã: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'Maçã: -4\\nBanana: 7' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Gráfico de barras', content: 'A: 1\\nB: 2\\nC: 3\\nD: 4\\nE: 5\\nF: 6\\nG: 7\\nH: 8\\nI: 9' }), '');
+});
+
