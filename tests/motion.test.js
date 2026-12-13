@@ -102,6 +102,18 @@ test('PPTX representa a sequência Motion Lab com transições temporizadas', ()
   assert.match(zipText, /advClick="0"/);
 });
 
+
+test('SVG de cena representa gráfico declarativo e filtra cores não seguras',()=>{
+  const project=structuredClone(fixture);
+  project.scenes[0].data={background:'url(javascript:alert(1))',graph:{type:'quadratic',a:1,b:-4,c:3,xMin:-1,xMax:5,yMin:-2,yMax:8}};
+  const material=M.toMaterial(project).material;
+  const svg=material.blocks.find(b=>b.type==='visual').svg;
+  assert.match(svg,/<path d=/);
+  assert.match(svg,/<title>/);
+  assert.doesNotMatch(svg,/javascript:/i);
+  assert.match(svg,/fill="#fbfaf7"/);
+});
+
 test('não converte projeto inválido em material parcial', () => {
   const bad = structuredClone(fixture); bad.accessibility.audioNotRequired = false;
   const r = M.toMaterial(bad);
