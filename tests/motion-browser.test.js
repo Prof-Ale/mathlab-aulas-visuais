@@ -146,6 +146,8 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     const validationText=await page.locator('#motion-validation').innerText();
     assert.match(validationText,/Estrutura aceita/,'renderer falhou: '+validationText);
     assert.ok(await page.locator('#motion-equivalent').count());
+    fs.mkdirSync(path.join(root,'artifacts'),{recursive:true});
+    await page.screenshot({path:path.join(root,'artifacts','motion-studio-preview.png'),fullPage:true});
     await page.locator('[data-a="motionSaveSlides"]').click();
     const exported=await page.evaluate(()=>{
       const lib=window.__mathlab.lib();
