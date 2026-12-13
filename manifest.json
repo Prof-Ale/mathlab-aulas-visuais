@@ -30,6 +30,7 @@
     "js/portfolio.js",
     "js/catalogo-mathlab.js",
     "js/illustrated-engine.js",
+    "data/integracao/isolab-aprovacoes.js",
     "js/core.js",
     "js/pptx.js",
     "js/dominios.js",
