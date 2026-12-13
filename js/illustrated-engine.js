@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.5.0
+/* MathLab Illustrated Engine v1.6.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -186,6 +186,76 @@
     return svgFrame('Gráfico de barras', 'Gráfico de barras com ' + rows.length + ' categorias e valores informados no material: ' + rows.map((r) => r.label + ', ' + r.value).join('; ') + '.', body);
   }
 
+
+  function chartRowsFromContent(content, maxRows) {
+    const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2 || lines.length > maxRows) return null;
+    const rows = [];
+    for (const line of lines) {
+      const match = line.match(/^(?:[-*+]\s*)?([^:=\n]{1,24}?)\s*:\s*([-+]?\d+(?:[.,]\d+)?)\s*$/);
+      if (!match) return null;
+      rows.push({ label: match[1].trim(), value: Number(match[2].replace(',', '.')) });
+    }
+    if (rows.some((r) => !r.label || !Number.isFinite(r.value)) ||
+        new Set(rows.map((r) => plain(r.label))).size !== rows.length) return null;
+    return rows;
+  }
+
+  function lineChartSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 8) return '';
+    const values = rows.map((r) => Number(r.value));
+    if (!values.every((v) => Number.isFinite(v) && Math.abs(v) <= 100000) || values.every((v) => v === values[0])) return '';
+    const min = Math.min(0, ...values), max = Math.max(0, ...values);
+    const range = max - min || 1, left = 100, top = 68, width = 440, height = 130, bottom = top + height;
+    const x = (i) => left + i * width / (rows.length - 1);
+    const y = (v) => bottom - (v - min) / range * height;
+    const grid = [];
+    for (let i = 0; i <= 4; i++) {
+      const value = min + range * i / 4, yy = y(value);
+      grid.push('<line x1="' + left + '" y1="' + yy.toFixed(2) + '" x2="' + (left + width) + '" y2="' + yy.toFixed(2) + '" stroke="#D9E2EF"/>' +
+        '<text x="' + (left - 10) + '" y="' + (yy + 4).toFixed(2) + '" text-anchor="end" font-size="11" fill="#475569">' + Number(value.toFixed(2)).toString().replace('.', ',') + '</text>');
+    }
+    const points = rows.map((r, i) => x(i).toFixed(2) + ',' + y(values[i]).toFixed(2)).join(' ');
+    const marks = rows.map((r, i) => '<circle cx="' + x(i).toFixed(2) + '" cy="' + y(values[i]).toFixed(2) + '" r="5" fill="#F7B500" stroke="#0D2B5B" stroke-width="2"/>' +
+      '<text x="' + x(i).toFixed(2) + '" y="220" text-anchor="middle" font-size="11" fill="#334155">' + esc(r.label) + '</text>' +
+      '<text x="' + x(i).toFixed(2) + '" y="' + Math.max(60, y(values[i]) - 9).toFixed(2) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#0D2B5B">' + esc(String(values[i]).replace('.', ',')) + '</text>').join('');
+    const body = '<text x="320" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Gráfico de linhas</text>' +
+      grid.join('') + '<polyline points="' + points + '" fill="none" stroke="#1E5FC8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' + marks;
+    return svgFrame('Gráfico de linhas', 'Sequência ordenada de ' + rows.length + ' observações. Valores apresentados na ordem informada: ' + rows.map((r) => r.label + ', ' + r.value).join('; ') + '.', body);
+  }
+
+  function pieChartSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 6) return '';
+    const values = rows.map((r) => Number(r.value));
+    if (!values.every((v) => Number.isFinite(v) && v >= 0 && v <= 100000) || values.every((v) => v === 0)) return '';
+    const total = values.reduce((sum, v) => sum + v, 0);
+    if (!Number.isFinite(total) || total <= 0) return '';
+    const cx = 245, cy = 137, radius = 82;
+    const palette = ['#F7B500', '#1E88E5', '#2E7D32', '#F57C00', '#6A1B9A', '#C62828'];
+    let angle = -Math.PI / 2;
+    const slices = rows.map((r, i) => {
+      const fraction = values[i] / total;
+      if (fraction === 0) return '';
+      const next = angle + fraction * Math.PI * 2;
+      const x1 = cx + radius * Math.cos(angle), y1 = cy + radius * Math.sin(angle);
+      const x2 = cx + radius * Math.cos(next), y2 = cy + radius * Math.sin(next);
+      const large = next - angle > Math.PI ? 1 : 0;
+      const path = 'M ' + cx + ' ' + cy + ' L ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A ' + radius + ' ' + radius + ' 0 ' + large + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' Z';
+      const result = '<path d="' + path + '" fill="' + palette[i] + '" stroke="#fffefb" stroke-width="2"/>';
+      angle = next;
+      return result;
+    }).join('');
+    const legend = rows.map((r, i) => {
+      const yy = 72 + i * 34, pct = values[i] / total * 100;
+      return '<rect x="390" y="' + (yy - 12) + '" width="13" height="13" rx="2" fill="' + palette[i] + '"/>' +
+        '<text x="412" y="' + yy + '" font-size="13" fill="#0D2B5B">' + esc(r.label) + '</text>' +
+        '<text x="590" y="' + yy + '" text-anchor="end" font-size="12" font-weight="700" fill="#334155">' + pct.toFixed(1).replace('.', ',') + '%</text>';
+    }).join('');
+    const body = '<text x="320" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Gráfico de setores</text>' +
+      slices + legend + '<text x="245" y="244" text-anchor="middle" font-size="12" fill="#334155">Total: ' + total + '</text>';
+    return svgFrame('Gráfico de setores', 'Distribuição de ' + rows.length + ' categorias. Total dos valores informados: ' + total + '. Percentuais calculados a partir desses valores.', body);
+  }
+
   function planComposition(input) {
     const content = String(input && input.content || '');
     const plainText = content
@@ -273,19 +343,16 @@
       }
     }
 
-    const chartContext = /grafico de barras|grafico de colunas/.test(text);
-    if (chartContext) {
-      const rows = [];
-      const rawLines = String(input && input.content || '').split(/\r?\n/);
-      for (const line of rawLines) {
-        const match = line.match(/^\s*(?:[-*+]\s*)?([^:=\n]{1,24}?)\s*:\s*([-+]?\d+(?:[.,]\d+)?)\s*$/);
-        if (match) rows.push({ label: match[1].trim(), value: Number(match[2].replace(',', '.')) });
-      }
-      if (rows.length >= 2 && rows.length <= 8 && rows.every((r) => Number.isFinite(r.value) && r.value >= 0 && r.value <= 100000) &&
-          rows.some((r) => r.value > 0) && new Set(rows.map((r) => plain(r.label))).size === rows.length) {
-        return { kind: 'bar-chart', confidence: 'high', evidence: 'categorias e valores numéricos explícitos em linhas estruturadas', values: rows };
-      }
-      return { kind: 'none', confidence: 'none', evidence: 'gráfico de barras sem duas a oito categorias distintas com valores explícitos', values: [] };
+    const chartKind = /grafico de barras|grafico de colunas/.test(text) ? 'bar-chart'
+      : /grafico de linhas/.test(text) ? 'line-chart'
+      : /grafico de setores|grafico de pizza/.test(text) ? 'pie-chart' : '';
+    if (chartKind) {
+      const rows = chartRowsFromContent(input && input.content, chartKind === 'pie-chart' ? 6 : 8);
+      const valid = rows && (chartKind === 'line-chart'
+        ? rows.every((r) => Math.abs(r.value) <= 100000) && !rows.every((r) => r.value === rows[0].value)
+        : rows.every((r) => r.value >= 0 && r.value <= 100000) && rows.some((r) => r.value > 0));
+      if (valid) return { kind: chartKind, confidence: 'high', evidence: 'rótulos e valores numéricos explícitos em linhas estruturadas', values: rows };
+      return { kind: 'none', confidence: 'none', evidence: 'gráfico sem quantidade válida de categorias distintas e valores explícitos', values: [] };
     }
 
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
@@ -333,6 +400,8 @@
     if (spec.kind === 'water-molecule') return waterMoleculeSvg();
     if (spec.kind === 'cell') return cellSvg(spec.values && spec.values[0]);
     if (spec.kind === 'bar-chart') return barChartSvg(spec.values || []);
+    if (spec.kind === 'line-chart') return lineChartSvg(spec.values || []);
+    if (spec.kind === 'pie-chart') return pieChartSvg(spec.values || []);
     if (spec.kind === 'vector') return vectorSvg(Number(spec.values[0]), Number(spec.values[1]));
     if (spec.kind === 'pendulum') return pendulumSvg();
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);
