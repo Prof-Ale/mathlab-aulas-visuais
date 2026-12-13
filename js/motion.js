@@ -214,9 +214,9 @@
         '',
         '**Conteúdo da cena:**',
         ...s.content.map(x => '- ' + x)
-      ].join('\\n');
-      const calloutText = '**Equivalente textual:** ' + s.textEquivalent +
-        (s.visual && s.visual.description ? '\\n\\n**Descrição visual:** ' + s.visual.description : '');
+      ].join('\n');
+      const calloutText = 'Equivalente textual: ' + s.textEquivalent +
+        (s.visual && s.visual.description ? '\n\nDescrição visual: ' + s.visual.description : '');
       return {
         id: slugId(s.id, 'scene' + (i + 1)),
         type: 'visual',
