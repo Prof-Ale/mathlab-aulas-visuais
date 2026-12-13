@@ -1170,7 +1170,7 @@
       registro: REGISTROS[o.registro] ? o.registro : (o.publico && REGISTROS[o.publico.registro] ? o.publico.registro : 'escolar'),
       destinatario: DESTINATARIOS[o.destinatario] ? o.destinatario : (o.publico && DESTINATARIOS[o.publico.destinatario] ? o.publico.destinatario : 'estudante'),
       objectives: arr(o.objectives), prerequisites: arr(o.prerequisites), limitations: arr(o.limitations),
-      blocks: [], questions: [], references: [], poster: null,
+      blocks: [], questions: [], references: [], poster: null, ecossistema: null,
       revisao: REVISAO_VAZIA(),
       meta: Object.assign({ generatedBy: 'manual', createdAt: new Date().toISOString() }, o.meta || {}),
     };
@@ -1226,6 +1226,11 @@
       resolucao: String(q.resolucao || ''),
       verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
         ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
+      mathlab: q.mathlab && typeof q.mathlab === 'object' ? {
+        moduloId: String(q.mathlab.moduloId || ''),
+        grupoIds: Array.isArray(q.mathlab.grupoIds) ? [...new Set(q.mathlab.grupoIds.map(String).filter(Boolean))] : [],
+        evidenciaEsperada: String(q.mathlab.evidenciaEsperada || ''),
+      } : undefined,
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
@@ -1303,6 +1308,7 @@
       m.provenance = { generator: String(pv.generator || ''), generatorVersion: String(pv.generatorVersion || ''), aiParticipated: pv.aiParticipated === true, createdAt: String(pv.createdAt || ''),
         estadoEditorial: ['GERADO', 'VALIDADO_ESTRUTURALMENTE', 'AUDITADO_AUTOMATICAMENTE'].includes(pv.estadoEditorial) ? pv.estadoEditorial : '' };
     }
+    if (o.ecossistema && typeof o.ecossistema === 'object') m.ecossistema = JSON.parse(JSON.stringify(o.ecossistema));
     if (o._v2) m._v2 = o._v2;
     return m;
   }
