@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.1.0
+/* MathLab Illustrated Engine v1.5.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -153,6 +153,39 @@
     return svgFrame('Pêndulo simples', 'Pêndulo idealizado com ponto de suspensão, fio e massa oscilante.', body);
   }
 
+
+  function barChartSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 8) return '';
+    const labels = rows.map((r) => String(r.label || '').trim());
+    const values = rows.map((r) => Number(r.value));
+    const keys = labels.map((s) => plain(s));
+    if (labels.some((s) => !s || s.length > 24) || new Set(keys).size !== keys.length) return '';
+    if (!values.every((v) => Number.isFinite(v) && v >= 0 && v <= 100000) || !values.some((v) => v > 0)) return '';
+    const max = Math.max(...values);
+    const top = 70, bottom = 198, left = 105, width = 430, height = bottom - top;
+    const step = width / rows.length, barWidth = Math.min(42, step * 0.68);
+    const niceMax = max <= 4 ? Math.ceil(max) : Math.ceil(max / 4) * 4;
+    const grid = [];
+    for (let i = 0; i <= 4; i++) {
+      const value = niceMax * i / 4;
+      const y = bottom - (value / niceMax) * height;
+      grid.push('<line x1="' + left + '" y1="' + y.toFixed(2) + '" x2="' + (left + width) + '" y2="' + y.toFixed(2) + '" stroke="#D9E2EF" stroke-width="1"/>' +
+        '<text x="' + (left - 12) + '" y="' + (y + 4).toFixed(2) + '" text-anchor="end" font-size="11" fill="#475569">' + (Number.isInteger(value) ? value : Number(value.toFixed(2))) + '</text>');
+    }
+    const bars = rows.map((r, i) => {
+      const value = values[i], x = left + i * step + (step - barWidth) / 2;
+      const h = value / niceMax * height, y = bottom - h;
+      const cx = x + barWidth / 2;
+      const label = labels[i];
+      return '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + barWidth.toFixed(2) + '" height="' + Math.max(0, h).toFixed(2) + '" rx="4" fill="#F7B500" stroke="#0D2B5B" stroke-width="1.5"/>' +
+        '<text x="' + cx.toFixed(2) + '" y="' + Math.max(60, y - 7).toFixed(2) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D2B5B">' + esc(String(value).replace('.', ',')) + '</text>' +
+        '<text x="' + cx.toFixed(2) + '" y="218" text-anchor="end" transform="rotate(-28 ' + cx.toFixed(2) + ' 218)" font-size="11" fill="#334155">' + esc(label) + '</text>';
+    }).join('');
+    const body = '<text x="320" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0D2B5B">Gráfico de barras</text>' +
+      grid.join('') + '<line x1="' + left + '" y1="' + bottom + '" x2="' + (left + width) + '" y2="' + bottom + '" stroke="#0D2B5B" stroke-width="2"/>' + bars;
+    return svgFrame('Gráfico de barras', 'Gráfico de barras com ' + rows.length + ' categorias e valores informados no material: ' + rows.map((r) => r.label + ', ' + r.value).join('; ') + '.', body);
+  }
+
   function planComposition(input) {
     const content = String(input && input.content || '');
     const plainText = content
@@ -240,6 +273,21 @@
       }
     }
 
+    const chartContext = /grafico de barras|grafico de colunas/.test(text);
+    if (chartContext) {
+      const rows = [];
+      const rawLines = String(input && input.content || '').split(/\r?\n/);
+      for (const line of rawLines) {
+        const match = line.match(/^\s*(?:[-*+]\s*)?([^:=\n]{1,24}?)\s*:\s*([-+]?\d+(?:[.,]\d+)?)\s*$/);
+        if (match) rows.push({ label: match[1].trim(), value: Number(match[2].replace(',', '.')) });
+      }
+      if (rows.length >= 2 && rows.length <= 8 && rows.every((r) => Number.isFinite(r.value) && r.value >= 0 && r.value <= 100000) &&
+          rows.some((r) => r.value > 0) && new Set(rows.map((r) => plain(r.label))).size === rows.length) {
+        return { kind: 'bar-chart', confidence: 'high', evidence: 'categorias e valores numéricos explícitos em linhas estruturadas', values: rows };
+      }
+      return { kind: 'none', confidence: 'none', evidence: 'gráfico de barras sem duas a oito categorias distintas com valores explícitos', values: [] };
+    }
+
     const vectorMatch = String(input && input.content || '').match(/vetor\s*\(\s*([-+]?\d+(?:[.,]\d+)?)\s*[,;]\s*([-+]?\d+(?:[.,]\d+)?)\s*\)/i);
     if (vectorMatch) return { kind: 'vector', confidence: 'high', evidence: 'componentes explícitas em notação vetorial', values: [Number(vectorMatch[1].replace(',', '.')), Number(vectorMatch[2].replace(',', '.'))] };
     if (/\bh2o\b/.test(text)) return { kind: 'water-molecule', confidence: 'high', evidence: 'fórmula molecular H2O explícita', values: [] };
@@ -284,6 +332,7 @@
     if (spec.kind === 'timeline') return timelineSvg(spec.values || []);
     if (spec.kind === 'water-molecule') return waterMoleculeSvg();
     if (spec.kind === 'cell') return cellSvg(spec.values && spec.values[0]);
+    if (spec.kind === 'bar-chart') return barChartSvg(spec.values || []);
     if (spec.kind === 'vector') return vectorSvg(Number(spec.values[0]), Number(spec.values[1]));
     if (spec.kind === 'pendulum') return pendulumSvg();
     if (spec.kind === 'geometry') return geometrySvg(spec.values && spec.values[0]);

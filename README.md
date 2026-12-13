@@ -2,7 +2,7 @@
 
 > **▶ [Usar agora no navegador (GitHub Pages)](https://prof-ale.github.io/mathlab-aulas-visuais/)** · **📥 [Baixar versão offline única (`dist/mathlab-standalone.html`)](https://github.com/Prof-Ale/mathlab-aulas-visuais/releases/latest)** · **Licença:** [MIT](LICENSE)
 
-**Versão do pacote:** `1.6.0` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.1`)  
+**Versão do pacote:** `1.7.0` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.1`)  
 *Fonte única de versão:* [`manifest.json`](manifest.json) (verificada automaticamente por `tests/manifesto.test.js`).
 
 Ambiente de **autoria docente multidisciplinar** para criar, estruturar, editar, auditar, validar e exportar aulas, apostilas visuais e cadernos didáticos para **qualquer disciplina**: não apenas Matemática.

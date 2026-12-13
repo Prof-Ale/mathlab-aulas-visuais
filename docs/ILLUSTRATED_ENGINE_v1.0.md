@@ -86,3 +86,13 @@ O status só aparece como revisado quando o hash registrado corresponde ao estad
 ## Contrato 2.3
 
 O campo opcional `blocks[].illustration` agora admite `reviewed`, `reviewHash`, `reviewedBy` e `reviewedAt`. Os campos são aditivos. A normalização atualiza materiais anteriores para a versão 2.3 ao emitir a estrutura de revisão.
+
+
+## Gráfico estatístico de barras (v1.5)
+
+- O motor reconhece o padrão somente quando o bloco identifica explicitamente "gráfico de barras" ou "gráfico de colunas".
+- Os dados precisam estar em linhas no formato "Categoria: valor", com duas a oito categorias distintas.
+- Os valores devem ser numéricos, não negativos e limitados a 100.000. Categorias repetidas, valores negativos, ausência de dados ou excesso de categorias são recusados.
+- O gráfico apresenta escala vertical, grade, barras, valores e rótulos de categoria. O título e a descrição acessível registram a quantidade de categorias e os dados usados.
+- O motor não calcula frequências, percentuais, média, mediana, moda, amplitude ou inferências estatísticas. Ele apenas representa os pares categoria/valor fornecidos explicitamente.
+- Rótulos são escapados antes de entrar no SVG. A geração permanece local, determinística e offline.
