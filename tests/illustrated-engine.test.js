@@ -100,3 +100,53 @@ test('gera esquema de pêndulo quando o modelo físico é nomeado', () => {
   assert.match(svg, /Pêndulo simples/);
   assert.match(svg, /oscilação/);
 });
+
+test('planeja composição conforme densidade e estrutura do texto', () => {
+  assert.equal(I.planComposition({ content: 'A fração representa partes iguais do inteiro.' }).layout, 'focus');
+  const medium = 'A fração representa partes iguais do inteiro. '.repeat(10);
+  assert.equal(I.planComposition({ content: medium }).layout, 'side');
+  assert.equal(I.planComposition({ content: '- primeira ideia\\n- segunda ideia' }).layout, 'stacked');
+  assert.equal(I.planComposition({ content: 'Texto longo. '.repeat(120) }).layout, 'stacked');
+});
+
+test('normaliza controles por bloco e mantém valores padrão seguros', () => {
+  const m = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.' }] });
+  assert.deepEqual(m.blocks[0].illustration, { enabled: true, layout: 'auto' });
+  const off = C.normalize({ title: 'Material', blocks: [{ type: 'conceito', title: 'Frações', content: 'Representamos 3/4.', illustration: { enabled: false, layout: 'side' } }] });
+  assert.deepEqual(off.blocks[0].illustration, { enabled: false, layout: 'side' });
+});
+
+test('controle global e controle individual desativam geração automática', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno', illustrationsEnabled: true });
+  d.blocks = [{ type: 'exemplo', title: 'Frações', content: 'A turma representa 3/4 do inteiro.' }];
+  assert.match(C.toApostila(d, { perfil: 'estudante' }), /data-generated-by="mathlab-illustrated-engine"/);
+  d.blocks[0].illustration.enabled = false;
+  assert.doesNotMatch(C.toApostila(d, { perfil: 'estudante' }), /data-generated-by="mathlab-illustrated-engine"/);
+  d.blocks[0].illustration.enabled = true;
+  d.poster.illustrationsEnabled = false;
+  assert.doesNotMatch(C.toApostila(d, { perfil: 'estudante' }), /data-generated-by="mathlab-illustrated-engine"/);
+});
+
+test('professor pode escolher a composição de um bloco sem alterar o conteúdo', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  d.blocks = [{ type: 'exemplo', title: 'Frações', content: 'A turma representa 3/4 do inteiro.', illustration: { enabled: true, layout: 'side' } }];
+  const html = C.toApostila(d, { perfil: 'estudante' });
+  assert.match(html, /data-layout="side"/);
+  assert.match(html, /ml-illustration--side/);
+  assert.match(html, /A turma representa 3\/4 do inteiro/);
+});
+
+test('prévia editorial retorna SVG seguro e respeita estilo e controle do bloco', () => {
+  const d = C.demo();
+  d.poster = Object.assign({}, d.poster, { interiorStyle: 'caderno' });
+  const b = { id: 'preview-1', type: 'exemplo', title: 'Frações', content: 'Representamos 3/4 do inteiro.', illustration: { enabled: true, layout: 'auto' } };
+  d.blocks = [b];
+  const preview = C.previewIllustration(b, d);
+  assert.match(preview, /ml-auto-illustration-preview/);
+  assert.match(preview, /<svg/);
+  assert.equal(C.previewIllustration(Object.assign({}, b, { illustration: { enabled: false, layout: 'auto' } }), d), '');
+  d.poster.interiorStyle = 'editorial';
+  assert.equal(C.previewIllustration(b, d), '');
+});
