@@ -1606,8 +1606,81 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     img.src = dataUrl;
   }
 
+
+  function saveMotionMaterial(openSlides) {
+    const m=S.motion, project=m.project;
+    if(!project || !window.MathLabMotion){toast('Valide um projeto Motion Lab antes de salvar.',true);return;}
+    const result=window.MathLabMotion.toMaterial(project);
+    if(!result.ok){toast(result.error||'Não foi possível converter o projeto em material.',true);return;}
+    const material=result.material;
+    material.meta=material.meta||{};
+    material.meta.motionLab=Object.assign({},material.meta.motionLab,{renderStatus:m.runtime?'previewed':'not-rendered'});
+    const selected=motionSelectedMrd();
+    if(selected){
+      const section=selected.sec;
+      material.meta.mrdReferences=[{
+        exportSchema:'mathlab.biblioteca-export/1',
+        workId:selected.obra.id,
+        title:selected.obra.titulo,
+        bibliographicReference:selected.obra.referencia||null,
+        sectionTitle:section?section.titulo:null,
+        pages:section?{start:section.paginaInicio??null,end:section.paginaFim??null}:null,
+        declaredSkills:section&&Array.isArray(section.habilidadesBncc)?section.habilidadesBncc.slice():[],
+        note:'Metadados de referência importados pelo professor. Não equivalem a validação curricular automática.'
+      }];
+    }
+    const p=newProject(material.title,material.discipline,material.level);
+    const rec=addMaterial(p,material,'Animação criada no MathLab Motion Lab 0.1.0');
+    openMat(p.id,rec.id);
+    if(openSlides){S.apres.fonte='aberto';S.apres.md='';S._apAuto=true;S.tab='apresentacao';render();toast('Material salvo. Slides abertos com os blocos e a referência à animação Motion Lab.',false);}
+    else toast('Material salvo na Biblioteca e aberto no Editor.',false);
+  }
+
   /* ---------- ações ---------- */
   const A = {
+
+    motionPrompt: () => {
+      const m=S.motion;
+      ['title','discipline','level','topic','objective','duration','fps','width','height','mrdWork','mrdSection'].forEach(k=>{
+        const el=$('#ml-'+k.replace(/[A-Z]/g,x=>'-'+x.toLowerCase()));
+        if(el) m[k]=['duration','fps','width','height'].includes(k)?Number(el.value):el.value;
+      });
+      m.prompt=buildMotionPrompt(); saveMotionState(); render();
+      toast('Pedido técnico preparado com o contexto curricular e as referências selecionadas.',false);
+    },
+    motionCopyPrompt: async () => {
+      if(!S.motion.prompt){S.motion.prompt=buildMotionPrompt();saveMotionState();}
+      toast((await copy(S.motion.prompt))?'Pedido Motion Lab copiado. Cole no ChatGPT, Gemini ou Claude.':'Não consegui copiar automaticamente.',false);
+    },
+    motionValidate: async () => {
+      const m=S.motion, field=$('#ml-json'); if(field)m.json=field.value;
+      const parsed=C.parseModelJson(m.json||'');
+      if(!parsed.ok){m.project=null;saveMotionState();render();toast(parsed.error||'JSON inválido.',true);return;}
+      if(!window.MathLabMotion){toast('Adaptador Motion Lab indisponível. Recarregue o MathLab.',true);return;}
+      const result=window.MathLabMotion.validateProject(parsed.data);
+      if(!result.valid){m.project=null;saveMotionState();render();const box=$('#motion-validation');if(box)box.innerHTML='<div class="find bad"><b>Projeto rejeitado pelo adaptador.</b><ul>'+result.errors.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';toast('O projeto não passou pela validação local.',true);return;}
+      m.project=parsed.data;saveMotionState();render();
+      try {
+        await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+        const module=await import('./js/motion-runtime.js');
+        const canvas=$('#motion-preview');
+        if(!canvas)throw new Error('Área de prévia não foi montada.');
+        if(m.runtime)m.runtime.dispose();
+        m.runtime=module.createMotionRuntime(canvas,m.project,{textTarget:$('#motion-equivalent')});
+        m.runtime.controller.play();
+        const box=$('#motion-validation');if(box)box.innerHTML='<span class="pill ok">Estrutura aceita pelo adaptador local · '+m.project.scenes.length+' cenas</span><p class="muted">A aprovação pedagógica e matemática continua sob responsabilidade do professor.</p>';
+        toast('Projeto validado localmente e pré-visualização iniciada.',false);
+      } catch(error) {
+        const box=$('#motion-validation');if(box)box.innerHTML='<div class="find bad">Falha ao iniciar o renderer: '+esc(error.message)+'</div>';
+        toast('Falha no renderer Motion Lab: '+error.message,true);
+      }
+    },
+    motionPlay: () => { if(S.motion.runtime)S.motion.runtime.controller.play(); },
+    motionPause: () => { if(S.motion.runtime)S.motion.runtime.controller.pause(); },
+    motionSeek: (el) => { if(S.motion.runtime)S.motion.runtime.controller.seek(Number(el.value)); },
+    motionSaveEditor: () => saveMotionMaterial(false),
+    motionSaveSlides: () => saveMotionMaterial(true),
+
     group: (el) => { const g = GROUPS[el.dataset.g]; if (!g) return; if (!g.tabs.some((t) => t[0] === S.tab)) S.tab = g.tabs[0][0]; render(); },
     tab: (el) => { S.tab = el.dataset.t; render(); },
     bimsel: (el) => { const b = bimLoad(); b[el.dataset.k] = el.value; if (el.dataset.k === 'ano' || el.dataset.k === 'bimestre') b.res = null; bimPersist(); render(); },
