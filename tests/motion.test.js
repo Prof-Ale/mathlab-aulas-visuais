@@ -78,6 +78,17 @@ test('estado approved exige evidências, revisor e data de revisão', () => {
   assert.equal(M.validateProject(project).valid, true, M.validateProject(project).errors.join('\n'));
 });
 
+
+test('estúdio Motion Lab aparece no grupo Criar e encaminha para o runtime local', () => {
+  const app=fs.readFileSync(path.join(root,'js','app.js'),'utf8');
+  assert.match(app,/\['motion', '🎞️ Motion Lab'\]/);
+  assert.match(app,/motion: vMotion/);
+  assert.match(app,/motionValidate/);
+  assert.match(app,/import\('\.\/js\/motion-runtime\.js'\)/);
+  assert.match(app,/data-a="motionSaveSlides"/);
+  assert.match(app,/data-motion="mrdWork"/);
+});
+
 test('não converte projeto inválido em material parcial', () => {
   const bad = structuredClone(fixture); bad.accessibility.audioNotRequired = false;
   const r = M.toMaterial(bad);
@@ -101,4 +112,8 @@ test('adaptador integra index, manifesto e build offline na mesma ordem', () => 
   assert.ok(manifest.modulos.includes('js/motion.js'));
   assert.ok(build.indexOf("'js/motion.js'") > build.indexOf("'js/video.js'"));
   assert.ok(build.indexOf("'js/motion.js'") < build.indexOf("'js/planejamento.js'"));
+  assert.ok(manifest.modulos.includes('js/motion-runtime.js'));
+  assert.ok(manifest.modulos.includes('vendor/mathlab-motion-lab/0.1.0/scene-engine.js'));
+  assert.match(build, /inlineMotionImportMap/);
+  assert.match(build, /mathlab-motion\/runtime/);
 });
