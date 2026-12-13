@@ -29,6 +29,7 @@
     "js/auditar-v2.js",
     "js/portfolio.js",
     "js/catalogo-mathlab.js",
+    "js/illustrated-engine.js",
     "js/core.js",
     "js/pptx.js",
     "js/dominios.js",
@@ -62,5 +63,16 @@
     "vendor/mathlab-motion-lab/0.1.0/animation-engine.js",
     "vendor/mathlab-motion-lab/0.1.0/scene-engine.js",
     "js/motion-runtime.js"
-  ]
+  ],
+  "capacidades": {
+    "ilustracaoPedagogica": {
+      "versao": "1.0.0",
+      "arquivo": "js/illustrated-engine.js",
+      "testes": [
+        "tests/illustrated-engine.test.js"
+      ],
+      "documentacao": "docs/ILLUSTRATED_ENGINE_v1.0.md",
+      "modo": "offline e determinístico"
+    }
+  }
 }
