@@ -25,5 +25,6 @@ jobs:
           path: |
             artifacts/motion-studio-preview.png
             artifacts/motion-studio-slides.html
+            artifacts/motion-studio-slides-playback.png
           if-no-files-found: ignore
           retention-days: 7
