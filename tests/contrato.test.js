@@ -187,3 +187,12 @@ test('associações curriculares usam a chave composta e não duplicam ciclos', 
   assert.ok(registry.associacoes.every(a => a.status === 'aprovado' && a.decididoPor === 'Prof. Alê' && a.decididoEm === '2026-12-13'));
   assert.ok(registry.associacoes.some(a => a.objetivoId === 'OBJ-022' && a.ano === 7 && a.bimestres.includes(4) && a.bnccCodigos.includes('EF07MA17')));
 });
+
+
+test('registro de aprovações é compatível com CommonJS e contém o piloto fechado', () => {
+  const registry = require('../data/integracao/isolab-aprovacoes.js');
+  assert.equal(registry.contract, 'mathlab.isolab.aprovacoes/1');
+  assert.equal(registry.associacoes.length, 8);
+  assert.equal(new Set(registry.associacoes.map(x => x.curriculumKey)).size, 8);
+  assert.ok(registry.associacoes.every(x => x.status === 'aprovado'));
+});
