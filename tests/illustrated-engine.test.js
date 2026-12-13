@@ -327,8 +327,8 @@ test('tabela de frequência calcula frequências relativas e acumuladas a partir
     { start: 20, end: 30, frequency: 5 }
   ]);
   const svg = I.render(spec);
-  assert.match(svg, /Frequência relativa/);
-  assert.match(svg, /Frequência acumulada/);
+  assert.match(svg, /fr \(%\)/);
+  assert.match(svg, /Fac/);
   assert.match(svg, /20,0/);
   assert.match(svg, /50,0/);
   assert.match(svg, /100,0/);
