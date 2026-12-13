@@ -186,6 +186,7 @@
       else if(el.type==='polyline'&&Array.isArray(el.points)){const pts=el.points.filter(p=>isObject(p)&&Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>p.x+','+p.y).join(' ');if(pts)parts.push('<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="'+svgNum(el.width,4)+'" stroke-linecap="round" stroke-linejoin="round"/>');}
       else if(el.type==='point')parts.push('<circle cx="'+svgNum(el.x)+'" cy="'+svgNum(el.y)+'" r="'+Math.max(0,svgNum(el.radius,9))+'" fill="'+color+'"/>');
     });
+    if(data.graph||Array.isArray(data.elements))parts.push('<text x="120" y="88" font-size="48" font-weight="700" fill="#172b4d">'+svgEsc(title)+'</text>');
     if(!data.graph&&(!Array.isArray(data.elements)||data.elements.length===0)){
       parts.push('<text x="'+(w*.08)+'" y="'+(h*.42)+'" font-size="'+Math.round(h*.07)+'" font-weight="700" fill="#172b4d">'+svgEsc(title)+'</text>');
       const desc=String(scene.visual&&scene.visual.description||scene.textEquivalent||'');
