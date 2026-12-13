@@ -1179,7 +1179,7 @@
       const type = BLOCK_TYPES[b.type] ? b.type : 'nota';
       const co = b.callout && typeof b.callout === 'object' && String(b.callout.text || '').trim() ? { kind: CALLOUTS[b.callout.kind] ? b.callout.kind : 'dica', text: String(b.callout.text).trim() } : null;
       const bImg = normalizeBridgeImage(b.image);
-      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co };
+      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co, illustration: { enabled: !(b.illustration && b.illustration.enabled === false), layout: b.illustration && ['auto', 'side', 'stacked', 'focus'].includes(b.illustration.layout) ? b.illustration.layout : 'auto' } };
       if (Array.isArray(b.objetivoIds)) blkObj.objetivoIds = [...new Set(b.objetivoIds.map(String).filter(Boolean))];
       if (Array.isArray(b.dimensionIds)) blkObj.dimensionIds = [...new Set(b.dimensionIds.map(String).filter(Boolean))];
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
@@ -1244,6 +1244,7 @@
         profAleDiscipline: PROFESSOR_ALE_IDENTITY.disciplines[p.profAleDiscipline] ? p.profAleDiscipline : 'none',
         interiorStyle: INTERIOR_STYLES[p.interiorStyle] ? p.interiorStyle : (isLegacy ? 'ludico' : 'editorial'),
         cadernoSemPauta: p.cadernoSemPauta === true,
+        illustrationsEnabled: p.illustrationsEnabled !== false,
         avatarChoice: AVATAR_OPTIONS[p.avatarChoice] ? p.avatarChoice : 'avatar-prof-ale-1.jpg',
         logoChoice: LOGO_OPTIONS[p.logoChoice] ? p.logoChoice : 'logo-mathlab-clean.jpg',
         coverArt: coverArtOk(p.coverArt) ? p.coverArt : '',
@@ -1971,6 +1972,7 @@
     '.mlbook.ml-cad .mlco.warn{background:#fde2e2;border-color:#9f1d1d;box-shadow:7px 7px 0 #9f1d1d}',
     '.mlbook.ml-cad .mlc .fig{border:0;background:radial-gradient(ellipse 80% 22% at 50% 92%,#d6dd3c 0 98%,transparent 100%);padding:14px 14px 22px}',
     '.mlbook.ml-cad .ml-illustration{max-width:100%;margin:16px auto 20px;border:0;background:transparent;padding:8px 12px 18px}.mlbook.ml-cad .ml-illustration svg{display:block;width:100%;height:auto;max-height:320px;margin:auto}',
+    '.mlbook.ml-cad .ml-illustration--side{float:right;width:40%;max-width:285px;min-width:170px;margin:4px 0 14px 18px;clear:right}.mlbook.ml-cad .ml-illustration--side svg{max-height:190px}.mlbook.ml-cad .ml-illustration--focus{width:76%;max-width:470px;margin:16px auto 20px;clear:both}.mlbook.ml-cad .ml-illustration--stacked{width:100%;max-width:610px;margin:18px auto 22px;clear:both}.mlbook.ml-cad .mlc .mlco{clear:both}@media(max-width:560px){.mlbook.ml-cad .ml-illustration--side{float:none;width:100%;max-width:420px;min-width:0;margin:12px auto 18px;clear:both}}',
     '@media print{.mlbook.ml-cad .mlpage:not(.mlcover){background-position:0 0,0 14px}}',
     '.mled-guide{display:grid;grid-template-columns:130px 1fr;gap:18px;align-items:center;border:2px solid var(--c2);border-left:0;border-radius:0 18px 18px 0;padding:16px 18px 16px 0;margin:14px 0}',
     '.mled-guide-emblema{text-align:center}.mled-guide-emblema svg{width:92px;height:92px;display:block;margin:0 auto}',
@@ -2305,18 +2307,28 @@
       ? m.blocks.filter((b) => b.type !== 'gabarito' && b.type !== 'acessibilidade')
       : m.blocks;
     visibleBlocks.forEach((b) => {
-      const bw = blockWeight(b);
+      const blockContent = perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content;
+      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && ILLUSTRATED_ENGINE;
+      const illustrationSpec = canAutoIllustrate
+        ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
+        : null;
+      const hasGeneratedIllustration = !!(illustrationSpec && illustrationSpec.kind !== 'none');
+      const bw = blockWeight(b) + (hasGeneratedIllustration ? 190 : 0);
       if (!cur || (w > 0 && w + bw > BUDGET)) open();
       n += 1; w += bw;
       const co = b.callout ? calloutHtml(b.callout.kind, inline(b.callout.text), '') : '';
-      const corpo = renderMarkdown(perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content);
-      const generatedIllustration = isCad && !b.svg && ILLUSTRATED_ENGINE
-        ? ILLUSTRATED_ENGINE.illustrateBlock({ title: b.title, content: perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content, discipline: m.discipline, topic: m.topic, stage: m.level })
-        : '';
+      const corpo = renderMarkdown(blockContent);
+      const generatedIllustration = hasGeneratedIllustration ? ILLUSTRATED_ENGINE.render(illustrationSpec) : '';
+      const inferredLayout = hasGeneratedIllustration
+        ? ILLUSTRATED_ENGINE.planComposition({ content: blockContent, kind: illustrationSpec.kind }).layout
+        : 'stacked';
+      const illustrationLayout = b.illustration.layout === 'auto' ? inferredLayout : b.illustration.layout;
       const illustrationHtml = b.svg
         ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>'
-        : (generatedIllustration ? '<div class="fig ml-illustration" data-generated-by="mathlab-illustrated-engine">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo) + illustrationHtml + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
+        : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
+      const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
+      const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type);
       cur.items.push({ n: n, title: b.title });
     });
 
