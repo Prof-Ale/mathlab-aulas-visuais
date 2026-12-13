@@ -39,7 +39,7 @@
   }
 
   function numberLineSvg(values) {
-    let vals = Array.from(new Set(values)).filter(Number.isFinite).sort((a,b)=>a-b);
+    let vals = Array.from(new Set(values)).filter((v) => Number.isInteger(v) && v >= -10 && v <= 10).sort((a,b)=>a-b);
     if (vals.length < 2 || vals.length > 9) vals = [-3,-2,-1,0,1,2,3];
     const min = Math.min(vals[0], 0), max = Math.max(vals[vals.length - 1], 0);
     const span = Math.max(1, max - min), x0 = 72, width = 496, y = 132;
