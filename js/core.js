@@ -1273,8 +1273,10 @@
       m.revisao = { aprovado: o.revisao.aprovado === true, revisadoPor: String(o.revisao.revisadoPor || ''), data: String(o.revisao.data || ''), hash: String(o.revisao.hash || '') };
     }
     if (!m.title) m.title = m.topic || (m.poster && m.poster.title) || 'Material sem título';
-    // Contrato 2.2 (opcional): guarda a versão declarada sem inventar nem atualizar materiais antigos.
-    if (/^2\.\d+(\.\d+)?$/.test(String(o.contractVersion || ''))) m.contractVersion = String(o.contractVersion);
+    // A normalização atual emite o controle opcional de ilustração por bloco; por isso, a saída é declarada como contrato 2.2.
+    const contractIn = String(o.contractVersion || '');
+    const contractMinor = /^2\.(\d+)/.exec(contractIn);
+    m.contractVersion = contractMinor && Number(contractMinor[1]) >= 2 ? contractIn : '2.2';
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
