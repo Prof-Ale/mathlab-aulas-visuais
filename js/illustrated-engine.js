@@ -1,4 +1,4 @@
-/* MathLab Illustrated Engine v1.7.0
+/* MathLab Illustrated Engine v1.8.0
  * Ilustrações vetoriais determinísticas, offline e semanticamente conservadoras.
  * Só desenha quando identifica um conceito e uma representação com correspondência explícita.
  */
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
   let svgSequence = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -186,6 +186,49 @@
     return svgFrame('Gráfico de barras', 'Gráfico de barras com ' + rows.length + ' categorias e valores informados no material: ' + rows.map((r) => r.label + ', ' + r.value).join('; ') + '.', body);
   }
 
+
+
+  function scatterRowsFromContent(content) {
+    const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < 2 || lines.length > 12) return null;
+    const rows = [];
+    for (const line of lines) {
+      const match = line.match(/^\(?\s*([-+]?\d+(?:[.,]\d+)?)\s*;\s*([-+]?\d+(?:[.,]\d+)?)\s*\)?$/);
+      if (!match) return null;
+      rows.push({ x: Number(match[1].replace(',', '.')), y: Number(match[2].replace(',', '.')) });
+    }
+    if (!rows.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 100000 && Math.abs(p.y) <= 100000)) return null;
+    if (new Set(rows.map((p) => p.x + '|' + p.y)).size < 2) return null;
+    return rows;
+  }
+
+  function scatterPlotSvg(rows) {
+    if (!Array.isArray(rows) || rows.length < 2 || rows.length > 12 ||
+        !rows.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 100000 && Math.abs(p.y) <= 100000)) return '';
+    if (new Set(rows.map((p) => p.x + '|' + p.y)).size < 2) return '';
+    const minX = Math.min(...rows.map((p) => p.x)), maxX = Math.max(...rows.map((p) => p.x));
+    const minY = Math.min(...rows.map((p) => p.y)), maxY = Math.max(...rows.map((p) => p.y));
+    const padX = Math.max((maxX - minX) * 0.12, 1), padY = Math.max((maxY - minY) * 0.12, 1);
+    const x0 = minX - padX, x1 = maxX + padX, y0 = minY - padY, y1 = maxY + padY;
+    const left = 100, top = 70, width = 440, height = 140, bottom = top + height;
+    const px = (v) => left + (v - x0) / (x1 - x0) * width;
+    const py = (v) => bottom - (v - y0) / (y1 - y0) * height;
+    const fmt = (v) => Number(v.toFixed(2)).toString().replace('.', ',');
+    const grid = [];
+    for (let i = 0; i <= 4; i++) {
+      const xv = x0 + (x1 - x0) * i / 4, yv = y0 + (y1 - y0) * i / 4;
+      const xx = left + width * i / 4, yy = bottom - height * i / 4;
+      grid.push('<line x1="' + xx.toFixed(2) + '" y1="' + top + '" x2="' + xx.toFixed(2) + '" y2="' + bottom + '" stroke="#D9E2EF" stroke-width="1"/>' +
+        '<text x="' + xx.toFixed(2) + '" y="230" text-anchor="middle" font-size="11" fill="#475569">' + fmt(xv) + '</text>' +
+        '<line x1="' + left + '" y1="' + yy.toFixed(2) + '" x2="' + (left + width) + '" y2="' + yy.toFixed(2) + '" stroke="#D9E2EF" stroke-width="1"/>' +
+        '<text x="88" y="' + (yy + 4).toFixed(2) + '" text-anchor="end" font-size="11" fill="#475569">' + fmt(yv) + '</text>');
+    }
+    const points = rows.map((p) => '<circle cx="' + px(p.x).toFixed(2) + '" cy="' + py(p.y).toFixed(2) + '" r="5.5" fill="#F7B500" stroke="#0D2B5B" stroke-width="2"><title>(' + fmt(p.x) + ', ' + fmt(p.y) + ')</title></circle>').join('');
+    const axes = '<text x="320" y="252" text-anchor="middle" font-size="13" font-weight="700" fill="#0D2B5B">Variável x</text>' +
+      '<text x="28" y="140" text-anchor="middle" transform="rotate(-90 28 140)" font-size="13" font-weight="700" fill="#0D2B5B">Variável y</text>';
+    const body = '<text x="320" y="38" text-anchor="middle" font-size="21" font-weight="700" fill="#0D2B5B">Diagrama de dispersão</text>' + grid.join('') + points + axes;
+    return svgFrame('Diagrama de dispersão', 'Diagrama de dispersão com ' + rows.length + ' pares ordenados informados explicitamente. Os pontos são mostrados sem linha de tendência nem cálculo de correlação.', body);
+  }
 
   function chartRowsFromContent(content, maxRows) {
     const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -416,6 +459,12 @@
       }
     }
 
+    if (/diagrama de dispersao|grafico de dispersao/.test(text)) {
+      const points = scatterRowsFromContent(input && input.content);
+      if (points) return { kind: 'scatter-plot', confidence: 'high', evidence: 'pares ordenados explícitos em linhas separadas', values: points };
+      return { kind: 'none', confidence: 'none', evidence: 'diagrama de dispersão sem pares ordenados válidos e explícitos', values: [] };
+    }
+
     const chartKind = /grafico de barras|grafico de colunas/.test(text) ? 'bar-chart'
       : /grafico de linhas/.test(text) ? 'line-chart'
       : /grafico de setores|grafico de pizza/.test(text) ? 'pie-chart' : '';
@@ -481,6 +530,7 @@
     if (spec.kind === 'water-molecule') return waterMoleculeSvg();
     if (spec.kind === 'cell') return cellSvg(spec.values && spec.values[0]);
     if (spec.kind === 'bar-chart') return barChartSvg(spec.values || []);
+    if (spec.kind === 'scatter-plot') return scatterPlotSvg(spec.values || []);
     if (spec.kind === 'line-chart') return lineChartSvg(spec.values || []);
     if (spec.kind === 'pie-chart') return pieChartSvg(spec.values || []);
     if (spec.kind === 'frequency-table') return frequencyTableSvg(spec.values || []);

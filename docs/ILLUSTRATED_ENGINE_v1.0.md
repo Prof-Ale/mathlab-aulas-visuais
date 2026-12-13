@@ -125,3 +125,13 @@ Ambos os gráficos escapam os rótulos, incluem título e descrição SVG acess�
 - O histograma usa barras adjacentes, com a altura proporcional à frequência absoluta. Como as classes têm amplitude igual, a comparação das alturas é válida.
 - Classes desiguais, não contíguas, incompletas, com frequências negativas ou total nulo são recusadas.
 - O motor não cria observações individuais nem estima dados ausentes. A tabela e o histograma são representações dos intervalos e frequências informados pelo autor.
+
+
+## Diagrama de dispersão (v1.8)
+
+- Reconhecido somente quando o título ou conteúdo nomeia explicitamente "diagrama de dispersão" ou "gráfico de dispersão".
+- Exige de dois a doze pares ordenados, um por linha, no formato x; y. O ponto e vírgula separa as coordenadas e permite usar vírgula decimal, como 2,5; 3,75.
+- As coordenadas devem ser numéricas e ter módulo máximo de 100.000. Pares malformados, incompletos, repetidos em sua totalidade ou acima do limite são recusados.
+- Os pontos são representados individualmente em eixos escalados a partir dos valores fornecidos. Os limites visuais recebem apenas margem gráfica, sem criar observações.
+- Não traça reta de tendência, não calcula coeficiente de correlação e não classifica associação. A disposição visual dos pontos não autoriza inferência automática.
+- SVG inclui título, descrição acessível e identificação dos eixos. A geração é local, determinística e offline.
