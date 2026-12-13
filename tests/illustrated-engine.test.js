@@ -238,3 +238,8 @@ test('prévia automática cede lugar à imagem autoral anexada', () => {
   assert.doesNotMatch(html, /data-generated-by="mathlab-illustrated-engine"/);
   assert.match(html, /data:image\/png;base64/);
 });
+
+test('versão do motor ilustrado coincide com a versão registrada no manifesto', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
+  assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
+});
