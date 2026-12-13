@@ -186,7 +186,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     const slidePage=await context.newPage();
     const slideErrors=[];
     slidePage.on('pageerror',error=>slideErrors.push(error.message));
-    await slidePage.setContent(exported.html,{waitUntil:'load'});
+    await slidePage.goto(origin+'/artifacts/motion-studio-slides.html',{waitUntil:'load'});
     await slidePage.locator('#bMotionPlay').click();
     await slidePage.waitForSelector('.slide.on[data-motion-id]');
     await slidePage.waitForTimeout(5200);
