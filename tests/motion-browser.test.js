@@ -143,7 +143,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     await page.locator('#ml-mrd-work').selectOption('MRD-MAT-2025-0005');
     await page.locator('#ml-mrd-section').selectOption('Medidas e notação científica');
     await page.locator('[data-a="motionPrompt"]').click();
-    await page.waitForFunction(()=>document.querySelector('#ml-prompt')?.value.includes('Matemática em contextos'));
+    await page.waitForFunction(()=>{const v=document.querySelector('#ml-prompt')?.value||'';return v.includes('Matemática em contextos')&&v.includes('Medidas e notação científica')&&v.includes('EM13MAT103');});
     await page.locator('#ml-json').fill(JSON.stringify(fixture));
     await page.locator('[data-a="motionValidate"]').click();
     await page.waitForSelector('#motion-preview');
@@ -152,7 +152,7 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     assert.match(validationText,/Estrutura aceita/,'renderer falhou: '+validationText);
     assert.ok(await page.locator('#motion-equivalent').count());
     fs.mkdirSync(path.join(root,'artifacts'),{recursive:true});
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(3600);
     await page.screenshot({path:path.join(root,'artifacts','motion-studio-preview.png'),fullPage:true});
     await page.locator('[data-a="motionSaveSlides"]').click();
     const exported=await page.evaluate(()=>{
