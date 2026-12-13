@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import approvedRegistry from '../data/integracao/isolab-aprovacoes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_URL = 'https://prof-ale.github.io/mathlab-isolab/catalogo.json';
@@ -79,6 +80,8 @@ async function main() {
     process.exitCode = 1;
     return;
   }
+  const sceneIds = new Set(catalogo.cenas.map(c => c.id));
+  const validAssociations = approvedRegistry.associacoes.filter(a => sceneIds.has(a.sceneId));
   const payload = {
     contrato: 'mathlab.isolab-index/1',
     origem,
@@ -87,7 +90,8 @@ async function main() {
     totalCenas: catalogo.cenas.length,
     geradoEm: new Date().toISOString(),
     politica: 'Dados intrínsecos da cena. Mediação pedagógica e vínculo curricular pertencem ao Aulas Visuais.',
-    cenas: criarIndice(catalogo)
+    cenas: criarIndice(catalogo),
+    associacoesCurriculares: validAssociations
   };
   const json = JSON.stringify(payload, null, 2) + '\n';
   if (output) {
@@ -102,7 +106,8 @@ async function main() {
       origem,
       versaoIsoLab: payload.versaoIsoLab,
       totalCenas: payload.totalCenas,
-      ids: Object.keys(payload.cenas)
+      ids: Object.keys(payload.cenas),
+      associacoesCurriculares: payload.associacoesCurriculares.length
     }, null, 2));
   }
 }
