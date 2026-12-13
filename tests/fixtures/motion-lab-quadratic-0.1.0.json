@@ -70,7 +70,24 @@
         "description": "Abertura com título e subtítulo em composição limpa.",
         "motion": "Entrada gradual dos elementos."
       },
-      "textEquivalent": "A animação apresenta a função quadrática e propõe observar como uma expressão algébrica pode ser representada por uma curva."
+      "textEquivalent": "A animação apresenta a função quadrática e propõe observar como uma expressão algébrica pode ser representada por uma curva.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "A parábola",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": false,
+          "showVertex": false,
+          "showAxisOfSymmetry": false
+        }
+      }
     },
     {
       "id": "expression",
@@ -85,7 +102,24 @@
         "description": "Expressão algébrica em destaque com identificação dos coeficientes.",
         "motion": "Exibição progressiva da expressão e dos coeficientes."
       },
-      "textEquivalent": "A função é f de x igual a x ao quadrado menos quatro x mais três. Seus coeficientes são a igual a um, b igual a menos quatro e c igual a três."
+      "textEquivalent": "A função é f de x igual a x ao quadrado menos quatro x mais três. Seus coeficientes são a igual a um, b igual a menos quatro e c igual a três.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "A expressão determina a curva",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": false,
+          "showVertex": false,
+          "showAxisOfSymmetry": false
+        }
+      }
     },
     {
       "id": "graph",
@@ -100,7 +134,24 @@
         "description": "Construção da parábola no plano cartesiano com eixos e escala.",
         "motion": "Traçado progressivo da curva."
       },
-      "textEquivalent": "O gráfico é uma parábola com concavidade voltada para cima, pois o coeficiente a é positivo."
+      "textEquivalent": "O gráfico é uma parábola com concavidade voltada para cima, pois o coeficiente a é positivo.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "O gráfico da função quadrática",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": false,
+          "showVertex": false,
+          "showAxisOfSymmetry": false
+        }
+      }
     },
     {
       "id": "roots",
@@ -115,7 +166,24 @@
         "description": "Dois marcadores visualmente distintos indicam as interseções com o eixo x.",
         "motion": "Destaque sequencial das duas raízes."
       },
-      "textEquivalent": "As raízes são x igual a um e x igual a três. No gráfico, correspondem aos pontos um zero e três zero."
+      "textEquivalent": "As raízes são x igual a um e x igual a três. No gráfico, correspondem aos pontos um zero e três zero.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "As raízes da função",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": true,
+          "showVertex": false,
+          "showAxisOfSymmetry": false
+        }
+      }
     },
     {
       "id": "vertex",
@@ -130,7 +198,24 @@
         "description": "Destaque do vértice e do eixo vertical de simetria.",
         "motion": "Realce do ponto de mínimo e da linha de simetria."
       },
-      "textEquivalent": "O vértice está no ponto dois menos um. Como a parábola tem concavidade para cima, esse ponto representa o valor mínimo da função. O eixo de simetria é x igual a dois."
+      "textEquivalent": "O vértice está no ponto dois menos um. Como a parábola tem concavidade para cima, esse ponto representa o valor mínimo da função. O eixo de simetria é x igual a dois.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "Vértice e eixo de simetria",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": true,
+          "showVertex": true,
+          "showAxisOfSymmetry": true
+        }
+      }
     },
     {
       "id": "closing",
@@ -147,7 +232,24 @@
         "description": "Quadro final com curva completa e pontos notáveis.",
         "motion": "Composição final estável para leitura."
       },
-      "textEquivalent": "A função quadrática apresentada tem raízes um e três, vértice dois menos um, intercepto vertical zero três e eixo de simetria x igual a dois."
+      "textEquivalent": "A função quadrática apresentada tem raízes um e três, vértice dois menos um, intercepto vertical zero três e eixo de simetria x igual a dois.",
+      "data": {
+        "background": "#fbfaf7",
+        "title": "Leitura completa da parábola",
+        "graph": {
+          "type": "quadratic",
+          "a": 1,
+          "b": -4,
+          "c": 3,
+          "xMin": -1,
+          "xMax": 5,
+          "yMin": -2,
+          "yMax": 8,
+          "showRoots": true,
+          "showVertex": true,
+          "showAxisOfSymmetry": true
+        }
+      }
     }
   ],
   "assets": [],
