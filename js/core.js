@@ -2297,10 +2297,10 @@
   /* slidePlan: dados puros (testáveis). toSlides: um HTML único, autocontido, com navegação por teclado. */
   function slidePlan(m, o) {
     m = normalize(m); o = o || {};
-    const maxW = o.maxPalavras > 20 ? o.maxPalavras : 90;
-    const maxWFig = Math.min(maxW, 35);
-    const rev = estadoRevisao(m);
     const motionProject = m.meta && m.meta.motionLabProject;
+    const maxW = o.maxPalavras > 20 ? o.maxPalavras : (motionProject ? 160 : 90);
+    const maxWFig = motionProject ? maxW : Math.min(maxW, 35);
+    const rev = estadoRevisao(m);
     const motionSceneList = motionProject && Array.isArray(motionProject.scenes) ? motionProject.scenes.slice().sort((a,b)=>a.start-b.start) : [];
     let motionSceneIndex = 0;
     const slides = [];
