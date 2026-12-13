@@ -1,6 +1,11 @@
-// Registro editorial determinístico. Fonte: decisão do Prof. Alê e currículo SP 2027 versionado.
-'use strict';
-module.exports = {
+/* Registro editorial determinístico. Fonte: decisão do Prof. Alê e currículo SP 2027 versionado. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.MathLabIsoLabAprovacoes = api;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return {
   "contract": "mathlab.isolab.aprovacoes/1",
   "atualizadoEm": "2026-12-13",
   "origem": "Decisão pedagógica do Prof. Alê, conferida contra data/curriculo/curriculo-sp-2027-estrutura.json",
@@ -142,3 +147,4 @@ module.exports = {
     }
   ]
 };
+});
