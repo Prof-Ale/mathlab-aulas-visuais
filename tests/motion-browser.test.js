@@ -174,14 +174,14 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     assert.match(exported.html,/bMotionPlay/);
     assert.match(exported.html,/MATHLAB_MOTION_TIMELINE/);
     assert.ok(exported.html.includes('.slide[data-motion-id]{display:grid'));
-    const sceneHtml=exported.html.match(/<section[^>]*data-motion-id=\"expression\"[\\s\\S]*?<\\/section>/)?.[0]||'';
+    const sceneHtml=exported.html.match(/<section[^>]*data-motion-id="expression"[\s\S]*?<\/section>/)?.[0]||'';
     assert.ok(sceneHtml.length>0,'slide da cena expression ausente');
     assert.match(sceneHtml,/<svg/);
-    assert.doesNotMatch(sceneHtml,/\\\\n/,'quebras de linha foram exportadas como texto literal');
+    assert.doesNotMatch(sceneHtml,/\\n/,'quebras de linha foram exportadas como texto literal');
     assert.match(exported.pptx,/<p:transition[^>]*advTm=/);
     assert.match(exported.pptx,/<p:fade\/>/);
     assert.equal((exported.pptx.match(/<p:transition/g)||[]).length,6);
-    assert.match(exported.pptx,/ppt\\/media\\/image\\d+\\.png/);
+    assert.match(exported.pptx,/ppt\/media\/image\d+\.png/);
     fs.writeFileSync(path.join(root,'artifacts','motion-studio-slides.html'),exported.html,'utf8');
     const slidePage=await context.newPage();
     const slideErrors=[];
