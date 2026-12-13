@@ -223,7 +223,7 @@
         title: 'Cena ' + (i + 1) + ': ' + s.id,
         content,
         svg: sceneToSvg(s, project.film, project.metadata.title),
-        callout: { kind: 'sabia', text: calloutText }
+        callout: { kind: 'equivalente', text: calloutText }
       };
     });
     const formulas = project.content.formulas || [];
