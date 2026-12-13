@@ -2358,7 +2358,7 @@
           callout: i === groups.length - 1 && !(b.svg && wc(raw) > maxWFig) ? b.callout : null,
           svg: i === groups.length - 1 && b.svg && wc(raw) <= maxWFig ? b.svg : '',
           words: wc(text),
-          motionTiming: motionScene ? { id: motionScene.id, start: motionScene.start, end: motionScene.end } : null,
+          motionTiming: motionScene ? { id: motionScene.id, start: motionScene.start + (motionScene.end - motionScene.start) * i / groups.length, end: motionScene.start + (motionScene.end - motionScene.start) * (i + 1) / groups.length } : null,
         });
       });
       if (b.svg && wc(raw) > maxWFig) slides.splice(posFig, 0, { kind: 'figura', tipo: b.type, icon, label, blockId: b.id, title: b.title + ' · figura', svg: b.svg, callout: b.callout, words: 0 });
