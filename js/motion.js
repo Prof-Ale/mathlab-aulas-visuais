@@ -104,7 +104,7 @@
         if(s.visual.motion!==undefined&&typeof s.visual.motion!=='string')add(path+'.visual.motion','deve ser texto.');
         if(s.visual.emphasis!==undefined)arr(s.visual.emphasis,path+'.visual.emphasis',(x,pth)=>str(x,pth));
       }
-      str(s.textEquivalent,path+'.textEquivalent');
+      if(typeof s.textEquivalent!=='string'||s.textEquivalent.length<1)add(path+'.textEquivalent','equivalente textual obrigatório.');
       if(s.data!==undefined&&!isObject(s.data))add(path+'.data','deve ser objeto.');
     });
     if(Array.isArray(p.scenes)){
