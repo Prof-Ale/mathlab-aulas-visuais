@@ -91,12 +91,18 @@
     const fail = (message) => ({ ok:false, error:message });
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.schema !== 'mathlab.biblioteca-export/1' || !Array.isArray(data.obras)) return fail('Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.');
     if (Object.keys(data).some(k=>!allowedTop.has(k))) return fail('O arquivo contém campos não autorizados no nível principal.');
+    const serialized=JSON.stringify(data);
+    if(/drive\\.google\\.com|ID Drive\\s+[A-Za-z0-9_-]{20,}/i.test(serialized)) return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
     for (const obra of data.obras) {
       if (!obra || typeof obra !== 'object' || Array.isArray(obra) || Object.keys(obra).some(k=>!allowedWork.has(k) || forbidden.test(k))) return fail('Uma obra contém campos não autorizados ou dados internos.');
       if (typeof obra.id !== 'string' || typeof obra.titulo !== 'string' || !Array.isArray(obra.secoes) || !Array.isArray(obra.limites)) return fail('Uma obra não atende à estrutura mínima do export.');
+      if(obra.limites.some(x=>typeof x!=='string'))return fail('Os limites de uma obra devem ser textos curtos.');
       for (const sec of obra.secoes) {
         if (!sec || typeof sec !== 'object' || Array.isArray(sec) || Object.keys(sec).some(k=>!allowedSection.has(k) || forbidden.test(k))) return fail('Uma seção contém campos não autorizados.');
-        if (typeof sec.titulo !== 'string' || (sec.habilidadesBncc != null && !Array.isArray(sec.habilidadesBncc))) return fail('Uma seção possui título ou habilidades em formato inválido.');
+        if (typeof sec.titulo !== 'string' || (sec.habilidadesBncc != null && (!Array.isArray(sec.habilidadesBncc)||sec.habilidadesBncc.some(x=>typeof x!=='string')))) return fail('Uma seção possui título ou habilidades em formato inválido.');
+        if(sec.topicos!=null&&(!Array.isArray(sec.topicos)||sec.topicos.some(x=>typeof x!=='string')))return fail('Os tópicos de uma seção devem ser textos.');
+        if(sec.paginaInicio!=null&&!Number.isFinite(sec.paginaInicio))return fail('Página inicial inválida.');
+        if(sec.paginaFim!=null&&!Number.isFinite(sec.paginaFim))return fail('Página final inválida.');
       }
     }
     return { ok:true, data };
