@@ -53,13 +53,13 @@ test("runtime revela raízes, vértice e eixo de simetria nas cenas previstas",(
   runtime.renderAt(1);
   assert.equal(canvas.calls.some(x=>x[0]==="fillText"&&(x[1]==="x1"||x[1]==="x2")),false);
   canvas.calls.length=0;
-  runtime.renderAt(19);
+  runtime.renderAt(26);
   assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="x1"));
   canvas.calls.length=0;
-  runtime.renderAt(28);
+  runtime.renderAt(33);
   assert.ok(canvas.calls.some(x=>x[0]==="fillText"&&x[1]==="Vértice"));
   canvas.calls.length=0;
-  runtime.renderAt(37);
+  runtime.renderAt(40);
   assert.ok(canvas.calls.some(x=>x[0]==="setLineDash"));
   runtime.dispose();
 });
