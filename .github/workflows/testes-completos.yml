@@ -16,3 +16,14 @@ jobs:
         run: npm test
       - name: Verificar catalogo MathLab
         run: node tools/verificar-catalogo.mjs
+
+      - name: Publicar evidências visuais dos testes de navegador
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mathlab-motion-lab-browser-evidence
+          path: |
+            artifacts/motion-studio-preview.png
+            artifacts/motion-studio-slides.html
+          if-no-files-found: ignore
+          retention-days: 7
