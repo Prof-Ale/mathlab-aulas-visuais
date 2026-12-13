@@ -46,6 +46,38 @@ test('recusa projeto com versão, tempos, cenas ou equivalentes textuais inváli
   assert.ok(M.validateProject(duplicate).errors.some(e => /identificador duplicado/.test(e)));
 });
 
+
+test('schema browser rejeita content.sources ausente e propriedades adicionais', () => {
+  const missing = structuredClone(fixture); delete missing.content.sources;
+  assert.equal(M.validateProject(missing).valid, false);
+  const rootExtra = structuredClone(fixture); rootExtra.privateToken = 'x';
+  assert.equal(M.validateProject(rootExtra).valid, false);
+  const nestedExtra = structuredClone(fixture); nestedExtra.scenes[0].visual.internal = true;
+  assert.equal(M.validateProject(nestedExtra).valid, false);
+});
+
+test('schema browser valida date-time, date, uri e uri-reference', () => {
+  const badDateTime = structuredClone(fixture); badDateTime.metadata.createdAt = '2026-02-30T10:00:00Z';
+  assert.equal(M.validateProject(badDateTime).valid, false);
+  const badSourceDate = structuredClone(fixture); badSourceDate.content.sources = [{ title: 'Fonte', uri: 'https://example.org/fonte', accessedAt: '2026-02-30' }];
+  assert.equal(M.validateProject(badSourceDate).valid, false);
+  const badUri = structuredClone(fixture); badUri.content.sources = [{ title: 'Fonte', uri: 'não é URI' }];
+  assert.equal(M.validateProject(badUri).valid, false);
+  const goodRelativeAsset = structuredClone(fixture);
+  goodRelativeAsset.assets = [{ id:'img',kind:'image',uri:'./assets/figura.svg',license:'CC BY 4.0',description:'Figura didática' }];
+  assert.equal(M.validateProject(goodRelativeAsset).valid, true, M.validateProject(goodRelativeAsset).errors.join('\n'));
+});
+
+test('estado approved exige evidências, revisor e data de revisão', () => {
+  const project = structuredClone(fixture);
+  project.validation.status = 'approved';
+  assert.equal(M.validateProject(project).valid, false);
+  project.validation.checks = [{ name:'schema',status:'passed',evidence:'CI verde' }];
+  project.validation.reviewer = 'Professor';
+  project.validation.reviewedAt = '2026-12-12T10:00:00Z';
+  assert.equal(M.validateProject(project).valid, true, M.validateProject(project).errors.join('\n'));
+});
+
 test('não converte projeto inválido em material parcial', () => {
   const bad = structuredClone(fixture); bad.accessibility.audioNotRequired = false;
   const r = M.toMaterial(bad);
