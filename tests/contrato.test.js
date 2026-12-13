@@ -116,10 +116,10 @@ test('contractVersion aceita 2.x e 2.x.y, e rejeita outras famílias', () => {
   assert.ok(!w.some((x) => /contrato/i.test(typeof x === 'string' ? x : x.msg || '')), 'semver 2.1.0 não deve gerar aviso');
 });
 
-test('contrato 2.2 admite controle opcional de ilustração por bloco', () => {
+test('contrato 2.3 admite controle e revisão opcional de ilustração por bloco', () => {
   const m = exemplo();
   m.contractVersion = '2.3';
-  m.blocks[0].illustration = { enabled: false, layout: 'side' };
+  m.blocks[0].illustration = { enabled: false, layout: 'side', reviewed: true, reviewHash: 'a1b2c3', reviewedBy: 'Prof. Alê', reviewedAt: '2026-12-13T10:00:00.000Z' };
   m.poster = { illustrationsEnabled: false };
   ok(m);
   const legado = exemplo();
