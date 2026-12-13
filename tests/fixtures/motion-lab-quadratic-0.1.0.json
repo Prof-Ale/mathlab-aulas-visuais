@@ -1,0 +1,193 @@
+{
+  "contractVersion": "0.1.0",
+  "projectId": "funcao-quadratica-motion-lab",
+  "metadata": {
+    "title": "Função quadrática: da expressão ao gráfico",
+    "language": "pt-BR",
+    "author": "Prof. Alê | MathLab Motion Lab",
+    "projectVersion": "0.1.0",
+    "description": "Projeto de intercâmbio baseado no exemplo de função quadrática já existente no Motion Lab."
+  },
+  "learning": {
+    "stage": "Ensino Fundamental, anos finais",
+    "audience": "Estudantes que estudam função quadrática",
+    "objective": "Relacionar a expressão algébrica f(x) = x² − 4x + 3 ao gráfico, identificando raízes, vértice, concavidade e eixo de simetria.",
+    "priorKnowledge": [
+      "Plano cartesiano",
+      "Expressões algébricas",
+      "Potenciação",
+      "Substituição de valores em funções"
+    ]
+  },
+  "content": {
+    "domain": "Matemática",
+    "concepts": [
+      "Função quadrática",
+      "Coeficientes a, b e c",
+      "Representação gráfica",
+      "Raízes",
+      "Vértice",
+      "Eixo de simetria",
+      "Intercepto vertical"
+    ],
+    "formulas": [
+      {
+        "expression": "f(x) = x² − 4x + 3",
+        "meaning": "Lei da função quadrática."
+      },
+      {
+        "expression": "f(x) = (x − 1)(x − 3)",
+        "meaning": "Forma fatorada que evidencia as raízes."
+      },
+      {
+        "expression": "V = (2, −1)",
+        "meaning": "Coordenadas do vértice da parábola."
+      },
+      {
+        "expression": "x = 2",
+        "meaning": "Equação do eixo de simetria."
+      }
+    ],
+    "sources": []
+  },
+  "film": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "duration": 45
+  },
+  "scenes": [
+    {
+      "id": "opening",
+      "start": 0,
+      "end": 5,
+      "pedagogicalPurpose": "Introduzir o objeto de estudo e situar a pergunta que orienta a animação.",
+      "content": [
+        "Função quadrática",
+        "Uma expressão pode descrever uma curva."
+      ],
+      "visual": {
+        "description": "Abertura com título e subtítulo em composição limpa.",
+        "motion": "Entrada gradual dos elementos."
+      },
+      "textEquivalent": "A animação apresenta a função quadrática e propõe observar como uma expressão algébrica pode ser representada por uma curva."
+    },
+    {
+      "id": "expression",
+      "start": 5,
+      "end": 12,
+      "pedagogicalPurpose": "Apresentar a lei da função e identificar seus coeficientes.",
+      "content": [
+        "f(x) = x² − 4x + 3",
+        "a = 1, b = −4, c = 3"
+      ],
+      "visual": {
+        "description": "Expressão algébrica em destaque com identificação dos coeficientes.",
+        "motion": "Exibição progressiva da expressão e dos coeficientes."
+      },
+      "textEquivalent": "A função é f de x igual a x ao quadrado menos quatro x mais três. Seus coeficientes são a igual a um, b igual a menos quatro e c igual a três."
+    },
+    {
+      "id": "graph",
+      "start": 12,
+      "end": 25,
+      "pedagogicalPurpose": "Construir a representação gráfica e relacionar a concavidade ao sinal do coeficiente a.",
+      "content": [
+        "Parábola",
+        "Concavidade voltada para cima"
+      ],
+      "visual": {
+        "description": "Construção da parábola no plano cartesiano com eixos e escala.",
+        "motion": "Traçado progressivo da curva."
+      },
+      "textEquivalent": "O gráfico é uma parábola com concavidade voltada para cima, pois o coeficiente a é positivo."
+    },
+    {
+      "id": "roots",
+      "start": 25,
+      "end": 32,
+      "pedagogicalPurpose": "Identificar as raízes como os pontos em que o gráfico intercepta o eixo x.",
+      "content": [
+        "Raízes: x = 1 e x = 3",
+        "Pontos (1, 0) e (3, 0)"
+      ],
+      "visual": {
+        "description": "Dois marcadores visualmente distintos indicam as interseções com o eixo x.",
+        "motion": "Destaque sequencial das duas raízes."
+      },
+      "textEquivalent": "As raízes são x igual a um e x igual a três. No gráfico, correspondem aos pontos um zero e três zero."
+    },
+    {
+      "id": "vertex",
+      "start": 32,
+      "end": 39,
+      "pedagogicalPurpose": "Localizar o vértice e interpretar o valor mínimo da função.",
+      "content": [
+        "Vértice: V = (2, −1)",
+        "Eixo de simetria: x = 2"
+      ],
+      "visual": {
+        "description": "Destaque do vértice e do eixo vertical de simetria.",
+        "motion": "Realce do ponto de mínimo e da linha de simetria."
+      },
+      "textEquivalent": "O vértice está no ponto dois menos um. Como a parábola tem concavidade para cima, esse ponto representa o valor mínimo da função. O eixo de simetria é x igual a dois."
+    },
+    {
+      "id": "closing",
+      "start": 39,
+      "end": 45,
+      "pedagogicalPurpose": "Reunir a curva e os pontos notáveis para consolidar a leitura da representação.",
+      "content": [
+        "Raízes: 1 e 3",
+        "Vértice: (2, −1)",
+        "Intercepto vertical: (0, 3)",
+        "Eixo de simetria: x = 2"
+      ],
+      "visual": {
+        "description": "Quadro final com curva completa e pontos notáveis.",
+        "motion": "Composição final estável para leitura."
+      },
+      "textEquivalent": "A função quadrática apresentada tem raízes um e três, vértice dois menos um, intercepto vertical zero três e eixo de simetria x igual a dois."
+    }
+  ],
+  "assets": [],
+  "accessibility": {
+    "essentialInformationHasTextEquivalent": true,
+    "colorNotSoleCarrier": true,
+    "audioNotRequired": true,
+    "keyboardReviewRequired": true,
+    "notes": [
+      "O projeto mantém equivalentes textuais para as informações matemáticas essenciais.",
+      "Os marcadores das raízes usam formas distintas além da cor."
+    ]
+  },
+  "validation": {
+    "status": "draft",
+    "checks": [
+      {
+        "name": "Coerência matemática entre expressão e pontos notáveis",
+        "status": "not-run",
+        "evidence": "Pendente de execução automatizada específica do projeto de intercâmbio."
+      },
+      {
+        "name": "Conformidade estrutural com JSON Schema 0.1.0",
+        "status": "not-run",
+        "evidence": "Validador JavaScript implementado; execução CI em andamento."
+      },
+      {
+        "name": "Inspeção visual do projeto importado",
+        "status": "not-run",
+        "evidence": "Pendente."
+      },
+      {
+        "name": "Inspeção de acessibilidade no contexto de importação",
+        "status": "not-run",
+        "evidence": "Pendente."
+      }
+    ],
+    "limitations": [
+      "Este arquivo representa o contrato de intercâmbio, não substitui os módulos executáveis do exemplo original.",
+      "A importação no MathLab Aulas Visuais ainda não foi implementada."
+    ]
+  }
+}
