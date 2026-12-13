@@ -31,6 +31,7 @@ test('rejeita identificadores e caminhos internos do Drive',()=>{
   d=>{d.obras[0].driveId='1Yz7KmKVxfbsbnyRQhUPqjvwIYaVJgIkD';},
   d=>{d.obras[0].localizacaoDrive='MathLab/Privado/obra.pdf';},
   d=>{d.aviso='ID Drive 1Yz7KmKVxfbsbnyRQhUPqjvwIYaVJgIkD';},
+  d=>{d.obras[0].referencia='1Yz7KmKVxfbsbnyRQhUPqjvwIYaVJgIkD';},
   d=>{d.obras[0].referencia='https://drive.google.com/file/d/abc';}
  ]){const d=sample();mutate(d);assert.equal(MRD.validateExport(d).ok,false);}
 });
