@@ -135,3 +135,13 @@ Ambos os gráficos escapam os rótulos, incluem título e descrição SVG acess�
 - Os pontos são representados individualmente em eixos escalados a partir dos valores fornecidos. Os limites visuais recebem apenas margem gráfica, sem criar observações.
 - Não traça reta de tendência, não calcula coeficiente de correlação e não classifica associação. A disposição visual dos pontos não autoriza inferência automática.
 - SVG inclui título, descrição acessível e identificação dos eixos. A geração é local, determinística e offline.
+
+
+## Diagrama de caixa (v1.9)
+
+- Reconhecido somente quando o título ou conteúdo nomeia explicitamente "diagrama de caixa" ou "boxplot".
+- Exige de cinco a trinta observações numéricas, uma por linha, com módulo máximo de 100.000 e pelo menos dois valores distintos.
+- Calcula mínimo, primeiro quartil, mediana, terceiro quartil e máximo. Os quartis são calculados pela mediana das metades, excluindo a mediana central quando a quantidade de observações é ímpar.
+- Os extremos dos bigodes são o mínimo e o máximo observados. O motor não aplica regra de 1,5 × amplitude interquartil nem classifica valores atípicos.
+- Dados insuficientes, constantes, malformados ou fora dos limites são recusados. O motor não inventa observações nem remove valores.
+- A descrição SVG acessível explicita os cinco números e o método de cálculo dos quartis. A geração permanece local, determinística e offline.
