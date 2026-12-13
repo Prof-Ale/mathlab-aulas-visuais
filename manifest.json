@@ -1,7 +1,7 @@
 {
   "manifesto": 1,
   "projeto": "MathLab Aulas Visuais (site)",
-  "pacote": "1.10.0",
+  "pacote": "1.10.1",
   "motor": "2.0.0",
   "contrato": {
     "schema": "mathlab.material/2",
@@ -66,7 +66,7 @@
   ],
   "capacidades": {
     "ilustracaoPedagogica": {
-      "versao": "1.8.0",
+      "versao": "1.8.1",
       "arquivo": "js/illustrated-engine.js",
       "testes": [
         "tests/illustrated-engine.test.js"
