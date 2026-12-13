@@ -425,7 +425,7 @@ test('descrição acessível do diagrama de dispersão expõe todos os pares ord
 
 
 test('diagrama de caixa calcula quartis pela mediana das metades e descreve os cinco números', () => {
-  const spec = I.infer({ title: 'Diagrama de caixa', content: '1\\n2\\n3\\n4\\n5\\n6\\n7\\n8' });
+  const spec = I.infer({ title: 'Diagrama de caixa', content: '1\n2\n3\n4\n5\n6\n7\n8' });
   assert.equal(spec.kind, 'boxplot');
   const svg = I.render(spec);
   assert.match(svg, /Diagrama de caixa/);
@@ -438,7 +438,7 @@ test('diagrama de caixa calcula quartis pela mediana das metades e descreve os c
 });
 
 test('diagrama de caixa trata quantidade ímpar e valores negativos', () => {
-  const spec = I.infer({ title: 'Boxplot', content: '-5\\n-1\\n0\\n2\\n4\\n8\\n10' });
+  const spec = I.infer({ title: 'Boxplot', content: '-5\n-1\n0\n2\n4\n8\n10' });
   assert.equal(spec.kind, 'boxplot');
   const svg = I.render(spec);
   assert.match(svg, /mínimo -5/);
@@ -447,16 +447,16 @@ test('diagrama de caixa trata quantidade ímpar e valores negativos', () => {
 });
 
 test('diagrama de caixa recusa dados insuficientes, constantes, malformados e fora dos limites', () => {
-  const invalid = ['1\\n2\\n3\\n4', '2\\n2\\n2\\n2\\n2', '1\\n2\\nx\\n4\\n5',
-    '100001\\n2\\n3\\n4\\n5', Array.from({length:31},(_,i)=>String(i)).join('\\n')];
+  const invalid = ['1\n2\n3\n4', '2\n2\n2\n2\n2', '1\n2\nx\n4\n5',
+    '100001\n2\n3\n4\n5', Array.from({length:31},(_,i)=>String(i)).join('\n')];
   for (const content of invalid) {
     assert.equal(I.illustrateBlock({ title: 'Diagrama de caixa', content }), '');
   }
-  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '1\\n2\\n3\\n4\\n5' }), '');
+  assert.equal(I.illustrateBlock({ title: 'Estatística', content: '1\n2\n3\n4\n5' }), '');
 });
 
 test('diagrama de caixa escapa a inferência lexical e mantém a versão do manifesto', () => {
-  const spec = I.infer({ title: 'Boxplot', content: '1\\n2\\n3\\n4\\n5' });
+  const spec = I.infer({ title: 'Boxplot', content: '1\n2\n3\n4\n5' });
   assert.equal(spec.kind, 'boxplot');
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
   assert.equal(I.VERSION, manifest.capacidades.ilustracaoPedagogica.versao);
