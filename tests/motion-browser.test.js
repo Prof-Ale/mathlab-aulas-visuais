@@ -113,3 +113,56 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de slides', {
+  skip: !chromium && 'Playwright não instalado neste ambiente.',
+  timeout: 120000
+}, async () => {
+  const { server, origin } = await serve();
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+    await page.goto(origin+'/index.html',{waitUntil:'networkidle'});
+    await page.evaluate(()=>window.__mathlab.A.tab({dataset:{t:'motion'}}));
+    await page.locator('#ml-mrd-file').setInputFiles(path.join(__dirname,'fixtures','mrd-export-v1.json'));
+    await page.locator('#ml-mrd-work').selectOption('MRD-MAT-2025-0005');
+    await page.locator('#ml-mrd-section').selectOption('Medidas e notação científica');
+    await page.locator('[data-a="motionPrompt"]').click();
+    await page.waitForFunction(()=>document.querySelector('#ml-prompt')?.value.includes('Matemática em contextos'));
+    await page.locator('#ml-json').fill(JSON.stringify(fixture));
+    await page.locator('[data-a="motionValidate"]').click();
+    await page.waitForSelector('#motion-preview');
+    await page.waitForFunction(()=>document.querySelector('#motion-equivalent')?.textContent.length>0);
+    await page.locator('[data-a="motionSaveSlides"]').click();
+    const exported=await page.evaluate(()=>{
+      const lib=window.__mathlab.lib();
+      let material=null;
+      for(const p of lib.projects)for(const m of p.materials){const v=m.versions.find(x=>x.vid===m.cur);if(v&&v.data.meta&&v.data.meta.motionLabProject){material=v.data;break;}}
+      if(!material)return null;
+      const html=window.MathLabCore.toSlides(material);
+      const bytes=window.MathLabPptx.buildPptxBytes(material,{});
+      return {
+        material,
+        html,
+        pptx:new TextDecoder().decode(bytes)
+      };
+    });
+    assert.ok(exported && exported.material,'material Motion Lab não foi salvo');
+    assert.equal(exported.material.meta.motionLab.renderStatus,'previewed');
+    assert.equal(exported.material.meta.mrdReferences[0].workId,'MRD-MAT-2025-0005');
+    assert.match(exported.html,/bMotionPlay/);
+    assert.match(exported.html,/MATHLAB_MOTION_TIMELINE/);
+    assert.match(exported.pptx,/<p:transition[^>]*advTm=/);
+    assert.match(exported.pptx,/<p:fade\/>/);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  } finally {
+    if(browser)await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
