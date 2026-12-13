@@ -258,11 +258,11 @@
 
 
   function parseFrequencyClasses(content) {
-    const lines = String(content || '').split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = String(content || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (lines.length < 2 || lines.length > 8) return null;
     const rows = [];
     for (const line of lines) {
-      const match = line.match(/^(-?\\d+(?:[.,]\\d+)?)\\s*(?:-|–|—|\\ba\\b)\\s*(-?\\d+(?:[.,]\\d+)?)\\s*:\\s*(\\d+)\\s*$/i);
+      const match = line.match(/^(-?\d+(?:[.,]\d+)?)\s*(?:-|–|—|\ba\b)\s*(-?\d+(?:[.,]\d+)?)\s*:\s*(\d+)\s*$/i);
       if (!match) return null;
       rows.push({ start: Number(match[1].replace(',', '.')), end: Number(match[2].replace(',', '.')), frequency: Number(match[3]) });
     }
@@ -277,7 +277,7 @@
     if (!Array.isArray(rows) || rows.length < 2 || rows.length > 8) return '';
     const total = rows.reduce((sum, r) => sum + r.frequency, 0);
     if (!Number.isSafeInteger(total) || total <= 0) return '';
-    const left = 72, top = 76, rowH = 25, cols = [72, 250, 355, 470, 568];
+    const left = 72, top = 76, rowH = 25;
     const header = '<rect x="72" y="76" width="496" height="30" rx="5" fill="#0D2B5B"/>' +
       '<text x="161" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Classe</text>' +
       '<text x="302" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">fi</text>' +
