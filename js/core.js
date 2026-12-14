@@ -1944,6 +1944,30 @@
     function arr2(x) { return Array.isArray(x) ? x : []; }
   }
 
+  function validarContextoCurricularBlueprint(ctx) {
+    if (!ctx || typeof ctx !== 'object' || Array.isArray(ctx)) {
+      return { ok: false, error: 'Contexto curricular ausente ou nulo. Informe ano, bimestre, versão curricular e objetivos válidos.' };
+    }
+    if (ctx.contextoCompleto !== true) {
+      return { ok: false, error: 'Contexto curricular incompleto: ' + (ctx.contextoMotivo || 'contextoCompleto deve ser verdadeiro.') };
+    }
+    const ano = Number(ctx.ano);
+    if (!Number.isInteger(ano) || ano < 1 || ano > 12) {
+      return { ok: false, error: 'Ano escolar ausente ou inválido no contexto curricular.' };
+    }
+    const bim = Number(ctx.bimestre);
+    if (!Number.isInteger(bim) || bim < 1 || bim > 4) {
+      return { ok: false, error: 'Bimestre ausente ou inválido no contexto curricular (esperado 1 a 4).' };
+    }
+    if (typeof ctx.versaoCurricular !== 'string' || !ctx.versaoCurricular.trim()) {
+      return { ok: false, error: 'Versão curricular ausente no contexto curricular.' };
+    }
+    if (!Array.isArray(ctx.objetivos) || !ctx.objetivos.length || !ctx.objetivos.every((o) => o && typeof o === 'object' && String(o.id || '').trim())) {
+      return { ok: false, error: 'Objetivos curriculares vazios ou inválidos no contexto curricular.' };
+    }
+    return { ok: true };
+  }
+
   function estadoBlueprint(bp, currentCtx) {
     const a = (bp && bp.aprovacao) || {};
     const completa = a.aprovado === true && String(a.aprovadoPor || '').trim() && String(a.data || '').trim();
@@ -1964,28 +1988,32 @@
     if (snap.snapshotHash !== a.snapshotHash || hashDeterministico64(semHash) !== a.snapshotHash) {
       return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
     }
-    if (currentCtx) {
-      if (currentCtx.contextoCompleto === false) {
-        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Contexto curricular incompleto (' + (currentCtx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos') + ').' };
-      }
-      if (a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
-        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
-      }
+    const snapAno = Number(snap.ano), snapBim = Number(snap.bimestre);
+    if (!Number.isInteger(snapAno) || snapAno < 1 || snapAno > 12 || !Number.isInteger(snapBim) || snapBim < 1 || snapBim > 4 ||
+        typeof snap.versaoCurricular !== 'string' || !snap.versaoCurricular.trim() ||
+        !Array.isArray(snap.objetivosCurriculares) || !snap.objetivosCurriculares.length) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação sem contexto curricular válido (ano, bimestre, versão ou objetivos).' };
+    }
+    const ctxChk = validarContextoCurricularBlueprint(currentCtx);
+    if (!ctxChk.ok) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: ctxChk.error };
+    }
+    if (a.contextHash !== hashBlueprintContexto(currentCtx)) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
     }
     return { aprovado: true, desatualizado: false, adulterado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
 
-  // Aprovar é ação humana explícita: exige nome de pessoa e data. Nome de ferramenta ou de IA é recusado.
+  // Aprovar é ação humana explícita: exige nome de pessoa, data e contexto curricular completo. Nome de ferramenta ou de IA é recusado.
   function approveBlueprint(bp, nome, dataISO, ctxOpts) {
     nome = String(nome || '').trim();
     if (!nome) return { ok: false, error: 'Informe quem está aprovando o plano.' };
     if (ATOR_AUTOMATICO.test(nome)) return { ok: false, error: 'A aprovação precisa ser de uma pessoa, não de "' + nome + '".' };
     if (!bp.units.length) return { ok: false, error: 'O plano não tem unidades.' };
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
-    const ctx = ctxOpts || {};
-    if (ctx.contextoCompleto === false) {
-      return { ok: false, error: 'Contexto curricular incompleto: ' + (ctx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos válidos antes de aprovar.') };
-    }
+    const ctxChk = validarContextoCurricularBlueprint(ctxOpts);
+    if (!ctxChk.ok) return { ok: false, error: ctxChk.error };
+    const ctx = ctxOpts;
     const novo = clone(bp);
     const normCtx = normalizarContextoBlueprint(ctx);
     const ctxHash = hashDeterministico64(normCtx);

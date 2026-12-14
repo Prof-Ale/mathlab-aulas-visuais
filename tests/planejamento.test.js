@@ -395,7 +395,7 @@ test('Correção 5: rastreabilidade nunca atribui referência MRD sem evidência
 test('Plano por Unidades integra MRD no pedido, snapshot, invalidação e exportação de rastreabilidade', () => {
   const C = require('../js/core.js');
   const refs = [{ workId: 'W1', title: 'Obra Sintética', volume: 'Volume 4', sectionTitle: 'Figuras espaciais', pages: { start: 2, end: 8 }, declaredSkills: ['EF06MA17'] }];
-  const ctx = { ano: 6, bimestre: 4, versaoCurricular: '2027-v1', mrdVersion: 'v1', mrdHash: 'sha256-1', mrdReferencias: refs };
+  const ctx = { ano: 6, bimestre: 4, versaoCurricular: '2027-v1', contextoCompleto: true, objetivos: [{ id: 'OBJ-013', bnccCodigos: ['EF06MA17'] }], mrdVersion: 'v1', mrdHash: 'sha256-1', mrdReferencias: refs };
   const req = C.buildBlueprintRequest(Object.assign({ discipline: 'Matemática', level: '6º ano EF', topic: 'Geometria', duration: '4 aulas' }, ctx));
   assert.match(req, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
   assert.match(req, /Obra Sintética/);
@@ -437,7 +437,7 @@ test('Achado A: snapshot do Plano por Unidades invalida em alterações de metad
   const refA = { workId: 'W1', title: 'Obra A', volume: 'Volume 4', sectionTitle: 'Sec A', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] };
   const refB = { workId: 'W2', title: 'Obra B', volume: 'Volume 4', sectionTitle: 'Sec B', pages: { start: 10, end: 15 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA18'] };
   const ctx = {
-    ano: 6, bimestre: 4, versaoCurricular: '2027-v1',
+    ano: 6, bimestre: 4, versaoCurricular: '2027-v1', contextoCompleto: true,
     objetivos: [{ id: 'OBJ-013', bnccCodigos: ['EF06MA17'] }],
     mrdVersion: 'v1', mrdHash: 'sha256-' + 'a'.repeat(64), mrdHashAlgorithm: 'SHA-256', mrdIsCryptographic: true,
     mrdReferencias: [refA, refB], configuracoes: { interiorStyle: 'editorial', duration: '4 aulas' }
@@ -503,9 +503,8 @@ test('Ressalva 1 e 3: aprovação sem snapshot válido é recusada e contexto cu
   assert.equal(estLegado.desatualizado, false);
 
   // Aprovação com snapshot ausente, nulo ou incompleto é inválida e bloqueia unidade
-  const aprovReal = C.approveBlueprint(base, 'Prof. Alessandro', '2026-12-14', {
-    ano: 6, bimestre: 2, versaoCurricular: '2027-v1', objetivos: [{ id: 'OBJ-004', bnccCodigos: ['EF06MA07'] }], contextoCompleto: true
-  }).blueprint;
+  const ctxSnapTest = { ano: 6, bimestre: 2, versaoCurricular: '2027-v1', objetivos: [{ id: 'OBJ-004', bnccCodigos: ['EF06MA07'] }], contextoCompleto: true };
+  const aprovReal = C.approveBlueprint(base, 'Prof. Alessandro', '2026-12-14', ctxSnapTest).blueprint;
 
   for (const mut of [
     (b) => { delete b.snapshotAprovado; },
@@ -516,11 +515,11 @@ test('Ressalva 1 e 3: aprovação sem snapshot válido é recusada e contexto cu
   ]) {
     const copia = JSON.parse(JSON.stringify(aprovReal));
     mut(copia);
-    const est = C.estadoBlueprint(copia);
+    const est = C.estadoBlueprint(copia, ctxSnapTest);
     assert.equal(est.aprovado, false);
     assert.equal(est.desatualizado, true);
-    assert.equal(C.buildUnitRequest(copia).ok, false);
-    assert.equal(C.applyUnit(copia, JSON.stringify({ schema: C.UNIT_SCHEMA, unitId: 'u1', blocks: [{ type: 'conceito', title: 'X', content: 'Y' }] })).ok, false);
+    assert.equal(C.buildUnitRequest(copia, ctxSnapTest).ok, false);
+    assert.equal(C.applyUnit(copia, JSON.stringify({ schema: C.UNIT_SCHEMA, unitId: 'u1', blocks: [{ type: 'conceito', title: 'X', content: 'Y' }] }), ctxSnapTest).ok, false);
   }
 
   // Contexto curricular incompleto (objetivos vazios ou versão ausente) bloqueia aprovação
@@ -540,4 +539,50 @@ test('Ressalva 1 e 3: aprovação sem snapshot válido é recusada e contexto cu
   const estIncomp = C.estadoBlueprint(aprovReal, { contextoCompleto: false, contextoMotivo: 'objetivos curriculares vazios' });
   assert.equal(estIncomp.aprovado, false);
   assert.equal(estIncomp.desatualizado, true);
+});
+
+test('Contrato estrito de aprovação curricular: bloqueia contexto omitido, nulo, incompleto e unidades sem contexto', () => {
+  const C = require('../js/core.js');
+  const imp = C.importBlueprint(JSON.stringify({
+    schema: C.BLUEPRINT_SCHEMA, title: 'Contrato Estrito', discipline: 'Matemática', level: '6º ano EF', topic: 'Frações', duration: '2 aulas',
+    objectives: ['EF06MA07'],
+    units: [{ id: 'u1', title: 'Frações', goal: 'Compreender frações', blockTypes: ['conceito'], mustCover: ['Representação'], dependsOn: [] }],
+    limitations: []
+  })).blueprint;
+
+  const ctxOk = {
+    ano: 6, bimestre: 2, versaoCurricular: '2027-v1', contextoCompleto: true,
+    objetivos: [{ id: 'OBJ-004', bnccCodigos: ['EF06MA07'] }]
+  };
+
+  // ctxOpts ausente, nulo, contextoCompleto ausente, contextoCompleto falso, ano/bimestre/versao/objetivos invalidos
+  const invalidos = [
+    undefined,
+    null,
+    { ano: 6, bimestre: 2, versaoCurricular: '2027-v1', objetivos: [{ id: 'OBJ-004' }] },
+    Object.assign({}, ctxOk, { contextoCompleto: false }),
+    Object.assign({}, ctxOk, { ano: null }),
+    Object.assign({}, ctxOk, { ano: 99 }),
+    Object.assign({}, ctxOk, { bimestre: null }),
+    Object.assign({}, ctxOk, { bimestre: 5 }),
+    Object.assign({}, ctxOk, { versaoCurricular: '' }),
+    Object.assign({}, ctxOk, { objetivos: [] })
+  ];
+  for (const badCtx of invalidos) {
+    assert.equal(C.approveBlueprint(imp, 'Prof. Alessandro', '2026-12-14', badCtx).ok, false);
+  }
+
+  const bpAprov = C.approveBlueprint(imp, 'Prof. Alessandro', '2026-12-14', ctxOk).blueprint;
+  assert.equal(C.estadoBlueprint(bpAprov, ctxOk).aprovado, true);
+
+  // Tentativa de validar, gerar ou aplicar unidade sem contexto ou com contexto alterado falha
+  const unitResp = JSON.stringify({ schema: C.UNIT_SCHEMA, unitId: 'u1', blocks: [{ type: 'conceito', title: 'X', content: 'Y' }] });
+  assert.equal(C.estadoBlueprint(bpAprov).aprovado, false);
+  assert.equal(C.estadoBlueprint(bpAprov, null).aprovado, false);
+  assert.equal(C.buildUnitRequest(bpAprov).ok, false);
+  assert.equal(C.buildUnitRequest(bpAprov, null).ok, false);
+  assert.equal(C.applyUnit(bpAprov, unitResp).ok, false);
+  assert.equal(C.applyUnit(bpAprov, unitResp, null).ok, false);
+  assert.equal(C.buildUnitRequest(bpAprov, Object.assign({}, ctxOk, { bimestre: 3 })).ok, false);
+  assert.equal(C.applyUnit(bpAprov, unitResp, Object.assign({}, ctxOk, { versaoCurricular: '2027-v2' })).ok, false);
 });

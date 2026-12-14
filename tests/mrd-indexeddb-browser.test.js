@@ -204,3 +204,110 @@ test('Ressalva 4: IndexedDB real em navegador (falha de abertura, transacao, cot
     server.close();
   }
 });
+
+test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/onerror), rollback e preservacao apos reload', {
+  skip: !chromium && 'Playwright nao instalado neste ambiente.',
+  timeout: 120000
+}, async () => {
+  const { server, origin } = await serve();
+  let browser;
+  const tmpFile1 = path.join(root, 'tests', '.tmp-idb-tx1.json');
+  const tmpFile2 = path.join(root, 'tests', '.tmp-idb-tx2.json');
+  try {
+    fs.writeFileSync(tmpFile1, JSON.stringify(syntheticExport('idb-tx-v1')), 'utf8');
+    fs.writeFileSync(tmpFile2, JSON.stringify(syntheticExport('idb-tx-v2')), 'utf8');
+
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    // 1. Grava estado inicial real (idb-tx-v1, selecao e confirmacao de volume)
+    await page.goto(origin + '/index.html', { waitUntil: 'networkidle' });
+    await page.click('#grp-organizar');
+    await page.click('[data-t="mrd"]');
+    await page.setInputFiles('#mrd-global-file', tmpFile1);
+    await page.waitForSelector('text=Versão: idb-tx-v1');
+    await page.click('button[data-a="mrdselwork"][data-id="MRD-IDB-2099-0001"]');
+    await page.waitForSelector('text=Seleções ativas: 1');
+    await page.selectOption('select[data-a="mrdconfirmvol"][data-id="MRD-IDB-2099-0001"]', 'Volume 4');
+    await page.waitForSelector('text=Volume 4 · Volume confirmado pelo professor');
+
+    // 2. Testa abortamento real em transacao readwrite direta do IndexedDB (preservando registro anterior)
+    const directAbort = await page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('mathlab_mrd_db', 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        const events = { aborted: false, reqError: null };
+        await new Promise((resolve) => {
+          const tx = db.transaction('mrd_store', 'readwrite');
+          const store = tx.objectStore('mrd_store');
+          const req = store.put({ adulterado: true }, 'biblioteca_global_v1');
+          req.addEventListener('error', () => { events.reqError = req.error ? req.error.name : 'error'; });
+          tx.addEventListener('abort', () => { events.aborted = true; resolve(); });
+          tx.abort();
+        });
+        const preserved = await new Promise((resolve, reject) => {
+          const tx = db.transaction('mrd_store', 'readonly');
+          const req = tx.objectStore('mrd_store').get('biblioteca_global_v1');
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        return { events, preservedVersion: preserved && preserved.version };
+      } finally {
+        db.close();
+      }
+    });
+    assert.equal(directAbort.events.aborted, true);
+    assert.equal(directAbort.preservedVersion, 'idb-tx-v1');
+
+    // 3. Executa operacao real put() seguida de tx.abort() assincrono na UI (onabort/onerror reais, sem excecao sincrona)
+    await page.evaluate(() => {
+      window.__idbTxEvents = { aborts: 0, errors: 0 };
+      window.__origIdbPutReal = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function () {
+        const req = window.__origIdbPutReal.apply(this, arguments);
+        const tx = this.transaction;
+        req.addEventListener('error', () => { window.__idbTxEvents.errors += 1; });
+        tx.addEventListener('abort', () => { window.__idbTxEvents.aborts += 1; });
+        tx.abort();
+        return req;
+      };
+    });
+
+    // Tenta alterar selecao, confirmacao de volume e importar nova versao durante abortamento real
+    await page.click('button[data-a="mrdselwork"][data-id="MRD-IDB-2099-0001"]');
+    await page.waitForSelector('text=Erro de persistência:');
+    await page.waitForSelector('text=Seleções ativas: 1');
+
+    await page.selectOption('select[data-a="mrdconfirmvol"][data-id="MRD-IDB-2099-0001"]', 'Volume 1');
+    await page.waitForSelector('text=Erro de persistência:');
+    const confRolledBack = await page.evaluate(() => window.MathLabMRD.service.getVolumeConfirmations());
+    assert.equal(confRolledBack['MRD-IDB-2099-0001'], 'Volume 4');
+
+    await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await page.waitForSelector('text=Versão: idb-tx-v1');
+
+    const txEvents = await page.evaluate(() => window.__idbTxEvents);
+    assert.ok(txEvents.aborts >= 3, 'Esperados eventos onabort reais nas transacoes IndexedDB');
+    assert.ok(txEvents.errors >= 3, 'Esperados eventos onerror reais nas requisicoes abortadas');
+
+    // 4. Restaura put() e recarrega a aplicacao para confirmar estado real preservado no banco
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = window.__origIdbPutReal;
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('#grp-organizar');
+    await page.click('[data-t="mrd"]');
+    await page.waitForSelector('text=Versão: idb-tx-v1');
+    await page.waitForSelector('text=Seleções ativas: 1');
+    await page.waitForSelector('text=Volume 4 · Volume confirmado pelo professor');
+  } finally {
+    if (fs.existsSync(tmpFile1)) fs.unlinkSync(tmpFile1);
+    if (fs.existsSync(tmpFile2)) fs.unlinkSync(tmpFile2);
+    if (browser) await browser.close();
+    server.close();
+  }
+});
