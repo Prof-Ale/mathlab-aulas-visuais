@@ -93,6 +93,7 @@ function inlineManifest() {
   return '<script>window.MATHLAB_MANIFEST=' + JSON.stringify(m) + ';</script>';
 }
 
+function buildStandalone() {
 let html = rd('index.html');
 html = html.replace('</head>', inlineMotionImportMap() + '\n</head>');
 const logoSeloPath = path.join(root, 'assets', 'logo-mathlab-selo.jpg');
@@ -112,6 +113,14 @@ for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/ca
   if (s === 'js/app.js') source = source.replaceAll("import('./motion-runtime.js')", "import('mathlab-motion/runtime')");
   html = html.replace('<script src="' + s + '"></script>', () => '<script>\n' + safeInlineScript(source) + '\n</script>');
 }
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), html);
-console.log('dist/mathlab-standalone.html', (html.length / 1024).toFixed(0) + ' KB');
+return html;
+}
+
+if (require.main === module) {
+  const html = buildStandalone();
+  fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), html);
+  console.log('dist/mathlab-standalone.html', (html.length / 1024).toFixed(0) + ' KB');
+}
+
+module.exports = { buildStandalone };

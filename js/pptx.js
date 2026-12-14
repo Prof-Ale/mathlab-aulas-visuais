@@ -220,7 +220,19 @@
   /* ---------- Montagem de cada slide XML (16:9 = 12192000 x 6858000 EMU) ---------- */
   const W = 12192000, H = 6858000;
 
-  function buildSlideXml(s, idx, total, hasImg) {
+  /* Dimensões reais de um PNG (IHDR), para encaixar a figura no slide sem
+     distorcer o aspecto — pré-requisito da escala 7:3 do gráfico Motion. */
+  function pngSize(bytes) {
+    if (!bytes || bytes.length < 24) return null;
+    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    for (let i = 0; i < 8; i++) if (bytes[i] !== sig[i]) return null;
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const w = dv.getUint32(16), h = dv.getUint32(20);
+    return w > 0 && h > 0 ? { w, h } : null;
+  }
+
+  function buildSlideXml(s, idx, total, imgSize) {
+    const hasImg = !!imgSize;
     const shapes = [];
     let nextId = 2;
     const footerNum = (idx + 1) + ' / ' + total;
@@ -261,10 +273,17 @@
         shapes.push(textShape(nextId++, 'Body', 550000, bodyTop, bodyWidth, bodyHeight, makeParagraphsXml(lines, { fontSize }), { fillHex: 'FFFFFF', lineHex: 'D5DCE8' }));
       }
       if (hasImg) {
-        const picX = lines.length ? 6880000 : 1800000;
-        const picW = lines.length ? 4760000 : 8592000;
-        const picH = Math.min(bodyHeight, 4400000);
-        shapes.push(picShape(nextId++, 'Figura', 'rId2', picX, bodyTop, picW, picH, s.title));
+        /* Encaixe "contain" centrado: a caixa final tem o aspecto exato da
+           imagem; esticar para a caixa disponível distorcia a escala. */
+        const boxX = lines.length ? 6880000 : 1800000;
+        const boxW = lines.length ? 4760000 : 8592000;
+        const boxH = Math.min(bodyHeight, 4400000);
+        const scale = Math.min(boxW / imgSize.w, boxH / imgSize.h);
+        const picW = Math.round(imgSize.w * scale);
+        const picH = Math.round(imgSize.h * scale);
+        const picX = Math.round(boxX + (boxW - picW) / 2);
+        const picY = Math.round(bodyTop + (boxH - picH) / 2);
+        shapes.push(picShape(nextId++, 'Figura', 'rId2', picX, picY, picW, picH, s.title));
       }
       if (hasCallout) {
         const cMeta = (C.CALLOUTS && C.CALLOUTS[s.callout.kind]) || ['DESTAQUE', 'gold'];
@@ -298,8 +317,12 @@
         const img = new Image();
         img.onload = () => {
           try {
-            const w = Math.max(640, Math.min(1280, img.naturalWidth || 800));
-            const h = Math.max(400, Math.min(900, img.naturalHeight || 520));
+            /* Escala uniforme: limitar largura e altura separadamente
+               distorcia o aspecto (1920x1080 virava 1280x900). */
+            const natW = img.naturalWidth || 800, natH = img.naturalHeight || 520;
+            const k = Math.min(1280 / natW, 900 / natH, 1);
+            const w = Math.max(1, Math.round(natW * k));
+            const h = Math.max(1, Math.round(natH * k));
             const cv = document.createElement('canvas');
             cv.width = w; cv.height = h;
             const ctx = cv.getContext('2d');
@@ -341,7 +364,7 @@
       const hasImg = !!imgBytes;
       if (hasImg) hasAnyPng = true;
 
-      entries.push({ name: 'ppt/slides/slide' + n + '.xml', data: buildSlideXml(s, i, slides.length, hasImg) });
+      entries.push({ name: 'ppt/slides/slide' + n + '.xml', data: buildSlideXml(s, i, slides.length, hasImg ? (pngSize(imgBytes) || { w: 16, h: 9 }) : null) });
       const sRels = [
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
       ];
@@ -444,5 +467,5 @@
     return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   }
 
-  return { latexToText, autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip };
+  return { latexToText, autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip, pngSize };
 });
