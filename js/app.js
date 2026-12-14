@@ -615,10 +615,19 @@
   function bimLoad() {
     if (S.bim) return S.bim;
     let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
-    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null }, d || {}, { res: null });
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null }, d || {}, { res: null });
     return S.bim;
   }
-  function bimPersist() { try { const b = S.bim; localStorage.setItem('mathlab.bim', JSON.stringify({ ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min, fontes: b.fontes, resp: b.resp })); } catch (e) { /* ignora */ } }
+  function bimPersist() {
+    try {
+      const b = S.bim;
+      localStorage.setItem('mathlab.bim', JSON.stringify({
+        ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min,
+        fontes: b.fontes, resp: b.resp, aprovPor: b.aprovPor || '', motivoRev: b.motivoRev || '',
+        editorial: b.editorial || null, fila: b.fila || null
+      }));
+    } catch (e) { /* ignora */ }
+  }
   function bimContexto() {
     const b = bimLoad(), reg = window.MathLabCurriculumData, P = window.MathLabPlanejamento;
     const curr = reg && reg.curriculum;
@@ -694,6 +703,54 @@
         if (r.plano && Array.isArray(r.plano.aulas)) h += '<ol>' + r.plano.aulas.map((a) => '<li><b>' + esc(a.titulo) + '</b> <span class="muted">(' + esc((a.objetivos || []).join(', ')) + ')</span><br>' + esc(a.atividadeCentral || '') + '</li>').join('') + '</ol>';
       }
     }
+    const ed = b.editorial;
+    const aprovado = ed && ed.status === 'aprovado';
+    h += '<hr style="margin:14px 0"><div id="bim-portao"><h3>Portão editorial do plano</h3>' +
+      '<p class="muted">Fluxo obrigatório: Currículo + MRD, Planejamento, Conferência do professor, Aprovação e Fila de produção. Nenhuma fila é gerada sem aprovação explícita.</p>' +
+      '<p><span class="pill ' + (aprovado ? 'ok' : ed && ed.status === 'rejeitado' ? 'bad' : 'warn') + '" id="bim-editorial-status">' +
+      (aprovado
+        ? 'Aprovado por ' + esc(ed.aprovadoPor) + ' em ' + esc(fmt(ed.aprovadoEm)) + ' (' + esc(ed.hashAprovado) + ')'
+        : ed && ed.status === 'rejeitado'
+          ? 'Rejeitado: ' + esc(ed.motivoRevisao || '')
+          : ed && ed.status === 'em_revisao'
+            ? 'Devolvido para revisão: ' + esc(ed.motivoRevisao || '')
+            : 'Aguardando conferência e aprovação do professor') +
+      '</span></p>' +
+      '<div class="row"><div><label for="bim-aprov-por">Professor responsável</label><input id="bim-aprov-por" data-bim="aprovPor" value="' + esc(b.aprovPor || '') + '" placeholder="Nome completo"></div>' +
+      '<div><label for="bim-motivo-rev">Observação ou motivo (revisão/rejeição)</label><input id="bim-motivo-rev" data-bim="motivoRev" value="' + esc(b.motivoRev || '') + '" placeholder="Opcional ao aprovar; recomendado ao devolver"></div></div>' +
+      '<div class="btns">' +
+        '<button class="b gold" type="button" data-a="bimaprovar"' + (r && r.ok ? '' : ' disabled') + '>Aprovar plano</button>' +
+        '<button class="b ghost" type="button" data-a="bimdevolver"' + (ed ? '' : ' disabled') + '>Devolver para revisão</button>' +
+        '<button class="b ghost" type="button" data-a="bimrejeitar"' + (ed ? '' : ' disabled') + '>Rejeitar plano</button>' +
+      '</div>' +
+      (aprovado && ed.versaoAprovada ? '<details style="margin-top:8px"><summary>Consultar versão aprovada (' + esc(ed.hashAprovado) + ')</summary><pre class="code">' + esc(JSON.stringify(ed.versaoAprovada, null, 2)) + '</pre></details>' : '') +
+      '</div>';
+
+    h += '<div id="bim-fila" style="margin-top:14px"><h3>Fila de produção por unidade</h3>' +
+      '<div class="btns">' +
+        '<button class="b gold" type="button" data-a="bimgerarfila"' + (aprovado ? '' : ' disabled') + '>Gerar pedidos de produção</button>' +
+        (b.fila && b.fila.pedidos && b.fila.pedidos.length ? '<button class="b ghost" type="button" data-a="bimdlrastreio">Exportar rastreabilidade e fila (JSON)</button>' : '') +
+      '</div>' +
+      (!aprovado ? '<p class="muted">A geração de pedidos permanece bloqueada até a aprovação explícita do plano acima.</p>' : '') +
+      (b.fila && Array.isArray(b.fila.pedidos) && b.fila.pedidos.length
+        ? '<p class="muted">' + b.fila.pedidos.length + ' pedido(s) gerados a partir do plano aprovado (' + esc(b.fila.planoHash) + ').</p>' +
+          b.fila.pedidos.map((ped) => {
+            const satTxt = [
+              ped.satelites && ped.satelites.motionLab ? 'Motion Lab' : '',
+              ped.satelites && ped.satelites.isolab ? 'IsoLab (' + ped.satelites.isolab.vinculosAprovados.length + ' vínculo(s))' : ''
+            ].filter(Boolean).join(' · ') || 'Sem satélite vinculado';
+            return '<div class="list-item" style="display:block;padding:10px;margin:6px 0">' +
+              '<div class="btns" style="justify-content:space-between;align-items:center">' +
+                '<div><b>' + esc(ped.id) + ' · ' + esc(ped.tipoRotulo) + '</b> <span class="pill">' + esc(ped.unidade) + '</span></div>' +
+                '<div class="btns" style="margin:0"><select aria-label="Estado do pedido ' + esc(ped.id) + '" data-a="bimpedstatus" data-id="' + esc(ped.id) + '">' +
+                  P.ESTADOS_PEDIDO_PRODUCAO.map((st) => opt(st, st, ped.status)).join('') +
+                '</select><button class="b ghost sm" type="button" data-a="bimabrirpedido" data-id="' + esc(ped.id) + '">Abrir na produção</button></div>' +
+              '</div>' +
+              '<p class="muted" style="margin:4px 0">Objetivos: ' + esc((ped.objetivosCurriculares || []).join(', ')) + ' · Referências MRD: ' + (ped.referenciasMrdAprovadas ? ped.referenciasMrdAprovadas.length : 0) + ' · Satélites: ' + esc(satTxt) + '</p>' +
+            '</div>';
+          }).join('')
+        : '') +
+      '</div>';
     return h + '</div>';
   }
 
@@ -1862,7 +1919,70 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (!p.ok) { x.b.res = { erro: p.error }; render(); return; }
       const maxAulas = x.P.limiteAulas(x.objetivos, x.b.maxAulas);
       const minutosPorAula = x.P.duracaoAula(x.b.min);
-      x.b.res = Object.assign({ plano: p.data }, x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas, minutosPorAula })); bimPersist(); render();
+      const val = x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas, minutosPorAula });
+      x.b.res = Object.assign({ plano: p.data }, val);
+      x.b.editorial = x.b.editorial ? x.P.editarPlanoEditorial(x.b.editorial, p.data, 'Nova conferência do plano') : x.P.criarEstadoEditorialPlano(p.data);
+      bimPersist(); render();
+    },
+    bimaprovar: () => {
+      const x = bimContexto();
+      if (!x.b.res || !x.b.res.ok || !x.b.res.plano) { toast('Confira um plano válido antes de aprovar.', true); return; }
+      const r = x.P.aprovarPlanoEditorial(x.b.editorial, { plano: x.b.res.plano, aprovadoPor: x.b.aprovPor, observacao: x.b.motivoRev, validacao: x.b.res });
+      if (!r.ok) { toast(r.error, true); return; }
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano aprovado por ' + r.estado.aprovadoPor + '. Portão editorial liberado para a fila de produção.', false);
+    },
+    bimdevolver: () => {
+      const x = bimContexto();
+      const r = x.P.devolverOuRejeitarPlano(x.b.editorial, { status: 'em_revisao', revisadoPor: x.b.aprovPor, motivo: x.b.motivoRev });
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano devolvido para revisão.', false);
+    },
+    bimrejeitar: () => {
+      const x = bimContexto();
+      const r = x.P.devolverOuRejeitarPlano(x.b.editorial, { status: 'rejeitado', revisadoPor: x.b.aprovPor, motivo: x.b.motivoRev });
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano rejeitado na conferência docente.', true);
+    },
+    bimgerarfila: () => {
+      const x = bimContexto();
+      const isolabVinculos = window.MathLabIsoLab && typeof window.MathLabIsoLab.vinculosAprovados === 'function' ? window.MathLabIsoLab.vinculosAprovados() : [];
+      const r = x.P.gerarFilaProducao(x.b.editorial, {
+        cruzamentoMrd: x.cruzamentoMrd,
+        mrdReferencias: x.mrdReferencias,
+        incluirVideoCurto: Boolean(window.MathLabVideo),
+        motionDisponivel: Boolean(window.MathLabMotion),
+        isolabVinculos
+      });
+      if (!r.ok) { toast(r.error, true); return; }
+      x.b.fila = r.fila; bimPersist(); render();
+      toast('Fila de produção gerada: ' + r.fila.totalPedidos + ' pedido(s) organizado(s) por unidade.', false);
+    },
+    bimdlrastreio: () => {
+      const x = bimContexto();
+      const exp = x.P.exportarFilaProducaoJson(x.b.fila);
+      if (!exp) { toast('Nenhuma fila de produção gerada.', true); return; }
+      const blob = new Blob([JSON.stringify(exp, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'mathlab-fila-rastreabilidade-ano' + x.b.ano + '-b' + x.b.bimestre + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    bimabrirpedido: (el) => {
+      const x = bimContexto(), ped = x.b.fila && x.b.fila.pedidos ? x.b.fila.pedidos.find((p) => p.id === el.dataset.id) : null;
+      if (!ped) return;
+      if (ped.tipoMaterial === 'slides' || ped.tipoMaterial === 'apresentacao_unidade' || ped.tipoMaterial === 'video_curto') {
+        S.tab = ped.tipoMaterial === 'video_curto' ? 'apresentacao' : 'apresentacao';
+        render();
+        toast('Pedido ' + ped.id + ' (' + ped.tipoRotulo + ') aberto para produção.', false);
+        return;
+      }
+      S.form.discipline = 'Matemática';
+      S.form.currAno = String(x.b.ano);
+      S.form.currBim = String(x.b.bimestre);
+      S.form.topic = ped.unidade;
+      S.form.currObjIds = (ped.objetivosCurriculares || []).slice();
+      saveFormDraft(); S.tab = 'criar'; render();
+      toast('Pedido ' + ped.id + ' carregado na tela Criar com objetivos e referências preservados.', false);
     },
     downloadcurriculum: () => {
       const data = window.MathLabCurriculumData;
@@ -2430,6 +2550,15 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       S.motion[el.dataset.motion] = ['duration','fps','width','height'].includes(el.dataset.motion) ? Number(el.value) : el.value;
       if (el.dataset.motion === 'mrdWork') S.motion.mrdSection = '';
       saveMotionState(); if (el.dataset.motion === 'mrdWork') render(); return;
+    }
+    if (el.dataset.a === 'bimpedstatus') {
+      const b = bimLoad();
+      const P = window.MathLabPlanejamento;
+      if (P && b.fila) {
+        const up = P.atualizarEstadoPedido(b.fila, el.dataset.id, el.value);
+        if (up.ok) { b.fila = up.fila; bimPersist(); render(); }
+      }
+      return;
     }
     if (el.dataset.a === 'mrdtogglesec') {
       const svc = mrdSvc();

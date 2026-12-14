@@ -274,3 +274,49 @@ test('buildPlanoRequest inclui referências MRD, classificação e trata inconcl
   assert.equal(rast.aulas[0].origens[0].classificacaoEpistemologica, 'confirmada_por_evidencia');
   assert.equal(rast.aulas[0].origens[0].paginas, 'p. 2 a 8');
 });
+
+test('portão editorial bloqueia fila antes de aprovação e gera pedidos por unidade após aprovação com satélites e rastreabilidade', () => {
+  const objs = [{ id: 'OBJ-013', ano: 6, bimestre: 4, descricao: 'Figuras geométricas espaciais', bnccCodigos: ['EF06MA17'] }];
+  const refs = [{ title: 'Livro Didático Vol. 4', volume: 'Volume 4', sectionTitle: 'Figuras geométricas espaciais', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] }];
+  const plano = {
+    schema: P.SCHEMA, ano: 6, bimestre: 4, minutosPorAula: 50,
+    metodologias: [{ id: 'M1', pais: 'Singapura', nome: 'CPA', referencias: [{ autores: 'A', titulo: 'T', ano: '2020' }], verificado: true }],
+    aulas: [
+      { numero: 1, unidade: 'Unidade 1 - Sólidos', titulo: 'Planificações', objetivos: ['OBJ-013'], bnccCodigos: ['EF06MA17'], metodologias: ['M1'], dua: { engajamento: 'a', representacao: 'b', acaoExpressao: 'c' }, avaliacaoFormativa: 'sim' }
+    ],
+    lacunas: []
+  };
+  const ed = P.criarEstadoEditorialPlano(plano);
+  assert.equal(P.gerarFilaProducao(ed).ok, false);
+
+  const reprov = P.aprovarPlanoEditorial(ed, { plano, aprovadoPor: '' });
+  assert.equal(reprov.ok, false);
+
+  const aprov = P.aprovarPlanoEditorial(ed, { plano, aprovadoPor: 'Prof. Alessandro' });
+  assert.equal(aprov.ok, true);
+  assert.equal(aprov.estado.status, 'aprovado');
+
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 4 });
+  const fg = P.gerarFilaProducao(aprov.estado, {
+    cruzamentoMrd: cr,
+    mrdReferencias: refs,
+    incluirVideoCurto: true,
+    motionDisponivel: true,
+    isolabVinculos: [{ sceneId: 'cena-demo', objetivoId: 'OBJ-013', status: 'aprovado' }]
+  });
+  assert.equal(fg.ok, true);
+  assert.equal(fg.fila.schema, 'mathlab.fila-producao/1');
+  assert.equal(fg.fila.totalPedidos, 4);
+  assert.equal(fg.fila.pedidos[0].unidade, 'Unidade 1 - Sólidos');
+  assert.deepEqual(fg.fila.pedidos[0].objetivosCurriculares, ['OBJ-013']);
+  assert.equal(fg.fila.pedidos[0].referenciasMrdAprovadas[0].obra, 'Livro Didático Vol. 4');
+  assert.equal(fg.fila.pedidos[0].satelites.motionLab.habilitado, true);
+  assert.equal(fg.fila.pedidos[0].satelites.isolab.vinculosAprovados[0].sceneId, 'cena-demo');
+
+  const upd = P.atualizarEstadoPedido(fg.fila, fg.fila.pedidos[0].id, 'em_producao');
+  assert.equal(upd.ok, true);
+  assert.equal(upd.fila.pedidos[0].status, 'em_producao');
+
+  const json = P.exportarFilaProducaoJson(upd.fila);
+  assert.equal(json.rastreabilidade.schema, 'mathlab.rastreabilidade-plano/1');
+});

@@ -796,5 +796,203 @@
     };
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, buildPlanoRequest, parsePlano, validarPlano };
+  const TIPOS_PEDIDO_PRODUCAO = {
+    apostila_unidade: 'Apostila por unidade',
+    apresentacao_unidade: 'Apresentação por unidade',
+    slides: 'Slides',
+    video_curto: 'Vídeo curto'
+  };
+  const ESTADOS_PEDIDO_PRODUCAO = ['pendente', 'em_producao', 'concluido', 'revisao'];
+
+  function hashPlanoSimples(obj) {
+    const str = JSON.stringify(obj || {});
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return 'pln-' + h.toString(16).padStart(8, '0');
+  }
+
+  function criarEstadoEditorialPlano(plano) {
+    return {
+      status: 'rascunho',
+      aprovadoPor: '',
+      aprovadoEm: '',
+      motivoRevisao: '',
+      hashAprovado: null,
+      versaoAprovada: null,
+      planoAtual: plano ? JSON.parse(JSON.stringify(plano)) : null,
+      historico: []
+    };
+  }
+
+  function editarPlanoEditorial(estado, planoEditado, nota) {
+    const base = estado || criarEstadoEditorialPlano(planoEditado);
+    const clonePlano = planoEditado ? JSON.parse(JSON.stringify(planoEditado)) : null;
+    const novo = Object.assign({}, base, {
+      status: 'rascunho',
+      planoAtual: clonePlano,
+      motivoRevisao: base.status === 'aprovado' ? 'Plano editado após aprovação; requer nova conferência e aprovação.' : (base.motivoRevisao || '')
+    });
+    novo.historico = [...(base.historico || []), { em: new Date().toISOString(), acao: 'edicao', nota: nota || 'Edição no plano' }];
+    return novo;
+  }
+
+  function aprovarPlanoEditorial(estado, opts) {
+    const o = opts || {};
+    const base = estado || criarEstadoEditorialPlano(o.plano);
+    const plano = o.plano || base.planoAtual;
+    if (!plano || typeof plano !== 'object') return { ok: false, error: 'Nenhum plano conferido disponível para aprovação.' };
+    const quem = String(o.aprovadoPor || '').trim();
+    if (quem.length < 3) return { ok: false, error: 'Informe o nome completo do professor para aprovar o plano.' };
+    if (o.validacao && o.validacao.ok === false) {
+      return { ok: false, error: 'Não é possível aprovar um plano com itens bloqueantes na conferência.' };
+    }
+    const snap = JSON.parse(JSON.stringify(plano));
+    const em = new Date().toISOString();
+    const novo = {
+      status: 'aprovado',
+      aprovadoPor: quem,
+      aprovadoEm: em,
+      motivoRevisao: String(o.observacao || '').trim(),
+      hashAprovado: hashPlanoSimples(snap),
+      versaoAprovada: snap,
+      planoAtual: JSON.parse(JSON.stringify(snap)),
+      historico: [...(base.historico || []), { em, acao: 'aprovado', por: quem }]
+    };
+    return { ok: true, estado: novo };
+  }
+
+  function devolverOuRejeitarPlano(estado, opts) {
+    const o = opts || {};
+    const base = estado || criarEstadoEditorialPlano(o.plano);
+    const acao = o.status === 'rejeitado' ? 'rejeitado' : 'em_revisao';
+    const quem = String(o.revisadoPor || '').trim() || 'Professor';
+    const motivo = String(o.motivo || '').trim() || (acao === 'rejeitado' ? 'Plano rejeitado na conferência docente.' : 'Devolvido para ajustes pedagógicos.');
+    const em = new Date().toISOString();
+    const novo = Object.assign({}, base, {
+      status: acao,
+      motivoRevisao: motivo,
+      historico: [...(base.historico || []), { em, acao, por: quem, motivo }]
+    });
+    return { ok: true, estado: novo };
+  }
+
+  function gerarFilaProducao(estadoEditorial, opts) {
+    const o = opts || {};
+    if (!estadoEditorial || estadoEditorial.status !== 'aprovado' || !estadoEditorial.versaoAprovada) {
+      return {
+        ok: false,
+        error: 'Portão editorial bloqueado: o plano precisa estar explicitamente aprovado pelo professor antes de gerar pedidos de produção.'
+      };
+    }
+    const plano = estadoEditorial.versaoAprovada;
+    const aulas = Array.isArray(plano.aulas) ? plano.aulas : [];
+    if (!aulas.length) return { ok: false, error: 'O plano aprovado não possui aulas para gerar pedidos.' };
+
+    const cruz = o.cruzamentoMrd || null;
+    const mrdRefs = Array.isArray(o.mrdReferencias) ? o.mrdReferencias : [];
+    const rast = o.rastreabilidade || gerarRastreabilidadePlano(plano, cruz, mrdRefs);
+    const tiposSolicitados = Array.isArray(o.tipos) && o.tipos.length
+      ? o.tipos.filter((t) => TIPOS_PEDIDO_PRODUCAO[t])
+      : ['apostila_unidade', 'apresentacao_unidade', 'slides', ...(o.incluirVideoCurto ? ['video_curto'] : [])];
+
+    const isolabVinculos = Array.isArray(o.isolabVinculos) ? o.isolabVinculos : [];
+    const motionDisponivel = Boolean(o.motionDisponivel);
+
+    /* Agrupa aulas por unidade declarada ou 1 unidade por aula/agrupamento */
+    const porUnidade = new Map();
+    aulas.forEach((a, idx) => {
+      const unidadeNome = String(a.unidade || ('Unidade ' + (a.numero != null ? a.numero : (idx + 1)) + ' - ' + (a.titulo || 'Aula'))).trim();
+      if (!porUnidade.has(unidadeNome)) porUnidade.set(unidadeNome, []);
+      porUnidade.get(unidadeNome).push(a);
+    });
+
+    const pedidos = [];
+    let seq = 1;
+    for (const [unidade, aulasUnid] of porUnidade.entries()) {
+      const objsUnid = Array.from(new Set(aulasUnid.flatMap((a) => Array.isArray(a.objetivos) ? a.objetivos : [])));
+      const bnccUnid = Array.from(new Set(aulasUnid.flatMap((a) => Array.isArray(a.bnccCodigos) ? a.bnccCodigos : [])));
+      const rastUnid = (rast.aulas || []).filter((ra) => aulasUnid.some((au) => au.numero === ra.aulaNumero));
+      const refsUnid = [];
+      const seenRef = new Set();
+      rastUnid.forEach((ra) => (ra.origens || []).forEach((orig) => {
+        const k = orig.obra + '::' + orig.secao + '::' + orig.objetivoCurricular;
+        if (seenRef.has(k)) return;
+        seenRef.add(k);
+        refsUnid.push({
+          obra: orig.obra,
+          volume: orig.volume,
+          secao: orig.secao,
+          paginas: orig.paginas,
+          objetivoCurricular: orig.objetivoCurricular,
+          habilidadeBncc: orig.habilidadeBncc,
+          evidencia: orig.evidencia,
+          classificacaoEpistemologica: orig.classificacaoEpistemologica
+        });
+      }));
+
+      const isoMatch = isolabVinculos.filter((v) => v && v.status === 'aprovado' && objsUnid.includes(v.objetivoId));
+      const satelites = {
+        motionLab: motionDisponivel ? { habilitado: true, motivo: 'Apoio visual animado compatível com MathLab Motion Lab 0.1.0.' } : null,
+        isolab: isoMatch.length ? { habilitado: true, vinculosAprovados: isoMatch.map((x) => ({ sceneId: x.sceneId, objetivoId: x.objetivoId })) } : null
+      };
+
+      for (const tipo of tiposSolicitados) {
+        pedidos.push({
+          id: 'PED-' + String(seq++).padStart(3, '0'),
+          unidade,
+          tipoMaterial: tipo,
+          tipoRotulo: TIPOS_PEDIDO_PRODUCAO[tipo],
+          status: 'pendente',
+          planoHash: estadoEditorial.hashAprovado,
+          aprovadoPor: estadoEditorial.aprovadoPor,
+          objetivosCurriculares: objsUnid,
+          bnccCodigos: bnccUnid,
+          aulasPlanejadas: aulasUnid.map((a) => ({ numero: a.numero, titulo: a.titulo, objetivos: a.objetivos || [] })),
+          referenciasMrdAprovadas: refsUnid,
+          evidenciasCorrespondencias: refsUnid.map((r) => ({ objetivo: r.objetivoCurricular, classificacao: r.classificacaoEpistemologica, evidencia: r.evidencia })),
+          satelites,
+          rastreabilidadeAulas: rastUnid,
+          criadoEm: new Date().toISOString()
+        });
+      }
+    }
+
+    return {
+      ok: true,
+      fila: {
+        schema: 'mathlab.fila-producao/1',
+        geradoEm: new Date().toISOString(),
+        planoHash: estadoEditorial.hashAprovado,
+        aprovadoPor: estadoEditorial.aprovadoPor,
+        aprovadoEm: estadoEditorial.aprovadoEm,
+        totalPedidos: pedidos.length,
+        pedidos,
+        rastreabilidade: rast
+      }
+    };
+  }
+
+  function atualizarEstadoPedido(fila, pedidoId, novoStatus) {
+    if (!fila || !Array.isArray(fila.pedidos)) return { ok: false, error: 'Fila de produção vazia.' };
+    if (!ESTADOS_PEDIDO_PRODUCAO.includes(novoStatus)) return { ok: false, error: 'Estado de pedido inválido: ' + novoStatus };
+    let achou = false;
+    const pedidos = fila.pedidos.map((p) => {
+      if (p.id !== pedidoId) return p;
+      achou = true;
+      return Object.assign({}, p, { status: novoStatus, atualizadoEm: new Date().toISOString() });
+    });
+    if (!achou) return { ok: false, error: 'Pedido não encontrado: ' + pedidoId };
+    return { ok: true, fila: Object.assign({}, fila, { pedidos }) };
+  }
+
+  function exportarFilaProducaoJson(fila) {
+    if (!fila || !Array.isArray(fila.pedidos)) return null;
+    const limpo = JSON.parse(JSON.stringify(fila));
+    return limpo;
+  }
+
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });
