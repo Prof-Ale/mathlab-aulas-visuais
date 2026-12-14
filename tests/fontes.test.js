@@ -49,7 +49,7 @@ test('referências prontas usam o acesso declarado e nunca marcam como verificad
 test('integração: carregado antes do app, no standalone, e a tela usa as fontes', () => {
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
   assert.ok(html.indexOf('js/livro.js') < html.indexOf('js/fontes.js') && html.indexOf('js/fontes.js') < html.indexOf('js/app.js'));
-  assert.match(fs.readFileSync(__dirname + '/../tools/build-standalone.js', 'utf8'), /js\/fontes\.js/);
+  assert.ok(JSON.parse(fs.readFileSync(__dirname + '/../manifest.json', 'utf8')).modulos.includes('js/fontes.js'), 'manifest lista js/fontes.js (build deriva do manifest)');
   const app = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
   for (const k of ['cardFontes', 'fonteAud', 'addsource', 'blocoDeFontes']) assert.ok(app.includes(k), k);
 });

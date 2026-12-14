@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mathlab:material:2",
-  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.3)",
-  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao).",
+  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.4)",
+  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis.",
   "type": "object",
   "required": ["schema", "title", "blocks"],
   "additionalProperties": true,
@@ -42,10 +42,72 @@
     "calculations": { "type": "array", "items": { "$ref": "#/$defs/calculation" } },
     "provenance": { "$ref": "#/$defs/provenance" },
     "revisao": { "$ref": "#/$defs/revisao" },
-    "meta": { "type": "object" }
+    "meta": { "type": "object" },
+    "ecossistema": { "$ref": "#/$defs/ecossistema" },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mathlab": {
+            "type": "object",
+            "properties": {
+              "moduloId": { "type": "string" },
+              "grupoIds": { "type": "array", "items": { "type": "string" } },
+              "evidenciaEsperada": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": true
+      }
+    }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$" },
+
+    "ecossistema": {
+      "description": "Integração opcional com módulos do ecossistema MathLab (2.4). Mediação pedagógica dependente de contexto (erroComum, perguntaDisparadora, suporteDUA) mora aqui, no Aulas Visuais; o catálogo IsoLab exporta só o que é da cena. Bloco estrito: campo não previsto é rejeitado. Só vínculos cena-objetivo com status aprovado podem ser expostos nas saídas.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "isolab": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cenaId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            "passo": { "type": "integer", "minimum": 1 },
+            "catalogoVersao": { "type": "string" },
+            "conceitoChave": { "type": "string" },
+            "erroComum": { "type": "string" },
+            "perguntaDisparadora": { "type": "string" },
+            "suporteDUA": { "type": "string" },
+            "statusMediacao": { "enum": ["rascunho", "aprovado"] },
+            "vinculos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["curriculumKey", "objetivoId", "status"],
+                "properties": {
+                  "curriculumKey": { "type": "string", "pattern": "^[0-9]+\\|[0-9]+\\|OBJ-[0-9]+$" },
+                  "ano": { "type": "integer" },
+                  "bimestre": { "type": "integer", "minimum": 1, "maximum": 4 },
+                  "objetivoId": { "type": "string", "pattern": "^OBJ-[0-9]+$" },
+                  "bnccCodigos": { "type": "array", "items": { "type": "string" } },
+                  "status": { "const": "aprovado" }
+                }
+              }
+            }
+          }
+        },
+        "motionLab": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "habilitado": { "type": "boolean" } }
+        }
+      }
+    },
 
     "image": {
       "description": "Imagem opcional (PNG, JPEG ou WebP em base64, até 3 MB) com texto alternativo, transportada entre App Node e Site.",

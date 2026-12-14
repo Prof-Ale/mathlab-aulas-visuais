@@ -1186,6 +1186,46 @@
     };
   }
 
+  /* Bloco ecossistema (contrato 2.4): whitelist explícita. Mediação pedagógica
+     (erroComum, perguntaDisparadora, suporteDUA) mora no Aulas Visuais; o
+     catálogo IsoLab exporta só o que é da cena. Campo não previsto é
+     descartado, vínculo cena-objetivo só sobrevive com status aprovado e
+     chave composta ano|bimestre|objetivoId coerente. Lixo não atravessa. */
+  function normalizeEcossistema(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
+    const txt = (v) => (typeof v === 'string' ? v.trim() : '');
+    const out = {};
+    const iso = e.isolab && typeof e.isolab === 'object' && !Array.isArray(e.isolab) ? e.isolab : null;
+    if (iso) {
+      const cenaId = txt(iso.cenaId || iso.cena);
+      const limpo = {};
+      if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cenaId)) limpo.cenaId = cenaId;
+      if (Number.isInteger(iso.passo) && iso.passo >= 1) limpo.passo = iso.passo;
+      const versao = txt(iso.catalogoVersao || iso.versao);
+      if (versao) limpo.catalogoVersao = versao;
+      ['conceitoChave', 'erroComum', 'perguntaDisparadora', 'suporteDUA'].forEach((k) => { const v = txt(iso[k]); if (v) limpo[k] = v; });
+      if (iso.statusMediacao === 'rascunho' || iso.statusMediacao === 'aprovado') limpo.statusMediacao = iso.statusMediacao;
+      const vinculos = (Array.isArray(iso.vinculos) ? iso.vinculos : []).filter((v) => {
+        if (!v || typeof v !== 'object' || v.status !== 'aprovado') return false;
+        const m = /^(\d+)\|(\d+)\|(OBJ-\d+)$/.exec(String(v.curriculumKey || ''));
+        return !!m && v.objetivoId === m[3] && Number(m[2]) >= 1 && Number(m[2]) <= 4;
+      }).map((v) => {
+        const m = /^(\d+)\|(\d+)\|(OBJ-\d+)$/.exec(v.curriculumKey);
+        return {
+          curriculumKey: v.curriculumKey, ano: Number(m[1]), bimestre: Number(m[2]), objetivoId: v.objetivoId,
+          bnccCodigos: [...new Set((Array.isArray(v.bnccCodigos) ? v.bnccCodigos : []).map(String).filter((c) => /^[A-Z]{2}\d{2}[A-Z]{2,3}\d{2,3}$/.test(c)))],
+          status: 'aprovado',
+        };
+      });
+      if (vinculos.length) limpo.vinculos = vinculos;
+      if (Object.keys(limpo).length) out.isolab = limpo;
+    }
+    if (e.motionLab && typeof e.motionLab === 'object' && !Array.isArray(e.motionLab)) {
+      out.motionLab = { habilitado: e.motionLab.habilitado === true };
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
   function normalize(o) {
     o = o && typeof o === 'object' ? o : {};
     const arr = (x) => (Array.isArray(x) ? x.map(String).filter((s) => s.trim()) : typeof x === 'string' && x.trim() ? x.split(/\n+/).map((s) => s.trim()).filter(Boolean) : []);
@@ -1202,7 +1242,7 @@
       registro: REGISTROS[o.registro] ? o.registro : (o.publico && REGISTROS[o.publico.registro] ? o.publico.registro : 'escolar'),
       destinatario: DESTINATARIOS[o.destinatario] ? o.destinatario : (o.publico && DESTINATARIOS[o.publico.destinatario] ? o.publico.destinatario : 'estudante'),
       objectives: arr(o.objectives), prerequisites: arr(o.prerequisites), limitations: arr(o.limitations),
-      blocks: [], questions: [], references: [], poster: null,
+      blocks: [], questions: [], references: [], poster: null, ecossistema: null,
       revisao: REVISAO_VAZIA(),
       meta: Object.assign({ generatedBy: 'manual', createdAt: new Date().toISOString() }, o.meta || {}),
     };
@@ -1258,6 +1298,11 @@
       resolucao: String(q.resolucao || ''),
       verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
         ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
+      mathlab: q.mathlab && typeof q.mathlab === 'object' ? {
+        moduloId: String(q.mathlab.moduloId || ''),
+        grupoIds: Array.isArray(q.mathlab.grupoIds) ? [...new Set(q.mathlab.grupoIds.map(String).filter(Boolean))] : [],
+        evidenciaEsperada: String(q.mathlab.evidenciaEsperada || ''),
+      } : undefined,
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
@@ -1318,7 +1363,7 @@
     // A normalização atual emite o controle opcional de ilustração por bloco; por isso, a saída é declarada como contrato 2.2.
     const contractIn = String(o.contractVersion || '');
     const contractMinor = /^2\.(\d+)/.exec(contractIn);
-    m.contractVersion = contractMinor && Number(contractMinor[1]) >= 3 ? contractIn : '2.3';
+    m.contractVersion = contractMinor && Number(contractMinor[1]) >= 4 ? contractIn : '2.4';
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
@@ -1345,6 +1390,7 @@
       m.provenance = { generator: String(pv.generator || ''), generatorVersion: String(pv.generatorVersion || ''), aiParticipated: pv.aiParticipated === true, createdAt: String(pv.createdAt || ''),
         estadoEditorial: ['GERADO', 'VALIDADO_ESTRUTURALMENTE', 'AUDITADO_AUTOMATICAMENTE'].includes(pv.estadoEditorial) ? pv.estadoEditorial : '' };
     }
+    m.ecossistema = normalizeEcossistema(o.ecossistema);
     if (o._v2) m._v2 = o._v2;
     return m;
   }
@@ -2885,5 +2931,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });

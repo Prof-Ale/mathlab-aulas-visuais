@@ -189,7 +189,7 @@ test('app: aba Apresentação traz o cartão de vídeo e o módulo entra no inde
   assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /O MathLab gera o roteiro e o pacote\. O vídeo é renderizado no Estúdio Animação 2D\./);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/livro.js') < html.indexOf('js/video.js') && html.indexOf('js/video.js') < html.indexOf('js/app.js'));
-  assert.ok(fs.readFileSync(path.join(root, 'tools', 'build-standalone.js'), 'utf8').includes("'js/video.js'"));
+  assert.ok(JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')).modulos.includes('js/video.js'), 'manifest lista js/video.js (build deriva do manifest)');
 });
 
 test('mathlab.video/2: calcularRotulo calcula fração, ângulo, razão, número e barra valores inválidos', () => {

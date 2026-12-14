@@ -109,16 +109,16 @@ test('todo tipo epistêmico que o site emite é aceito pelo schema', () => {
 
 test('contractVersion aceita 2.x e 2.x.y, e rejeita outras famílias', () => {
   const base = { schema: 'mathlab.material/2', title: 'T', author: 'A', blocks: [{ id: 'b', type: 'conceito', title: 'x', content: 'y' }] };
-  for (const v of ['2.1', '2.1.0', '2.2', '2.2.1']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, '2.3', v + ' deve ser atualizado ao contrato aditivo atual');
-  for (const v of ['2.3', '2.3.3']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
+  for (const v of ['2.1', '2.1.0', '2.2', '2.2.1']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, '2.4', v + ' deve ser atualizado ao contrato aditivo atual');
+  for (const v of ['2.4', '2.4.3']) assert.strictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
   for (const v of ['3.0', '1.9', '2', '2.x', '2.1.0.1']) assert.notStrictEqual(C.normalize(Object.assign({}, base, { contractVersion: v })).contractVersion, v, v);
   const w = C.avisosDeImportacao(Object.assign({}, base, { contractVersion: '2.1.0' }));
   assert.ok(!w.some((x) => /contrato/i.test(typeof x === 'string' ? x : x.msg || '')), 'semver 2.1.0 não deve gerar aviso');
 });
 
-test('contrato 2.3 admite controle e revisão opcional de ilustração por bloco', () => {
+test('contrato 2.4 admite controle e revisão opcional de ilustração por bloco', () => {
   const m = exemplo();
-  m.contractVersion = '2.3';
+  m.contractVersion = '2.4';
   m.blocks[0].illustration = { enabled: false, layout: 'side', reviewed: true, reviewHash: 'a1b2c3', reviewedBy: 'Prof. Alê', reviewedAt: '2026-12-13T10:00:00.000Z' };
   m.poster = { illustrationsEnabled: false };
   ok(m);
@@ -134,4 +134,73 @@ test('controle de ilustração rejeita layout desconhecido e campos internos ext
   const n = exemplo();
   n.blocks[0].illustration = { enabled: true, layout: 'auto', unsafe: true };
   falha(n, /illustration.*não previsto/);
+});
+
+
+test('contrato 2.4 preserva ecossistema e vínculo MathLab em questões no round-trip', () => {
+  const base = exemplo();
+  const integrado = Object.assign({}, base, {
+    contractVersion: '2.4',
+    ecossistema: {
+      isolab: {
+        cenaId: 'matematica-fracoes', passo: 4, catalogoVersao: '0.12.1',
+        erroComum: 'Somar numeradores e denominadores.',
+        perguntaDisparadora: 'Quem comeu mais pizza?',
+        suporteDUA: 'Comparar área, contagem e fórmula.',
+        statusMediacao: 'rascunho',
+        vinculos: [{ curriculumKey: '6|2|OBJ-004', ano: 6, bimestre: 2, objetivoId: 'OBJ-004', bnccCodigos: ['EF06MA07'], status: 'aprovado' }]
+      },
+      motionLab: { habilitado: true }
+    },
+    questions: [{
+      id: 'q1', texto: 'Compare duas frações.', resposta: 'São equivalentes.',
+      mathlab: { moduloId: 'fra', grupoIds: ['G1', 'G2'], evidenciaEsperada: 'Identifica equivalência.' }
+    }]
+  });
+  const imported = C.normalize(integrado);
+  const exported = JSON.parse(JSON.stringify(imported));
+  assert.deepStrictEqual(exported.ecossistema, integrado.ecossistema);
+  assert.deepStrictEqual(exported.questions[0].mathlab, integrado.questions[0].mathlab);
+  assert.equal(exported.contractVersion, '2.4');
+});
+
+
+test('contrato 2.4 normaliza ecossistema de modo aditivo sem alterar materiais legados', () => {
+  const legado = exemplo();
+  const normalizadoLegado = C.normalize(legado);
+  assert.equal(normalizadoLegado.ecossistema, null);
+
+  const integrado = Object.assign({}, legado, {
+    contractVersion: '2.4',
+    ecossistema: { isolab: { versao: '0.12.1', cena: 'matematica-fracoes' } },
+    questions: [{
+      id: 'q1',
+      texto: 'Compare 1/2 e 2/4.',
+      resposta: 'São equivalentes.',
+      mathlab: { moduloId: 'fra', grupoIds: ['G1'], evidenciaEsperada: 'Reconhece equivalência.' }
+    }]
+  });
+  const roundTrip = JSON.parse(JSON.stringify(C.normalize(integrado)));
+  // aliases legados (cena/versao) são normalizados para cenaId/catalogoVersao
+  assert.deepStrictEqual(roundTrip.ecossistema, { isolab: { cenaId: 'matematica-fracoes', catalogoVersao: '0.12.1' } });
+  assert.deepStrictEqual(roundTrip.questions[0].mathlab, integrado.questions[0].mathlab);
+  assert.equal(roundTrip.contractVersion, '2.4');
+});
+
+test('associações curriculares usam a chave composta e não duplicam ciclos', () => {
+  const registry = require('../data/integracao/isolab-aprovacoes.js');
+  const keys = registry.associacoes.map(a => a.curriculumKey);
+  assert.equal(keys.length, 8);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.ok(registry.associacoes.every(a => a.status === 'aprovado' && a.decididoPor === 'Prof. Alê' && a.decididoEm === '2026-12-13'));
+  assert.ok(registry.associacoes.some(a => a.objetivoId === 'OBJ-022' && a.ano === 7 && a.bimestres.includes(4) && a.bnccCodigos.includes('EF07MA17')));
+});
+
+
+test('registro de aprovações é compatível com CommonJS e contém o piloto fechado', () => {
+  const registry = require('../data/integracao/isolab-aprovacoes.js');
+  assert.equal(registry.contract, 'mathlab.isolab.aprovacoes/1');
+  assert.equal(registry.associacoes.length, 8);
+  assert.equal(new Set(registry.associacoes.map(x => x.curriculumKey)).size, 8);
+  assert.ok(registry.associacoes.every(x => x.status === 'aprovado'));
 });

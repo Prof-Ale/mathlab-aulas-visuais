@@ -18,7 +18,7 @@ test('converte as seis cenas em blocos visuais e preserva os dados originais', (
   const r = M.toMaterial(fixture);
   assert.equal(r.ok, true, (r.errors || []).join('\n'));
   assert.equal(r.material.schema, C.SCHEMA);
-  assert.equal(r.material.contractVersion, '2.3');
+  assert.equal(r.material.contractVersion, '2.4');
   assert.equal(r.material.title, fixture.metadata.title);
   assert.equal(r.material.blocks.filter(b => b.type === 'visual').length, 6);
   assert.ok(r.material.blocks.filter(b => b.type === 'visual').every(b => typeof b.svg === 'string' && b.svg.includes('<svg')));
@@ -137,12 +137,12 @@ test('adaptador integra index, manifesto e build offline na mesma ordem', () => 
   assert.ok(html.indexOf('js/motion.js') < html.indexOf('js/mrd.js'));
   assert.ok(html.indexOf('js/mrd.js') < html.indexOf('js/app.js'));
   assert.ok(manifest.modulos.includes('js/motion.js'));
-  assert.ok(build.indexOf("'js/motion.js'") > build.indexOf("'js/video.js'"));
-  assert.ok(build.indexOf("'js/motion.js'") < build.indexOf("'js/planejamento.js'"));
+  assert.ok(build.includes("JSON.parse(rd('manifest.json')).modulos"), 'build deriva módulos do manifest');
+  assert.ok(manifest.modulos.indexOf('js/motion.js') > manifest.modulos.indexOf('js/video.js'));
+  assert.ok(manifest.modulos.indexOf('js/motion.js') < manifest.modulos.indexOf('js/planejamento.js'));
   assert.ok(manifest.modulos.includes('js/mrd.js'));
   assert.ok(manifest.runtimeModules.includes('js/motion-runtime.js'));
   assert.ok(manifest.runtimeModules.includes('vendor/mathlab-motion-lab/0.1.0/scene-engine.js'));
   assert.match(build, /inlineMotionImportMap/);
-  assert.match(build, /'js\/mrd.js'/);
   assert.match(build, /mathlab-motion\/runtime/);
 });
