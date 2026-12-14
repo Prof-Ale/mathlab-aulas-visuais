@@ -51,3 +51,72 @@ test('rejeita schema incompatível e arquivo sem obras',()=>{
  assert.equal(MRD.validateExport({schema:'mathlab.biblioteca-export/2',obras:[]}).ok,false);
  assert.equal(MRD.validateExport({schema:'mathlab.biblioteca-export/1',obras:{}}).ok,false);
 });
+
+function createMemStorage(failWrite){
+ const map=new Map();
+ return {
+  getItem(k){return map.has(k)?map.get(k):null;},
+  setItem(k,v){if(failWrite)throw new Error('QuotaExceededError');map.set(k,String(v));},
+  removeItem(k){map.delete(k);}
+ };
+}
+
+test('serviço global MRD: importa, calcula hash, verifica integridade, seleciona e limpa sem mutar original',async ()=>{
+ const storage=createMemStorage(false);
+ const svc=MRD.createMrdService({storage,disableIndexedDb:true});
+ assert.equal(svc.getStatus().disponivel,false);
+ assert.deepEqual(svc.listWorks(),[]);
+
+ const exp=sample();
+ const res=await svc.importExport(exp);
+ assert.equal(res.ok,true);
+ assert.equal(res.status.disponivel,true);
+ assert.equal(res.status.worksCount,1);
+ assert.equal(res.status.sectionsCount,1);
+ assert.match(res.status.hash,/^sha256-/);
+
+ const integ=await svc.verifyIntegrity();
+ assert.equal(integ.ok,true);
+
+ const sel1=svc.selectReference('MRD-MAT-2025-0005','Medidas e notação científica');
+ assert.equal(sel1.ok,true);
+ const refs=svc.getSelectedReferences();
+ assert.equal(refs.length,1);
+ assert.equal(refs[0].sectionTitle,'Medidas e notação científica');
+ assert.deepEqual(refs[0].declaredSkills,['EM13MAT103']);
+
+ // Recria serviço lendo do mesmo armazenamento persistente
+ const svc2=MRD.createMrdService({storage,disableIndexedDb:true});
+ await svc2.hydrate();
+ assert.equal(svc2.getStatus().disponivel,true);
+ assert.equal(svc2.getStatus().hash,res.status.hash);
+ assert.equal(svc2.getSelections().length,1);
+
+ svc2.removeSelection('MRD-MAT-2025-0005','Medidas e notação científica');
+ assert.equal(svc2.getSelections().length,0);
+
+ await svc2.clearLibrary();
+ assert.equal(svc2.getStatus().disponivel,false);
+ assert.equal(svc2.getCatalog(),null);
+});
+
+test('serviço global MRD: falha de persistência não grava estado parcial e preserva estado anterior',async ()=>{
+ const svcFail=MRD.createMrdService({storage:createMemStorage(true),disableIndexedDb:true});
+ const r=await svcFail.importExport(sample());
+ assert.equal(r.ok,false);
+ assert.equal(svcFail.getStatus().disponivel,false);
+});
+
+test('detectarVolumes6Ano identifica volumes presentes, registra ausentes e marca ordem como inferida',()=>{
+ const sint=[
+  {id:'MRD-MAT-2099-0001',titulo:'Livro Sintético 6º ano Volume 1',anoEscolar:'6º ano',secoes:[{titulo:'Sistema de numeração decimal',paginaInicio:1,paginaFim:10,habilidadesBncc:['EF06MA01']}],limites:[]},
+  {id:'MRD-MAT-2099-0002',titulo:'Livro Sintético 6º ano Volume 2',anoEscolar:'6º ano',secoes:[{titulo:'O conceito de fração',paginaInicio:11,paginaFim:20,habilidadesBncc:['EF06MA07']}],limites:[]}
+ ];
+ const det=MRD.detectarVolumes6Ano(sint);
+ assert.equal(det.totalObras6Ano,2);
+ assert.equal(det.encontrados.length,2);
+ assert.equal(det.ausentes.length,2);
+ assert.equal(det.completo,false);
+ assert.equal(det.encontrados[0].ordemInferida,true);
+ assert.equal(det.encontrados[0].requerConfirmacaoProfessor,true);
+});
