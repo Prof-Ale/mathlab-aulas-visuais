@@ -115,8 +115,51 @@ O **Fichario Didatico MathLab** atuara como camada organizadora central sobre os
 
 ---
 
-## 8. Proximos Passos Recomendados (Aguardando Autorizacao)
+## 8. Wireframes e Prototipo Textual de Interface
 
-1. Aprovar a especificacao dos 9 estados da MRD e o fluxo Nivel 1 (File System Access API + IndexedDB) no `mathlab-aulas-visuais`.
-2. Autorizar a criacao opcional da ponte local somente leitura na MRD (`v0.4.4`) sem alterar o gate obrigatorio do Drive.
-3. Iniciar a implementacao incremental do Fichario Didatico somente apos o fechamento/merge planejado da PR #100 e do Eixo 10.
+### 8.1 Painel Unificado da Biblioteca MRD
+```text
++-----------------------------------------------------------------------+
+| Biblioteca MRD | Estado: Conectada (Cache Offline Validado)           |
+| Ultima sincronizacao: 14/12/2026 | 27 obras | 395 secoes              |
+| [Atualizar da Pasta MRD]  [Conectar Ponte Local]  [Modo Avancado JSON]|
++-----------------------------------------------------------------------+
+```
+
+### 8.2 Entrada Didatica do Motion Lab (8 Passos)
+```text
++-----------------------------------------------------------------------+
+| Motion Lab | Planejamento Didatico                                    |
+| 1. Disciplina [Matematica v]  2. Etapa [6o Ano EF v]                  |
+| 3. Habilidade [EF06MA07 v]    4. Ficha Pedagogica + Ref. MRD          |
+| 5. Recurso Visual  6. Parametros e Escala 7:3  7. Preview  8. Aplicar |
+| [Avancado: Importar Projeto Motion Lab (.json)]                       |
++-----------------------------------------------------------------------+
+```
+
+### 8.3 Fichario Didatico MathLab
+```text
++-----------------------------------------------------------------------+
+| Fichario Didatico MathLab                                             |
+| Disciplina -> Etapa -> Habilidade/Conteudo -> Ficha Pedagogica        |
+|  - Objetivo, Conceitos, Formulas, Pre-requisitos, DUA, Erros Comuns   |
+|  - Referencias MRD (ponteiros) | Cenas IsoLab | Animacoes Motion Lab  |
++-----------------------------------------------------------------------+
+```
+
+---
+
+## 9. Plano de Implementacao Incremental
+
+1. **Etapa B1 (MRD UX e 9 Estados):** implementar painel unico da MRD com os 9 estados visuais, deteccao automatica de tipo de JSON e Nivel 1 (File System Access API + IndexedDB preservando o mecanismo da PR #100).
+2. **Etapa B2 (Ponte Local Opcional na MRD):** adicionar comando somente leitura em `127.0.0.1` na MRD (`v0.4.4`) subordinado a `validarGateObrigatorioExportacao()`.
+3. **Etapa B3 (Motion Lab Didactic-First):** criar fluxo em 8 passos mantendo importacao manual de `.json` (`0.1.0`) na area avancada.
+4. **Etapa B4 (Fichario Didatico MathLab):** adicionar camada de orquestracao por ponteiros conectando Planejamento, MRD, IsoLab, Motion Lab e Diario sem duplicar catalogos.
+
+---
+
+## 10. Plano de Testes e Homologacao da Frente B
+
+1. **Testes de Contrato e Negativos:** rejeicao cruzada entre export MRD (`mathlab.biblioteca-export/1`), projeto Motion Lab (`0.1.0`) e material (`mathlab.material/2`); validacao dos 9 estados visuais da MRD; preservacao de rollback em IndexedDB.
+2. **Testes E2E em Navegador (Chromium):** fluxo completo sem JSON manual (Nivel 1/2), navegacao do Fichario Didatico, entrada em 8 passos do Motion Lab e geracao de material com proveniencia MRD e escala 7:3 intactas.
+3. **Criterio de Homologacao:** 100% da suite verde (`0` falhas, `0` ignorados no CI), zero `driveId` em exports e catalogo de modulos integro.

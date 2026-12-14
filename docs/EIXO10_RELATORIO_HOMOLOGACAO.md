@@ -54,12 +54,19 @@ Foram adicionados na interface principal (`Criar` -> aba `IsoLab (60 cenas)`):
   - marcacao explicita dos estados de revisao editorial;
   - geracao das 5 saidas (`card`, `slide`, `apostila`, `plano`, `video`);
   - aplicacao no rascunho `S.draft` em `mathlab.material/2`.
-- **Standalone e Regressao:** rebuild obrigatorio de `dist/mathlab-standalone.html` via `npm.cmd run build` e execucao completa de `npm.cmd test`, `node tools/verificar-catalogo.mjs` e `node tools/sincronizar-isolab.mjs --check`, mantendo compatibilidade integral com MRD e Motion Lab.
+- **Sincronizacao remota (`node tools/sincronizar-isolab.mjs --check`):** `valido: true`, `versaoIsoLab: "0.12.1"`, `totalCenas: 60`, `associacoesAprovadas: 8`, `moduloCongeladoAtual: true`.
+- **Catalogo (`node tools/verificar-catalogo.mjs`):** `Catalogo OK: 95 modulos.`
+- **GitHub Actions CI (`testes-completos`, run `49396420508`, job `152034135054`):**
+  - `646` testes executados em `28` suites, `646` aprovados, `0` falhas, `0` cancelados, `0` ignorados.
+  - E2E IsoLab confirmado: `ok 255 - Eixo 10 E2E: navegador de 60 cenas IsoLab, 8 vinculos, poster sob demanda, revisao editorial e 5 saidas`.
+- **Commits registrados em `feat/eixo-10-isolab-integracao`:**
+  - `df6f639633e240c08226ea979a0a2e0a5237bc13`: auditoria inicial e plano do Eixo 10.
+  - `38d1992ff0810ec3590d20faa4df7d479fc6c105`: UI integrada de 60 cenas, E2E e relatorios Eixo 10 e Frente B.
+  - `46c04179ec1b166c06c77480cf6a2016e7dde131`: exibicao do corpo HTML no preview de `slide` e `apostila` e rebuild de `dist/mathlab-standalone.html` (`3026 KB`).
 
 ---
 
 ## 5. Governanca e Restricoes Respeitadas
 
-- Nenhuma alteracao realizada na branch `main`.
-- PR #100 (`feat/mrd-central`) mantida aberta e inalterada no commit `f3a6f86e0350facdfc3da2d8621ca8012ad1553e`.
+- Nenhuma alteracao direta realizada na branch `main`.
 - Nenhuma modificacao estrutural de Frente B aplicada nos modulos do codigo.
