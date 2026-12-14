@@ -800,6 +800,36 @@
       state.lastError = 'Falha ao ler cache local da biblioteca MRD: ' + (e && e.message ? e.message : String(e));
     }
 
+    /* Recupera o vínculo com o arquivo conectado. Deve rodar em TODOS os caminhos de hydrate(), inclusive quando o catálogo já veio do IndexedDB. */
+    async function recuperarVinculo() {
+      if (handleBackend) {
+        try {
+          const savedHandle = await handleBackend.get();
+          if (savedHandle && savedHandle.handle) {
+            let perm = 'prompt';
+            if (typeof savedHandle.handle.queryPermission === 'function') {
+              perm = await savedHandle.handle.queryPermission({ mode: 'read' });
+            }
+            state.linkedFile = {
+              fileName: savedHandle.fileName || (savedHandle.handle.name || 'mathlab-biblioteca-export.json'),
+              lastModified: savedHandle.lastModified || 0,
+              linkedAt: savedHandle.linkedAt || null,
+              permissionState: perm,
+              hasHandle: true
+            };
+            if (perm === 'granted' && typeof savedHandle.handle.getFile === 'function') {
+              try {
+                const file = await savedHandle.handle.getFile();
+                if (file && file.lastModified && savedHandle.lastModified && file.lastModified !== savedHandle.lastModified) {
+                  state.updateAvailable = true;
+                }
+              } catch (_) { /* mantém cache offline se arquivo local não estiver acessível no momento */ }
+            }
+          }
+        } catch (_) { /* falha não bloqueante ao ler vínculo de arquivo */ }
+      }
+    }
+
     async function hydrate() {
       let cached = null;
       try {
@@ -834,6 +864,7 @@
                 storageMode: 'indexeddb'
               });
               if (warning) state.lastError = warning;
+              await recuperarVinculo();
               return getStatus();
             }
           } else if (cached && cached.catalog) {
@@ -846,7 +877,8 @@
                 restoreFromRecord(migr);
                 state.storageMode = 'indexeddb';
                 writeMinimalCache(migr);
-                return getStatus();
+                await recuperarVinculo();
+              return getStatus();
               } catch (e) {
                 state.persistenceError = 'Falha ao migrar catálogo legado para IndexedDB: ' + (e && e.message ? e.message : String(e));
                 state.lastError = state.persistenceError;
@@ -860,32 +892,7 @@
       } else if (cached && cached.catalog) {
         restoreFromRecord(cached);
       }
-      if (handleBackend) {
-        try {
-          const savedHandle = await handleBackend.get();
-          if (savedHandle && savedHandle.handle) {
-            let perm = 'prompt';
-            if (typeof savedHandle.handle.queryPermission === 'function') {
-              perm = await savedHandle.handle.queryPermission({ mode: 'read' });
-            }
-            state.linkedFile = {
-              fileName: savedHandle.fileName || (savedHandle.handle.name || 'mathlab-biblioteca-export.json'),
-              lastModified: savedHandle.lastModified || 0,
-              linkedAt: savedHandle.linkedAt || null,
-              permissionState: perm,
-              hasHandle: true
-            };
-            if (perm === 'granted' && typeof savedHandle.handle.getFile === 'function') {
-              try {
-                const file = await savedHandle.handle.getFile();
-                if (file && file.lastModified && savedHandle.lastModified && file.lastModified !== savedHandle.lastModified) {
-                  state.updateAvailable = true;
-                }
-              } catch (_) { /* mantém cache offline se arquivo local não estiver acessível no momento */ }
-            }
-          }
-        } catch (_) { /* falha não bloqueante ao ler vínculo de arquivo */ }
-      }
+      await recuperarVinculo();
       return getStatus();
     }
 
