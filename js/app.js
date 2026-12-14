@@ -624,7 +624,10 @@
     const curr = reg && reg.curriculum;
     const objetivos = curr && P ? P.objetivosDoBimestre(curr, b.ano, b.bimestre) : [];
     const fontes = P ? P.normalizarFontes(b.fontes) : [];
-    return { b, P, curr, objetivos, fontes, versaoCurricular: curr && curr.versaoCurricular };
+    const svc = mrdSvc();
+    const mrdReferencias = svc ? svc.getSelectedReferences() : [];
+    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
+    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, versaoCurricular: curr && curr.versaoCurricular };
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -632,7 +635,8 @@
     const grupos = P.agregar(x.objetivos);
     const mapa = x.fontes.some((f) => f.sumario.trim()) ? P.mapaFontes(x.objetivos, x.fontes) : null;
     const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
-    let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, cadastre os livros e slides que você usa, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT) com os PDFs anexados. A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+    let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, consulte as referências da Biblioteca MRD e as fontes cadastradas, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT). A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+      mrdStatusStripHtml('Planejar bimestre') +
       '<div class="row"><div><label for="bim-ano">Ano ou série</label><select id="bim-ano" data-a="bimsel" data-k="ano">' + Object.keys(P.ANOS).map((k) => opt(k, P.ANOS[k], b.ano)).join('') + '</select></div>' +
       '<div><label for="bim-bi">Bimestre</label><select id="bim-bi" data-a="bimsel" data-k="bimestre">' + [1, 2, 3, 4].map((k) => opt(k, k + 'º bimestre', b.bimestre)).join('') + '</select></div>' +
       '<div><label for="bim-max">Máximo de aulas</label><input id="bim-max" type="number" min="1" data-bim="maxAulas" value="' + esc(b.maxAulas) + '" placeholder="automático"></div>' +
@@ -655,6 +659,26 @@
         '</tbody></table>' +
         '<p class="muted" style="margin-top:8px"><b>Separação documental:</b> Guia (' + (sep.guiaCurriculoPriorizado ? sep.guiaCurriculoPriorizado.length : 0) + ' objetivos) · BNCC (' + (sep.habilidadesBncc ? sep.habilidadesBncc.length : 0) + ' habilidades) · Conteúdo das fontes (' + (sep.conteudoApostila ? sep.conteudoApostila.length : 0) + ' itens) · Complementações propostas (' + (sep.complementacoesPropostas ? sep.complementacoesPropostas.length : 0) + ') · Divergências documentais (' + (sep.divergenciasDocumentais ? sep.divergenciasDocumentais.length : 0) + ').</p>' +
         (mapa.foraDoGuia.length ? '<p class="muted">Divergências — tópicos nas fontes sem correspondência neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
+    }
+    if (x.cruzamentoMrd && x.objetivos.length) {
+      const cr = x.cruzamentoMrd;
+      const badgeCls = { confirmada_por_evidencia: 'ok', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
+      h += '<div class="card" id="bim-mrd-cruzamento"><h3>Relatório de correspondência MRD x Currículo 2027</h3>' +
+        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Similaridade textual aparece apenas como indício; ausência de evidência resulta em Inconclusivo.</p>' +
+        '<table><thead><tr><th>Objetivo</th><th>Habilidade</th><th>Obra / Volume / Seção</th><th>Páginas / Bimestre</th><th>Classificação e evidência</th></tr></thead><tbody>' +
+        cr.porObjetivo.flatMap((po) => po.correspondencias.map((c) =>
+          '<tr><td><code>' + esc(c.codigoObjetivo) + '</code> ' + esc(c.descricao) + '</td>' +
+          '<td>' + esc((c.habilidadeRelacionada || []).join(', ') || 'Não declarada') + '</td>' +
+          '<td><b>' + esc(c.obra) + '</b><br><span class="muted">' + esc(c.volume) + ' · ' + esc(c.secao) + '</span></td>' +
+          '<td>' + esc(c.paginas) + '<br><span class="muted">' + esc(c.bimestreDeclarado) + '</span></td>' +
+          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small></td></tr>'
+        )).join('') +
+        '</tbody></table>' +
+        (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
+        (cr.objetivosSemSecao.length ? '<p class="muted"><b>Objetivos sem seção correspondente (' + cr.objetivosSemSecao.length + '):</b> ' + cr.objetivosSemSecao.map((o) => esc(o.codigoObjetivo)).join(', ') + '</p>' : '') +
+        (cr.secoesSemObjetivo.length ? '<p class="muted"><b>Seções MRD sem objetivo correspondente neste bimestre (' + cr.secoesSemObjetivo.length + '):</b> ' + cr.secoesSemObjetivo.map((s) => esc(s.obra + ' / ' + s.secao)).join('; ') + '</p>' : '') +
+        (cr.metadadosAusentes.length ? '<p class="muted"><b>Metadados ausentes (' + cr.metadadosAusentes.length + '):</b> ' + cr.metadadosAusentes.slice(0, 6).map((m) => esc(m)).join(' · ') + '</p>' : '') +
+        '</div>';
     }
     h += '<div class="card"><h3>Pedido e resposta da IA</h3><div class="btns"><button class="b gold" data-a="bimcopy"' + (x.objetivos.length ? '' : ' disabled') + '>Copiar pedido de plano</button></div>' +
       '<label for="bim-resp">Cole aqui o JSON que a IA devolveu</label><textarea id="bim-resp" rows="7" data-bim="resp" placeholder="{&quot;schema&quot;:&quot;mathlab.plano-bimestre/1&quot;, ...}">' + esc(b.resp) + '</textarea>' +
@@ -1830,8 +1854,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
     bimcopy: async () => {
       const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
-      const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
-      toast((await copy(txt)) ? 'Pedido copiado. Cole na IA e anexe os PDFs.' : 'Não consegui copiar automaticamente.', false);
+      const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, mrdReferencias: x.mrdReferencias, cruzamentoMrd: x.cruzamentoMrd, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
+      toast((await copy(txt)) ? 'Pedido copiado com objetivos, referências MRD e evidências.' : 'Não consegui copiar automaticamente.', false);
     },
     bimvalidar: () => {
       const x = bimContexto(), p = x.P.parsePlano(x.b.resp);

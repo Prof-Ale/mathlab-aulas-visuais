@@ -343,11 +343,258 @@
     ['Suécia', 'trabalho em pequenos grupos com tarefas de raciocínio e comunicação matemática'],
   ];
 
+  const CLASSIFICACAO_EPISTEMOLOGICA = {
+    confirmada_por_evidencia: 'Confirmada por evidência',
+    parcialmente_sustentada: 'Parcialmente sustentada',
+    inconclusivo: 'Inconclusivo',
+    divergente: 'Divergente'
+  };
+
+  function formatarPaginasRef(pages) {
+    if (!pages || typeof pages !== 'object') return 'Não informado';
+    if (pages.start == null && pages.end == null) return 'Não informado';
+    if (pages.start != null && pages.end != null && pages.end !== pages.start) return 'p. ' + pages.start + ' a ' + pages.end;
+    return 'p. ' + (pages.start != null ? pages.start : pages.end);
+  }
+
+  /* Cruza objetivos do Currículo 2027 com referências selecionadas da MRD.
+     Classificação rigorosa:
+     - confirmada_por_evidencia: habilidade BNCC declarada em comum + compatibilidade conceitual no mesmo bimestre (ou sem conflito de bimestre quando declarado).
+     - parcialmente_sustentada: habilidade BNCC em comum com divergência de bimestre/sequência, OU indício lexical/conceitual sem código BNCC declarado na seção.
+     - divergente: bimestre declarado na seção diverge do bimestre planejado sem sustentação de continuidade, ou conflito explícito.
+     - inconclusivo: ausência de evidência suficiente nos metadados. */
+  function cruzarObjetivosComMrd(objs, mrdRefs, opts) {
+    const o = opts || {};
+    const listaObjs = Array.isArray(objs) ? objs : [];
+    const refs = Array.isArray(mrdRefs) ? mrdRefs.filter((r) => r && typeof r === 'object') : [];
+    const bimSolicitado = o.bimestre != null && o.bimestre !== '' ? Number(o.bimestre) : null;
+
+    const metadadosAusentes = [];
+    const seenAusentes = new Set();
+    const addAusente = (chave, msg) => { if (!seenAusentes.has(chave)) { seenAusentes.add(chave); metadadosAusentes.push(msg); } };
+
+    refs.forEach((r) => {
+      const rot = (r.title || 'Obra sem título') + (r.sectionTitle ? ' / ' + r.sectionTitle : '');
+      if (!r.volume) addAusente(rot + ':vol', rot + ': volume não informado no export.');
+      if (r.sectionTitle && (!r.pages || (r.pages.start == null && r.pages.end == null))) addAusente(rot + ':pag', rot + ': páginas não informadas.');
+      if (r.bimestreDeclarado == null) addAusente(rot + ':bim', rot + ': bimestre não declarado pela obra.');
+      if (!Array.isArray(r.declaredSkills) || !r.declaredSkills.length) addAusente(rot + ':bncc', rot + ': habilidades BNCC não declaradas na seção.');
+    });
+
+    const secUsadas = new Set();
+    const porObjetivo = [];
+    const objetivosEmOutroBimestre = [];
+    const divergenciasSequencia = [];
+    const objetivosSemSecao = [];
+    const relacoesInconclusivas = [];
+
+    for (const obj of listaObjs) {
+      const objBncc = Array.isArray(obj.bnccCodigos) ? obj.bnccCodigos : [];
+      const textoObj = [obj.descricao || '', ...(Array.isArray(obj.dimensoes) ? obj.dimensoes.map((d) => d.descricao || '') : [])].join(' ');
+      const radObj = radicais(textoObj);
+      const famObj = familiasDoTexto(textoObj);
+
+      const correspondencias = [];
+      for (let ri = 0; ri < refs.length; ri++) {
+        const ref = refs[ri];
+        const secBncc = Array.isArray(ref.declaredSkills) ? ref.declaredSkills : [];
+        const bnccComum = objBncc.filter((c) => secBncc.includes(c));
+        const textoSec = [ref.sectionTitle || '', ref.title || ''].join(' ');
+        const radSec = radicais(textoSec);
+        const famSec = familiasDoTexto(textoSec);
+        const radComuns = Array.from(radObj).filter((w) => radSec.has(w));
+        const famComuns = Array.from(famObj).filter((f) => famSec.has(f));
+
+        const temAlgumIndicio = bnccComum.length > 0 || radComuns.length > 0 || famComuns.length > 0;
+        if (!temAlgumIndicio) continue;
+
+        secUsadas.add(ri);
+        const bimRef = ref.bimestreDeclarado != null ? Number(ref.bimestreDeclarado) : null;
+        const divBimestre = bimSolicitado != null && bimRef != null && bimRef !== bimSolicitado;
+
+        let classificacao = 'inconclusivo';
+        const evidencias = [];
+        if (bnccComum.length > 0) evidencias.push('Habilidade BNCC declarada em comum: ' + bnccComum.join(', '));
+        if (radComuns.length > 0) evidencias.push('Indício lexical em comum (' + radComuns.join(', ') + ')');
+        if (famComuns.length > 0) evidencias.push('Proximidade conceitual (' + famComuns.join(', ') + ')');
+
+        if (bnccComum.length > 0 && !divBimestre && (bimRef != null || radComuns.length > 0 || famComuns.length > 0)) {
+          classificacao = 'confirmada_por_evidencia';
+        } else if (bnccComum.length > 0 && divBimestre) {
+          classificacao = 'parcialmente_sustentada';
+          evidencias.push('Divergência de sequência: seção declara ' + bimRef + 'º bimestre, planejamento solicita ' + bimSolicitado + 'º bimestre');
+        } else if (radComuns.length >= 2 || (radComuns.length >= 1 && famComuns.length >= 1)) {
+          classificacao = divBimestre ? 'divergente' : 'parcialmente_sustentada';
+          if (divBimestre) evidencias.push('Divergência de sequência: seção declara ' + bimRef + 'º bimestre, planejamento solicita ' + bimSolicitado + 'º bimestre');
+          evidencias.push('Atenção: similaridade textual é apenas indício, não confirmação curricular automática.');
+        } else {
+          classificacao = divBimestre ? 'divergente' : 'inconclusivo';
+          if (divBimestre) evidencias.push('Divergência de sequência: seção declara ' + bimRef + 'º bimestre, planejamento solicita ' + bimSolicitado + 'º bimestre');
+          evidencias.push('Evidência insuficiente nos metadados para confirmar vínculo.');
+        }
+
+        const item = {
+          codigoObjetivo: obj.id,
+          descricao: obj.descricao,
+          habilidadeRelacionada: bnccComum.length ? bnccComum : objBncc,
+          obra: ref.title || 'Não informado',
+          volume: ref.volume || 'Não informado',
+          secao: ref.sectionTitle || 'Obra completa (sem seção específica)',
+          paginas: formatarPaginasRef(ref.pages),
+          bimestreDeclarado: bimRef != null ? (bimRef + 'º bimestre') : 'Não informado',
+          classificacao,
+          classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[classificacao],
+          evidencia: evidencias.join(' | '),
+          divergenciaSequencia: divBimestre,
+          notaSequencia: divBimestre
+            ? ('A obra declara esta seção no ' + bimRef + 'º bimestre, diferente do ' + bimSolicitado + 'º bimestre selecionado. A posição por volume não garante equivalência bimestral.')
+            : null
+        };
+        correspondencias.push(item);
+
+        if (divBimestre) {
+          objetivosEmOutroBimestre.push({
+            codigoObjetivo: obj.id,
+            obra: item.obra,
+            volume: item.volume,
+            secao: item.secao,
+            bimestreDeclarado: bimRef,
+            bimestreSolicitado: bimSolicitado
+          });
+          divergenciasSequencia.push(
+            obj.id + ': "' + item.secao + '" (' + item.obra + ', ' + item.volume + ') declara ' + bimRef + 'º bimestre vs ' + bimSolicitado + 'º bimestre solicitado.'
+          );
+        }
+        if (classificacao === 'inconclusivo') {
+          relacoesInconclusivas.push(item);
+        }
+      }
+
+      if (!correspondencias.length) {
+        const incItem = {
+          codigoObjetivo: obj.id,
+          descricao: obj.descricao,
+          habilidadeRelacionada: objBncc,
+          obra: refs.length ? 'Nenhuma seção correspondente encontrada' : 'Biblioteca MRD não selecionada',
+          volume: 'Não informado',
+          secao: 'Não localizado',
+          paginas: 'Não informado',
+          bimestreDeclarado: 'Não informado',
+          classificacao: 'inconclusivo',
+          classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA.inconclusivo,
+          evidencia: refs.length
+            ? 'Nenhuma seção selecionada na MRD apresentou habilidade BNCC ou indício conceitual correspondente.'
+            : 'Nenhuma referência MRD selecionada para cruzamento.',
+          divergenciaSequencia: false,
+          notaSequencia: null
+        };
+        objetivosSemSecao.push({ codigoObjetivo: obj.id, descricao: obj.descricao, habilidades: objBncc });
+        relacoesInconclusivas.push(incItem);
+        porObjetivo.push({
+          codigoObjetivo: obj.id,
+          descricao: obj.descricao,
+          habilidadesRelacionadas: objBncc,
+          correspondencias: [incItem],
+          melhorClassificacao: 'inconclusivo',
+          semSecaoCorrespondente: true
+        });
+      } else {
+        const prioridade = { confirmada_por_evidencia: 3, parcialmente_sustentada: 2, divergente: 1, inconclusivo: 0 };
+        correspondencias.sort((a, b) => (prioridade[b.classificacao] || 0) - (prioridade[a.classificacao] || 0));
+        porObjetivo.push({
+          codigoObjetivo: obj.id,
+          descricao: obj.descricao,
+          habilidadesRelacionadas: objBncc,
+          correspondencias,
+          melhorClassificacao: correspondencias[0].classificacao,
+          semSecaoCorrespondente: false
+        });
+      }
+    }
+
+    const secoesSemObjetivo = refs
+      .filter((_, idx) => !secUsadas.has(idx))
+      .map((r) => ({
+        obra: r.title || 'Não informado',
+        volume: r.volume || 'Não informado',
+        secao: r.sectionTitle || 'Obra completa',
+        paginas: formatarPaginasRef(r.pages),
+        bimestreDeclarado: r.bimestreDeclarado != null ? (r.bimestreDeclarado + 'º bimestre') : 'Não informado',
+        habilidadesDeclaradas: Array.isArray(r.declaredSkills) ? r.declaredSkills : []
+      }));
+
+    return {
+      porObjetivo,
+      objetivosEmOutroBimestre,
+      secoesSemObjetivo,
+      objetivosSemSecao,
+      metadadosAusentes,
+      relacoesInconclusivas,
+      divergenciasSequencia
+    };
+  }
+
+  function gerarRastreabilidadePlano(plano, cruzamento, mrdRefs) {
+    const aulas = plano && Array.isArray(plano.aulas) ? plano.aulas : [];
+    const cruz = cruzamento || { porObjetivo: [] };
+    const refs = Array.isArray(mrdRefs) ? mrdRefs : [];
+    const porObj = new Map((cruz.porObjetivo || []).map((x) => [x.codigoObjetivo, x]));
+
+    const registros = [];
+    for (const aula of aulas) {
+      const objsAula = Array.isArray(aula.objetivos) ? aula.objetivos : [];
+      const origens = [];
+      for (const oid of objsAula) {
+        const cObj = porObj.get(oid);
+        if (cObj && Array.isArray(cObj.correspondencias)) {
+          cObj.correspondencias.forEach((cor) => {
+            origens.push({
+              obra: cor.obra,
+              volume: cor.volume,
+              secao: cor.secao,
+              paginas: cor.paginas,
+              objetivoCurricular: oid,
+              habilidadeBncc: Array.isArray(cor.habilidadeRelacionada) && cor.habilidadeRelacionada.length ? cor.habilidadeRelacionada : null,
+              evidencia: cor.evidencia,
+              classificacaoEpistemologica: cor.classificacao
+            });
+          });
+        } else {
+          origens.push({
+            obra: refs[0] ? (refs[0].title || 'Não informado') : 'Sem referência MRD vinculada',
+            volume: refs[0] ? (refs[0].volume || 'Não informado') : 'Não informado',
+            secao: refs[0] ? (refs[0].sectionTitle || 'Não informado') : 'Não informado',
+            paginas: refs[0] ? formatarPaginasRef(refs[0].pages) : 'Não informado',
+            objetivoCurricular: oid,
+            habilidadeBncc: Array.isArray(aula.bnccCodigos) && aula.bnccCodigos.length ? aula.bnccCodigos : null,
+            evidencia: 'Sem correspondência confirmada no cruzamento MRD.',
+            classificacaoEpistemologica: 'inconclusivo'
+          });
+        }
+      }
+      registros.push({
+        aulaNumero: aula.numero,
+        aulaTitulo: aula.titulo,
+        objetivos: objsAula,
+        bnccCodigos: Array.isArray(aula.bnccCodigos) ? aula.bnccCodigos : [],
+        origens
+      });
+    }
+    return {
+      schema: 'mathlab.rastreabilidade-plano/1',
+      geradoEm: new Date().toISOString(),
+      totalAulas: registros.length,
+      aulas: registros
+    };
+  }
+
   function buildPlanoRequest(opts) {
     opts = opts || {};
-    const objs = opts.objetivos || [];
+    const objs = Array.isArray(opts.objetivos) ? opts.objetivos : [];
     const grupos = agregar(objs);
     const fontes = normalizarFontes(opts.fontes);
+    const mrdRefs = Array.isArray(opts.mrdReferencias) ? opts.mrdReferencias : [];
+    const cruz = opts.cruzamentoMrd || (mrdRefs.length ? cruzarObjetivosComMrd(objs, mrdRefs, { bimestre: opts.bimestre, ano: opts.ano }) : null);
     const maxAulas = limiteAulas(objs, opts.maxAulas);
     const min = duracaoAula(opts.minutosPorAula);
     const L = [];
@@ -359,6 +606,31 @@
     if (agr.length) {
       L.push('\nINDICAÇÕES DE POSSÍVEL AGRUPAMENTO POR HABILIDADE BNCC (não implica equivalência didática automática; avalie proximidade conceitual, pré-requisitos, progressão e procedimentos antes de fundir):');
       agr.forEach((g) => L.push('- ' + g.objetivos.join(' + ') + ' (BNCC ' + g.bnccCodigos.join(', ') + '; proximidade: ' + g.criteriosAnalise.proximidadeConceitual.nivel + ')'));
+    }
+    if (mrdRefs.length && cruz) {
+      L.push('\nREFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD (somente metadados; trate relações "inconclusivo" como não confirmadas e mantenha lacunas explícitas):');
+      mrdRefs.forEach((r) => {
+        const rels = [];
+        (cruz.porObjetivo || []).forEach((po) => {
+          (po.correspondencias || []).forEach((c) => {
+            if (c.obra === (r.title || 'Não informado') && c.secao === (r.sectionTitle || 'Obra completa (sem seção específica)')) {
+              rels.push(po.codigoObjetivo + ' (' + c.classificacaoRotulo + ')');
+            }
+          });
+        });
+        L.push('- Obra: ' + (r.title || 'Não informada') +
+          ' | Volume: ' + (r.volume || 'Não informado') +
+          ' | Seção: ' + (r.sectionTitle || 'Obra completa') +
+          ' | Páginas: ' + formatarPaginasRef(r.pages) +
+          ' | Objetivos relacionados: ' + (rels.length ? rels.join(', ') : 'nenhum (inconclusivo)') +
+          ' | Situação da evidência: ' + (rels.length ? 'conforme classificação acima' : 'inconclusivo (não tratar como confirmada)'));
+      });
+      if (cruz.divergenciasSequencia && cruz.divergenciasSequencia.length) {
+        L.push('DIVERGÊNCIAS DE SEQUÊNCIA/BIMESTRE DETECTADAS: ' + cruz.divergenciasSequencia.join(' ; '));
+      }
+      if (cruz.objetivosSemSecao && cruz.objetivosSemSecao.length) {
+        L.push('LACUNAS SEM SEÇÃO NA MRD (manter como lacuna): ' + cruz.objetivosSemSecao.map((x) => x.codigoObjetivo).join(', '));
+      }
     }
     if (fontes.length) {
       L.push('\nFONTES QUE O PROFESSOR ANEXA NA CONVERSA (leia os anexos; preserve separadamente Guia, BNCC, conteúdo da apostila/fontes, complementações propostas e divergências documentais; sem copiar trechos longos):');
@@ -524,5 +796,5 @@
     };
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, buildPlanoRequest, parsePlano, validarPlano };
 });

@@ -217,3 +217,60 @@ test('parsePlano aceita cerca de código e rejeita texto sem JSON ou JSON não-o
   assert.equal(P.parsePlano('[1, 2, 3]').ok, false);
   assert.equal(P.parsePlano('{"quebrado":').ok, false);
 });
+
+test('cruzarObjetivosComMrd: caso obrigatório 6º ano 4º bimestre evidencia divergência de sequência e nunca conclui por volume', () => {
+  const objs4Bim = [
+    { id: 'OBJ-011', ano: 6, bimestre: 4, descricao: 'Resolver problemas envolvendo porcentagem.', bnccCodigos: ['EF06MA13'] },
+    { id: 'OBJ-012', ano: 6, bimestre: 4, descricao: 'Classificar polígonos quanto aos lados e ângulos.', bnccCodigos: ['EF06MA18'] },
+    { id: 'OBJ-013', ano: 6, bimestre: 4, descricao: 'Identificar e planificar figuras geométricas espaciais.', bnccCodigos: ['EF06MA17'] },
+    { id: 'OBJ-099', ano: 6, bimestre: 4, descricao: 'Estatística e probabilidade no cotidiano.', bnccCodigos: ['EF06MA99'] },
+  ];
+  const mrdRefsSinteticas = [
+    { title: 'Coleção Didática Vol. 2', volume: 'Volume 2', sectionTitle: 'Polígonos, triângulos e quadriláteros', pages: { start: 22, end: 28 }, bimestreDeclarado: 2, declaredSkills: ['EF06MA18'] },
+    { title: 'Coleção Didática Vol. 3', volume: 'Volume 3', sectionTitle: 'Problemas envolvendo porcentagem', pages: { start: 22, end: 28 }, bimestreDeclarado: 3, declaredSkills: ['EF06MA13'] },
+    { title: 'Coleção Didática Vol. 4', volume: 'Volume 4', sectionTitle: 'Figuras geométricas espaciais', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] },
+    { title: 'Coleção Didática Vol. 1', volume: 'Volume 1', sectionTitle: 'Sistema de numeração decimal', pages: null, bimestreDeclarado: null, declaredSkills: [] },
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs4Bim, mrdRefsSinteticas, { ano: 6, bimestre: 4 });
+  assert.equal(cr.porObjetivo.length, 4);
+
+  const r13 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-013');
+  assert.equal(r13.melhorClassificacao, 'confirmada_por_evidencia');
+
+  const r11 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-011');
+  const r12 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-012');
+  assert.equal(r11.melhorClassificacao, 'parcialmente_sustentada');
+  assert.equal(r12.melhorClassificacao, 'parcialmente_sustentada');
+  assert.ok(cr.objetivosEmOutroBimestre.some((x) => x.codigoObjetivo === 'OBJ-011' && x.bimestreDeclarado === 3));
+  assert.ok(cr.objetivosEmOutroBimestre.some((x) => x.codigoObjetivo === 'OBJ-012' && x.bimestreDeclarado === 2));
+  assert.ok(cr.divergenciasSequencia.length >= 2);
+
+  const r99 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-099');
+  assert.equal(r99.melhorClassificacao, 'inconclusivo');
+  assert.equal(cr.objetivosSemSecao.length, 1);
+  assert.equal(cr.secoesSemObjetivo.length, 1);
+  assert.ok(cr.metadadosAusentes.length >= 2);
+});
+
+test('buildPlanoRequest inclui referências MRD, classificação e trata inconclusivo sem confirmar', () => {
+  const objs = [
+    { id: 'OBJ-013', ano: 6, bimestre: 4, descricao: 'Figuras geométricas espaciais', bnccCodigos: ['EF06MA17'] },
+    { id: 'OBJ-099', ano: 6, bimestre: 4, descricao: 'Tópico sem correspondência', bnccCodigos: ['EF06MA99'] },
+  ];
+  const refs = [
+    { title: 'Livro Sintético', volume: 'Volume 4', sectionTitle: 'Figuras geométricas espaciais', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] },
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 4 });
+  const req = P.buildPlanoRequest({ ano: 6, bimestre: 4, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
+  assert.match(req, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
+  assert.match(req, /Figuras geométricas espaciais/);
+  assert.match(req, /Confirmada por evidência/);
+  assert.match(req, /LACUNAS SEM SEÇÃO NA MRD.*OBJ-099/);
+
+  const rast = P.gerarRastreabilidadePlano({
+    aulas: [{ numero: 1, titulo: 'Sólidos', objetivos: ['OBJ-013'], bnccCodigos: ['EF06MA17'] }]
+  }, cr, refs);
+  assert.equal(rast.schema, 'mathlab.rastreabilidade-plano/1');
+  assert.equal(rast.aulas[0].origens[0].classificacaoEpistemologica, 'confirmada_por_evidencia');
+  assert.equal(rast.aulas[0].origens[0].paginas, 'p. 2 a 8');
+});
