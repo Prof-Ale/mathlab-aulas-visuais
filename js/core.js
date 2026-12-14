@@ -1983,8 +1983,8 @@
     if (snap.blueprintHash !== a.hash || hashBlueprint(snap.plano) !== a.hash) {
       return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
     }
-    if ((snap.planId && snap.planId !== bp.id) || snap.aprovadoPor !== a.aprovadoPor || snap.data !== a.data) {
-      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação incompatível com a identidade ou autoria do plano' };
+    if (typeof snap.planId !== 'string' || !snap.planId.trim() || snap.planId !== bp.id || snap.aprovadoPor !== a.aprovadoPor || snap.data !== a.data) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação sem identidade válida ou incompatível com a autoria do plano' };
     }
     const semHash = Object.assign({}, snap);
     delete semHash.snapshotHash;

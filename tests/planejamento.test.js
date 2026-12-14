@@ -597,4 +597,21 @@ test('Contrato estrito de aprovação curricular: bloqueia contexto omitido, nul
   imp2.snapshotAprovado = JSON.parse(JSON.stringify(bpAprov.snapshotAprovado));
   assert.equal(C.estadoBlueprint(imp2, ctxOk).aprovado, false);
   assert.equal(C.buildUnitRequest(imp2, ctxOk).ok, false);
+
+  // Ressalva 1 residual: snapshot com planId ausente, nulo, vazio ou incompativel deve ser rejeitado
+  for (const mutPlanId of [
+    (b) => { delete b.snapshotAprovado.planId; },
+    (b) => { b.snapshotAprovado.planId = null; },
+    (b) => { b.snapshotAprovado.planId = ''; },
+    (b) => { b.snapshotAprovado.planId = '   '; },
+    (b) => { b.snapshotAprovado.planId = 'outro-plano-id'; }
+  ]) {
+    const copiaId = JSON.parse(JSON.stringify(bpAprov));
+    mutPlanId(copiaId);
+    const estId = C.estadoBlueprint(copiaId, ctxOk);
+    assert.equal(estId.aprovado, false);
+    assert.equal(estId.adulterado, true);
+    assert.equal(C.buildUnitRequest(copiaId, ctxOk).ok, false);
+    assert.equal(C.applyUnit(copiaId, unitResp, ctxOk).ok, false);
+  }
 });

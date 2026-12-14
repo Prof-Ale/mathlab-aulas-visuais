@@ -35,5 +35,9 @@
 | Rollback, cache `localStorage`, reload e operacao pos-recuperacao | `js/mrd.js`, `js/app.js` | `tests/mrd-indexeddb-browser.test.js` (Chromium) | Atendido |
 | Baseline preservada, 95 modulos e standalone consistente | `package.json`, `dist/mathlab-standalone.html` | `npm test` + `tools/verificar-catalogo.mjs` | Atendido |
 
-## 4. Limitacoes Remanescentes
+## 4. Complemento Final (pos-`738e592`)
+- **Identidade obrigatoria do snapshot (`js/core.js`):** `estadoBlueprint()` agora exige `typeof snap.planId === 'string' && snap.planId.trim().length > 0 && snap.planId === bp.id`, rejeitando `planId` ausente, nulo, vazio ou incompatível (`tests/planejamento.test.js`).
+- **Isolamento do erro assincrono IndexedDB (`js/mrd.js`, `tests/mrd-indexeddb-browser.test.js`):** `idbBackend.set()` e `idbBackend.clear()` registram `req.onerror` em `reqError` e rejeitam mesmo se `ev.preventDefault()` impedir o abortamento da transacao (`tx.oncomplete`), garantindo que uma escrita malsucedida nunca seja reportada como persistida.
+
+## 5. Limitacoes Remanescentes
 - No ambiente Windows local, o pacote Playwright nao esta instalado; as suites de navegador sao executadas integralmente no Chromium do GitHub Actions.

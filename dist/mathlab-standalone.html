@@ -5417,8 +5417,8 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (snap.blueprintHash !== a.hash || hashBlueprint(snap.plano) !== a.hash) {
       return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
     }
-    if ((snap.planId && snap.planId !== bp.id) || snap.aprovadoPor !== a.aprovadoPor || snap.data !== a.data) {
-      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação incompatível com a identidade ou autoria do plano' };
+    if (typeof snap.planId !== 'string' || !snap.planId.trim() || snap.planId !== bp.id || snap.aprovadoPor !== a.aprovadoPor || snap.data !== a.data) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação sem identidade válida ou incompatível com a autoria do plano' };
     }
     const semHash = Object.assign({}, snap);
     delete semHash.snapshotHash;
@@ -8679,11 +8679,16 @@ function montarFlipbook(d, cfg, opts = {}) {
         const db = await openDb();
         try {
           return await new Promise((resolve, reject) => {
+            let reqError = null;
             const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).put(val, IDB_KEY);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error || new Error('Falha ao gravar no IndexedDB.'));
-            tx.onabort = () => reject(tx.error || new Error('Transação abortada no IndexedDB.'));
+            const req = tx.objectStore(IDB_STORE).put(val, IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de gravação no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao gravar no IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação abortada no IndexedDB.'));
           });
         } finally { db.close(); }
       },
@@ -8691,10 +8696,16 @@ function montarFlipbook(d, cfg, opts = {}) {
         const db = await openDb();
         try {
           return await new Promise((resolve, reject) => {
+            let reqError = null;
             const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).delete(IDB_KEY);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error || new Error('Falha ao limpar IndexedDB.'));
+            const req = tx.objectStore(IDB_STORE).delete(IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de limpeza no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao limpar IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação de limpeza abortada no IndexedDB.'));
           });
         } finally { db.close(); }
       }

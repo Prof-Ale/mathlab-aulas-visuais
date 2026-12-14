@@ -265,13 +265,14 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
 
     // 3. Executa operacao real put() seguida de tx.abort() assincrono na UI (onabort/onerror reais, sem excecao sincrona)
     await page.evaluate(() => {
-      window.__idbTxEvents = { aborts: 0, errors: 0 };
+      window.__idbTxEvents = { aborts: 0, errors: 0, completes: 0 };
       window.__origIdbPutReal = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function () {
         const req = window.__origIdbPutReal.apply(this, arguments);
         const tx = this.transaction;
         req.addEventListener('error', () => { window.__idbTxEvents.errors += 1; });
         tx.addEventListener('abort', () => { window.__idbTxEvents.aborts += 1; });
+        tx.addEventListener('complete', () => { window.__idbTxEvents.completes += 1; });
         tx.abort();
         return req;
       };
@@ -293,21 +294,31 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
     const txEvents = await page.evaluate(() => window.__idbTxEvents);
     assert.ok(txEvents.aborts >= 3, 'Esperados eventos onabort reais nas transacoes IndexedDB');
     assert.ok(txEvents.errors >= 3, 'Esperados eventos onerror reais nas requisicoes abortadas');
+    assert.equal(txEvents.completes, 0, 'Transacao abortada nao deve disparar oncomplete');
 
-    // 4. Erro assincrono de operacao (ConstraintError via add em chave existente, sem abort manual nem throw sincrono)
+    // 4. Erro assincrono isolado da requisicao (ConstraintError com preventDefault: transacao conclui sem onabort, mas escrita falha)
     await page.evaluate(() => {
-      window.__idbAsyncOpErrors = 0;
+      window.__idbAsyncOpEvents = { reqErrors: 0, txErrors: 0, txAborts: 0, txCompletes: 0 };
       IDBObjectStore.prototype.put = function (val, key) {
         const req = IDBObjectStore.prototype.add.call(this, val, key);
-        req.addEventListener('error', () => { window.__idbAsyncOpErrors += 1; });
+        const tx = this.transaction;
+        req.addEventListener('error', (ev) => {
+          ev.preventDefault();
+          window.__idbAsyncOpEvents.reqErrors += 1;
+        });
+        tx.addEventListener('error', () => { window.__idbAsyncOpEvents.txErrors += 1; });
+        tx.addEventListener('abort', () => { window.__idbAsyncOpEvents.txAborts += 1; });
+        tx.addEventListener('complete', () => { window.__idbAsyncOpEvents.txCompletes += 1; });
         return req;
       };
     });
     await page.setInputFiles('#mrd-global-file', tmpFile2);
     await page.waitForSelector('text=Erro de persistência:');
     await page.waitForSelector('text=Versão: idb-tx-v1');
-    const asyncErrCount = await page.evaluate(() => window.__idbAsyncOpErrors);
-    assert.ok(asyncErrCount >= 1, 'Esperado evento onerror assincrono real do IndexedDB (ConstraintError)');
+    const asyncEv = await page.evaluate(() => window.__idbAsyncOpEvents);
+    assert.ok(asyncEv.reqErrors >= 1, 'Esperado request.onerror assincrono real (ConstraintError)');
+    assert.equal(asyncEv.txAborts, 0, 'Com preventDefault na requisicao, transacao nao deve abortar');
+    assert.ok(asyncEv.txCompletes >= 1, 'Transacao deve concluir, mas backend rejeita pela falha da requisicao');
 
     // Verifica consistencia do cache minimo localStorage apos falhas
     const lsCheck = await page.evaluate(() => JSON.parse(localStorage.getItem('mathlab.mrd.global.v1') || 'null'));

@@ -425,11 +425,16 @@
         const db = await openDb();
         try {
           return await new Promise((resolve, reject) => {
+            let reqError = null;
             const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).put(val, IDB_KEY);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error || new Error('Falha ao gravar no IndexedDB.'));
-            tx.onabort = () => reject(tx.error || new Error('Transação abortada no IndexedDB.'));
+            const req = tx.objectStore(IDB_STORE).put(val, IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de gravação no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao gravar no IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação abortada no IndexedDB.'));
           });
         } finally { db.close(); }
       },
@@ -437,10 +442,16 @@
         const db = await openDb();
         try {
           return await new Promise((resolve, reject) => {
+            let reqError = null;
             const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).delete(IDB_KEY);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => reject(tx.error || new Error('Falha ao limpar IndexedDB.'));
+            const req = tx.objectStore(IDB_STORE).delete(IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de limpeza no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao limpar IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação de limpeza abortada no IndexedDB.'));
           });
         } finally { db.close(); }
       }
