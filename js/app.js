@@ -45,7 +45,7 @@
     } catch (e) { return null; }
   }
   function clearAutosave() { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignora */ } }
-  const FORM_DEFAULTS = { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', aiState: '', externalConfirmed: false, domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' }, currAno: '', currBim: '', currBusca: '', currObjIds: [], currCustom: { documento: '', habilidades: '', codigos: '', fonte: '' }, duaDiretrizes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], duaNotas: '' };
+  const FORM_DEFAULTS = { estilo: 'equilibrado', interiorStyle: 'editorial', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', aiState: '', externalConfirmed: false, domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' }, currAno: '', currBim: '', currBusca: '', currObjIds: [], currCustom: { documento: '', habilidades: '', codigos: '', fonte: '' }, duaDiretrizes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], duaNotas: '' };
   function loadFormDraft() {
     try {
       const raw = JSON.parse(localStorage.getItem(FORM_DRAFT_KEY) || 'null');
@@ -66,10 +66,21 @@
   }
 
 
+  function mrdSvc() {
+    return window.MathLabMRD && window.MathLabMRD.service ? window.MathLabMRD.service : null;
+  }
+
   function loadMotionState() {
-    const defaults = { title: '', discipline: '', level: '', topic: '', objective: '', duration: 45, fps: 30, width: 1920, height: 1080, json: '', prompt: '', mrdCatalog: null, mrdWork: '', mrdSection: '', project: null };
+    const defaults = { title: '', discipline: '', level: '', topic: '', objective: '', duration: 45, fps: 30, width: 1920, height: 1080, json: '', prompt: '', mrdWork: '', mrdSection: '', project: null };
     try {
       const saved = JSON.parse(localStorage.getItem('mathlab.motion.studio.v1') || 'null');
+      if (saved && typeof saved === 'object' && saved.mrdCatalog) {
+        const svc = mrdSvc();
+        if (svc && !svc.getStatus().disponivel) {
+          svc.importExport(saved.mrdCatalog).catch(() => { /* ignora catálogo legado inválido */ });
+        }
+        delete saved.mrdCatalog;
+      }
       return Object.assign({}, defaults, saved && typeof saved === 'object' ? saved : {});
     } catch (_) { return defaults; }
   }
@@ -77,17 +88,27 @@
     try {
       const m = S.motion || {};
       localStorage.setItem('mathlab.motion.studio.v1', JSON.stringify({
-        title:m.title, discipline:m.discipline, level:m.level, topic:m.topic, objective:m.objective,
-        duration:m.duration, fps:m.fps, width:m.width, height:m.height, json:m.json, prompt:m.prompt,
-        mrdCatalog:m.mrdCatalog, mrdWork:m.mrdWork, mrdSection:m.mrdSection
+        title: m.title, discipline: m.discipline, level: m.level, topic: m.topic, objective: m.objective,
+        duration: m.duration, fps: m.fps, width: m.width, height: m.height, json: m.json, prompt: m.prompt,
+        mrdWork: m.mrdWork, mrdSection: m.mrdSection
       }));
     } catch (_) { /* quota local: projeto continua disponível na sessão */ }
   }
 
   function motionSelectedMrd() {
-    const m=S.motion, obra=(m.mrdCatalog && m.mrdCatalog.obras || []).find(x=>x.id===m.mrdWork);
-    const sec=obra && obra.secoes.find(x=>x.titulo===m.mrdSection);
-    return obra ? { obra, sec:sec||null } : null;
+    const m = S.motion, svc = mrdSvc(), cat = svc ? svc.getCatalog() : null;
+    const works = cat && Array.isArray(cat.obras) ? cat.obras : [];
+    const obra = works.find((x) => x.id === m.mrdWork);
+    const sec = obra && obra.secoes.find((x) => x.titulo === m.mrdSection);
+    if (obra) return { obra, sec: sec || null };
+    const sels = svc ? svc.getSelections() : [];
+    if (sels.length) {
+      const first = sels[0];
+      const o2 = works.find((x) => x.id === first.workId);
+      const s2 = o2 && first.sectionTitle ? o2.secoes.find((x) => x.titulo === first.sectionTitle) : null;
+      if (o2) return { obra: o2, sec: s2 || null };
+    }
+    return null;
   }
   function buildMotionPrompt() {
     const m=S.motion, ref=motionSelectedMrd();
@@ -118,7 +139,7 @@
     ].join('\n\n');
   }
 
-  const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, aiBusy: false, importError: null, libQuery: '', showPrev: false, showVers: false, showArch: false,
+  const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, aiBusy: false, importError: null, libQuery: '', mrdQuery: '', mrdVol: '', showPrev: false, showVers: false, showArch: false,
     curriculumFilter: { segmento: '', bimestre: '', busca: '' },
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
     apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null }, rv: { modo: 'slides', audioNome: '', busy: false, prog: 0, url: '', ext: '', erro: '' } },
@@ -294,8 +315,8 @@
     },
     organizar: {
       label: 'Organizar',
-      desc: '<strong>Organizar</strong> — sua biblioteca, livros, slides e vídeo curto, e diário docente.',
-      tabs: [['biblioteca', '📚 Biblioteca'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
+      desc: '<strong>Organizar</strong> — sua biblioteca, biblioteca MRD global, livros, slides e vídeo curto, e diário docente.',
+      tabs: [['biblioteca', '📚 Biblioteca'], ['mrd', 'Biblioteca MRD'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
     }
   };
   const NEED = ['editor', 'poster', 'apostila', 'auditoria', 'exportar'];
@@ -441,7 +462,7 @@
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, criar: vCriar, motion: vMotion, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -464,22 +485,177 @@
   /* ---------- Plano por unidades ---------- */
   function curPlan() { const ps = lib.plans || []; return ps.find((x) => x.id === S.planId) || ps[0] || null; }
 
+  function mrdStatusStripHtml(origemLabel) {
+    const svc = mrdSvc();
+    if (!svc) return '';
+    const st = svc.getStatus();
+    const refs = svc.getSelectedReferences();
+    if (!st.disponivel) {
+      return '<div class="find info" style="margin:8px 0"><b>Biblioteca MRD:</b> nenhuma exportação importada neste navegador. O módulo continua funcionando normalmente sem ela. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Abrir Biblioteca MRD</button></div>';
+    }
+    return '<div class="find ok" style="margin:8px 0"><b>Biblioteca MRD compartilhada ativa</b> (' + esc(origemLabel || 'serviço global') + '): ' + st.worksCount + ' obra(s), ' + refs.length + ' referência(s) selecionada(s) · versão ' + esc(st.version || 'não informada') + '. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Gerenciar seleções</button></div>';
+  }
+
+  function vMrd() {
+    const svc = mrdSvc();
+    if (!svc) return '<section class="card" role="alert"><h2>Biblioteca MRD indisponível</h2><p>O módulo central da MRD não foi carregado.</p></section>';
+    const st = svc.getStatus();
+    const cat = svc.getCatalog();
+    const works = svc.listWorks({ busca: S.mrdQuery, volume: S.mrdVol });
+    const sels = svc.getSelections();
+    const selSet = new Set(sels.map((s) => s.workId + '::' + (s.sectionTitle || '')));
+    const volumesInfo = cat && window.MathLabMRD ? window.MathLabMRD.detectarVolumes6Ano(cat.obras, svc.getVolumeConfirmations ? svc.getVolumeConfirmations() : {}) : null;
+
+    let h = '<section class="card"><h2>Biblioteca MRD (serviço global)</h2>' +
+      '<p class="muted">Importe uma única vez a exportação privada no contrato <code>mathlab.biblioteca-export/1</code>. Os metadados ficam armazenados localmente neste navegador (' + esc(st.storageMode) + ') e ficam disponíveis para Motion Lab, Planejar Bimestre, Plano por Unidades, Criar e Apresentação.</p>' +
+      '<div class="btns"><label class="b gold" for="mrd-global-file">Importar exportação MRD (.json)</label><input id="mrd-global-file" type="file" accept=".json,application/json" data-a="mrdfile" hidden>' +
+      (st.disponivel ? '<button class="b ghost" type="button" data-a="mrdverify">Verificar integridade</button><button class="b ghost" type="button" data-a="mrdclearSel"' + (sels.length ? '' : ' disabled') + '>Limpar seleções (' + sels.length + ')</button><button class="b ghost" type="button" data-a="mrdclear">Limpar biblioteca local</button>' : '') +
+      '</div>' +
+      (st.persistenceError ? '<div class="find bad" role="alert"><b>Erro de persistência:</b> ' + esc(st.persistenceError) + '</div>' : '') +
+      (st.lastError && st.lastError !== st.persistenceError ? '<div class="find warn" role="status">' + esc(st.lastError) + '</div>' : '') +
+      (st.disponivel
+        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Gerado em: ' + esc(st.geradoEm || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
+          '<p class="muted" style="margin-top:6px">Hash de integridade (' + esc(st.hashAlgorithm || 'desconhecido') + (st.isCryptographicHash ? '' : ' - sem garantia criptográfica') + '): <code>' + esc(st.hash || 'não calculado') + '</code></p>' +
+          (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
+        : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD importada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
+      '</section>';
+
+    if (!st.disponivel) return h;
+
+    if (volumesInfo) {
+      h += '<section class="card"><h3>Quatro volumes do 6º ano (filtro do acervo importado)</h3>' +
+        '<p class="muted">' + esc(volumesInfo.notaEpistemologica) + '</p>' +
+        '<div class="btns"><button class="b ghost sm' + (!S.mrdVol ? ' on' : '') + '" type="button" data-a="mrdvolfilter" data-v="">Todos os volumes</button>' +
+        [1, 2, 3, 4].map((n) => {
+          const vLabel = 'Volume ' + n;
+          const achado = volumesInfo.encontrados.find((x) => x.volume === n);
+          return '<button class="b ghost sm' + (S.mrdVol === vLabel ? ' on' : '') + '" type="button" data-a="mrdvolfilter" data-v="' + vLabel + '">' + vLabel + (achado ? ' (' + achado.obras.length + ')' : ' (ausente)') + '</button>';
+        }).join('') + '</div>' +
+        (volumesInfo.ausentes.length
+          ? '<div class="find warn" style="margin-top:8px"><b>Lacunas nos quatro volumes do 6º ano:</b> ' + volumesInfo.ausentes.map((a) => esc(a.rotulo) + ' (' + esc(a.motivo) + ')').join(' · ') + '. Corrija ou inclua esses metadados na MRD privada e reexporte.</div>'
+          : '<div class="find ok" style="margin-top:8px">Os quatro volumes do 6º ano possuem correspondências detectadas no acervo importado (ordem sujeita à confirmação do professor).</div>') +
+        '</section>';
+    }
+
+    h += '<section class="card"><h3>Consultar obras e selecionar referências</h3>' +
+      '<div class="row"><div><label for="mrd-search">Buscar obra, editora ou seção</label><input id="mrd-search" type="search" value="' + esc(S.mrdQuery || '') + '" data-a="mrdsearch" placeholder="Ex.: frações, 6º ano, Moderna"></div></div>' +
+      (works.length ? works.map((o) => {
+        const workSel = selSet.has(o.id + '::');
+        const secs = Array.isArray(o.secoes) ? o.secoes : [];
+        const vc = o._volumeClassificacao || { volume: null, estadoRotulo: 'Sem classificação', confirmadoProfessor: false, conflitoMetadados: false, motivo: '' };
+        return '<div class="list-item" style="display:block;padding:12px;margin:8px 0">' +
+          '<div class="btns" style="justify-content:space-between;align-items:center">' +
+            '<div><b>' + esc(o.titulo) + '</b> <span class="pill">' + esc(o.id) + '</span> <span class="pill ' + (vc.confirmadoProfessor ? 'ok' : vc.conflitoMetadados || vc.ordemInferida ? 'warn' : '') + '">' + esc((vc.volume || 'Sem volume') + ' · ' + vc.estadoRotulo) + '</span></div>' +
+            '<div class="btns" style="margin:0"><select aria-label="Confirmar volume de ' + esc(o.titulo) + '" data-a="mrdconfirmvol" data-id="' + esc(o.id) + '"><option value="">Classificação automática</option>' +
+              [1, 2, 3, 4].map((n) => '<option value="Volume ' + n + '"' + (vc.confirmadoProfessor && vc.volumeNumero === n ? ' selected' : '') + '>Confirmar Volume ' + n + '</option>').join('') +
+            '</select><button class="b ghost sm" type="button" data-a="mrdselwork" data-id="' + esc(o.id) + '">' + (workSel ? 'Remover obra selecionada' : 'Selecionar obra') + '</button></div>' +
+          '</div>' +
+          '<p class="muted" style="margin:4px 0">Editora: ' + esc(o.editora || 'Não informado') + ' · Ano escolar: ' + esc(o.anoEscolar || 'Não informado') + ' · Tipo: ' + esc(o.tipoMaterial || 'Não informado') + ' · Nível de análise: ' + esc(o.nivelAnalise || 'Não informado') + '</p>' +
+          (vc.conflitoMetadados || vc.ordemInferida ? '<p class="muted" style="margin:4px 0"><i>' + esc(vc.motivo) + '</i></p>' : '') +
+          (o.referencia ? '<p class="muted" style="margin:4px 0">Referência: ' + esc(o.referencia) + '</p>' : '<p class="muted" style="margin:4px 0">Referência bibliográfica: Não informada no export.</p>') +
+          (Array.isArray(o.limites) && o.limites.length ? '<p class="muted" style="margin:4px 0">Limites declarados: ' + esc(o.limites.join(' · ')) + '</p>' : '') +
+          (secs.length
+            ? '<details' + (secs.some((s) => selSet.has(o.id + '::' + s.titulo)) ? ' open' : '') + '><summary>Seções reais (' + secs.length + ')</summary><div style="margin-top:6px">' +
+                secs.map((s) => {
+                  const isOn = selSet.has(o.id + '::' + s.titulo);
+                  const pag = s.paginaInicio != null ? ('p. ' + s.paginaInicio + (s.paginaFim != null && s.paginaFim !== s.paginaInicio ? ' a ' + s.paginaFim : '')) : 'Páginas não informadas';
+                  const hab = Array.isArray(s.habilidadesBncc) && s.habilidadesBncc.length ? s.habilidadesBncc.join(', ') : 'Sem habilidade BNCC declarada';
+                  const bim = s.bimestre != null ? (s.bimestre + 'º bimestre') : 'Bimestre não informado';
+                  return '<label class="mod-item" style="display:block;margin:4px 0"><input type="checkbox" data-a="mrdtogglesec" data-id="' + esc(o.id) + '" data-sec="' + esc(s.titulo) + '"' + (isOn ? ' checked' : '') + '> <b>' + esc(s.titulo) + '</b> <span class="muted">(' + esc(pag) + ' · ' + esc(bim) + ' · ' + esc(hab) + ')</span></label>';
+                }).join('') +
+              '</div></details>'
+            : '<p class="muted">Sem seções estruturais declaradas nesta obra.</p>') +
+        '</div>';
+      }).join('') : '<p class="muted">Nenhuma obra corresponde ao filtro informado.</p>') +
+      '</section>';
+    return h;
+  }
+
   function vMotion() {
-    const m=S.motion, works=m.mrdCatalog && Array.isArray(m.mrdCatalog.obras) ? m.mrdCatalog.obras : [];
-    const selected=works.find(x=>x.id===m.mrdWork) || null;
-    const sections=selected && Array.isArray(selected.secoes) ? selected.secoes : [];
-    const opt=(value,label,current)=>'<option value="'+esc(value)+'"'+(value===current?' selected':'')+'>'+esc(label)+'</option>';
-    const project=m.project;
-    const preview=project ? '<div class="card motion-preview-card"><h3>Prévia da animação</h3><canvas id="motion-preview" width="1920" height="1080" role="img" aria-label="Prévia temporal da animação Motion Lab"></canvas><p id="motion-equivalent" class="muted" aria-live="polite"></p><div class="btns"><button class="b sm" data-a="motionPlay">▶ Reproduzir</button><button class="b ghost sm" data-a="motionPause">Pausar</button><label class="field-label" for="motion-seek">Instante</label><input id="motion-seek" type="range" min="0" max="'+esc(project.film.duration)+'" step="0.1" value="0" data-a="motionSeek"></div><p class="muted">A prévia usa o motor temporal e o renderer Canvas 2D do Motion Lab 0.1.0, distribuídos localmente nesta versão do MathLab.</p><div class="btns"><button class="b gold" data-a="motionSaveSlides">Salvar animação e abrir Slides</button><button class="b ghost" data-a="motionSaveEditor">Salvar material e abrir Editor</button></div></div>' : '';
-    return '<section class="card"><h2>MathLab Motion Lab</h2><p class="muted">Crie uma animação a partir da disciplina, etapa e objetivo. O MathLab prepara um pedido técnico para ChatGPT, Gemini ou Claude. Depois você importa o JSON, valida o contrato e pré-visualiza a animação no motor temporal integrado.</p><div class="row"><div><label for="ml-title">Título do projeto</label><input id="ml-title" data-motion="title" value="'+esc(m.title)+'" placeholder="Ex.: Função quadrática"></div><div><label for="ml-discipline">Disciplina</label><input id="ml-discipline" data-motion="discipline" value="'+esc(m.discipline)+'" placeholder="Matemática"></div><div><label for="ml-level">Etapa</label><input id="ml-level" data-motion="level" value="'+esc(m.level)+'" placeholder="9º ano EF ou 1ª série EM"></div><div><label for="ml-topic">Tema</label><input id="ml-topic" data-motion="topic" value="'+esc(m.topic)+'" placeholder="Parábola e pontos notáveis"></div></div><label for="ml-objective">Objetivo de aprendizagem</label><textarea id="ml-objective" rows="2" data-motion="objective" placeholder="O que o estudante deverá compreender?">'+esc(m.objective)+'</textarea><div class="row"><div><label for="ml-duration">Duração em segundos</label><input id="ml-duration" type="number" min="1" max="600" data-motion="duration" value="'+esc(m.duration)+'"></div><div><label for="ml-fps">Quadros por segundo</label><input id="ml-fps" type="number" min="1" max="120" data-motion="fps" value="'+esc(m.fps)+'"></div><div><label for="ml-width">Largura lógica</label><input id="ml-width" type="number" min="320" max="7680" data-motion="width" value="'+esc(m.width)+'"></div><div><label for="ml-height">Altura lógica</label><input id="ml-height" type="number" min="240" max="4320" data-motion="height" value="'+esc(m.height)+'"></div></div></section>' +
-      '<section class="card"><h3>Biblioteca MRD</h3><p class="muted">Importe o arquivo de metadados gerado pelo exportador privado da MRD. O MathLab aceita somente títulos, páginas, habilidades declaradas e dados bibliográficos permitidos. IDs e caminhos internos do Drive são rejeitados.</p><div class="btns"><label class="b ghost sm" for="ml-mrd-file">Importar exportação MRD (.json)</label><input id="ml-mrd-file" type="file" accept=".json,application/json" data-a="mrdfile" hidden><span class="pill">'+(works.length?works.length+' obras carregadas':'Nenhuma biblioteca importada')+'</span></div>'+(works.length?'<div class="row"><div><label for="ml-mrd-work">Obra de referência</label><select id="ml-mrd-work" data-motion="mrdWork">'+opt('','Selecione uma obra',m.mrdWork)+works.map(x=>opt(x.id,x.titulo+' · '+x.id,m.mrdWork)).join('')+'</select></div><div><label for="ml-mrd-section">Seção ou jornada</label><select id="ml-mrd-section" data-motion="mrdSection">'+opt('','Todas as seções',m.mrdSection)+sections.map(x=>opt(x.titulo,x.titulo,m.mrdSection)).join('')+'</select></div></div><p class="muted">'+(selected?esc(selected.referencia||selected.titulo)+' · '+sections.length+' seções disponíveis':'Selecione uma obra para consultar suas seções.')+'</p>':'')+'</section>' +
-      '<section class="card"><h3>Gerar projeto</h3><div class="btns"><button class="b gold" data-a="motionPrompt">Preparar pedido para a IA</button><button class="b ghost" data-a="motionCopyPrompt"'+(!m.prompt?' disabled':'')+'>Copiar pedido</button></div><label for="ml-prompt">Pedido técnico</label><textarea id="ml-prompt" rows="9" readonly>'+esc(m.prompt)+'</textarea><p class="muted">A geração é externa. Cole o pedido na IA escolhida e retorne com o JSON completo do contrato Motion Lab 0.1.0.</p></section>' +
-      '<section class="card"><h3>Importar projeto Motion Lab</h3><label for="ml-json">Projeto JSON</label><textarea id="ml-json" rows="12" data-motion="json" spellcheck="false" placeholder="Cole aqui o JSON completo do Motion Lab 0.1.0">'+esc(m.json)+'</textarea><div class="btns"><button class="b" data-a="motionValidate">Validar e pré-visualizar</button></div><div id="motion-validation" role="status" aria-live="polite">'+(project?'<span class="pill ok">Contrato validado nesta sessão</span>':'<span class="pill warn">Aguardando projeto</span>')+'</div></section>'+preview;
+    const m = S.motion, svc = mrdSvc(), st = svc ? svc.getStatus() : { disponivel: false, worksCount: 0 };
+    const cat = svc ? svc.getCatalog() : null;
+    const works = cat && Array.isArray(cat.obras) ? cat.obras : [];
+    const selected = motionSelectedMrd();
+    const sections = selected && Array.isArray(selected.obra.secoes) ? selected.obra.secoes : [];
+    const opt = (value, label, current) => '<option value="' + esc(value) + '"' + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>';
+    const project = m.project;
+    const preview = project ? '<div class="card motion-preview-card"><h3>Prévia da animação</h3><canvas id="motion-preview" width="1920" height="1080" role="img" aria-label="Prévia temporal da animação Motion Lab"></canvas><p id="motion-equivalent" class="muted" aria-live="polite"></p><div class="btns"><button class="b sm" data-a="motionPlay">▶ Reproduzir</button><button class="b ghost sm" data-a="motionPause">Pausar</button><label class="field-label" for="motion-seek">Instante</label><input id="motion-seek" type="range" min="0" max="' + esc(project.film.duration) + '" step="0.1" value="0" data-a="motionSeek"></div><p class="muted">A prévia usa o motor temporal e o renderer Canvas 2D do Motion Lab 0.1.0, distribuídos localmente nesta versão do MathLab.</p><div class="btns"><button class="b gold" data-a="motionSaveSlides">Salvar animação e abrir Slides</button><button class="b ghost" data-a="motionSaveEditor">Salvar material e abrir Editor</button></div></div>' : '';
+    return '<section class="card"><h2>MathLab Motion Lab</h2><p class="muted">Crie uma animação a partir da disciplina, etapa e objetivo. O MathLab prepara um pedido técnico para ChatGPT, Gemini ou Claude. Depois você importa o JSON, valida o contrato e pré-visualiza a animação no motor temporal integrado.</p><div class="row"><div><label for="ml-title">Título do projeto</label><input id="ml-title" data-motion="title" value="' + esc(m.title) + '" placeholder="Ex.: Função quadrática"></div><div><label for="ml-discipline">Disciplina</label><input id="ml-discipline" data-motion="discipline" value="' + esc(m.discipline) + '" placeholder="Matemática"></div><div><label for="ml-level">Etapa</label><input id="ml-level" data-motion="level" value="' + esc(m.level) + '" placeholder="9º ano EF ou 1ª série EM"></div><div><label for="ml-topic">Tema</label><input id="ml-topic" data-motion="topic" value="' + esc(m.topic) + '" placeholder="Parábola e pontos notáveis"></div></div><label for="ml-objective">Objetivo de aprendizagem</label><textarea id="ml-objective" rows="2" data-motion="objective" placeholder="O que o estudante deverá compreender?">' + esc(m.objective) + '</textarea><div class="row"><div><label for="ml-duration">Duração em segundos</label><input id="ml-duration" type="number" min="1" max="600" data-motion="duration" value="' + esc(m.duration) + '"></div><div><label for="ml-fps">Quadros por segundo</label><input id="ml-fps" type="number" min="1" max="120" data-motion="fps" value="' + esc(m.fps) + '"></div><div><label for="ml-width">Largura lógica</label><input id="ml-width" type="number" min="320" max="7680" data-motion="width" value="' + esc(m.width) + '"></div><div><label for="ml-height">Altura lógica</label><input id="ml-height" type="number" min="240" max="4320" data-motion="height" value="' + esc(m.height) + '"></div></div></section>' +
+      '<section class="card"><h3>Referências da Biblioteca MRD (serviço global)</h3><p class="muted">O Motion Lab consome a biblioteca importada na aba central <b>Biblioteca MRD</b> (grupo Organizar), sem importação independente.</p><div class="btns"><button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Abrir Biblioteca MRD</button><span class="pill">' + (works.length ? works.length + ' obra(s) · versão ' + esc(st.version || 'não informada') : 'Nenhuma biblioteca importada') + '</span></div>' + (works.length ? '<div class="row"><div><label for="ml-mrd-work">Obra de referência</label><select id="ml-mrd-work" data-motion="mrdWork">' + opt('', 'Selecione uma obra', m.mrdWork) + works.map((x) => opt(x.id, x.titulo + ' · ' + x.id, m.mrdWork)).join('') + '</select></div><div><label for="ml-mrd-section">Seção ou jornada</label><select id="ml-mrd-section" data-motion="mrdSection">' + opt('', 'Todas as seções', m.mrdSection) + sections.map((x) => opt(x.titulo, x.titulo, m.mrdSection)).join('') + '</select></div></div><p class="muted">' + (selected ? esc(selected.obra.referencia || selected.obra.titulo) + ' · ' + sections.length + ' seção(ões) disponível(eis)' : 'Selecione uma obra aqui ou na Biblioteca MRD.') + '</p>' : '') + '</section>' +
+      '<section class="card"><h3>Gerar projeto</h3><div class="btns"><button class="b gold" data-a="motionPrompt">Preparar pedido para a IA</button><button class="b ghost" data-a="motionCopyPrompt"' + (!m.prompt ? ' disabled' : '') + '>Copiar pedido</button></div><label for="ml-prompt">Pedido técnico</label><textarea id="ml-prompt" rows="9" readonly>' + esc(m.prompt) + '</textarea><p class="muted">A geração é externa. Cole o pedido na IA escolhida e retorne com o JSON completo do contrato Motion Lab 0.1.0.</p></section>' +
+      '<section class="card"><h3>Importar projeto Motion Lab</h3><label for="ml-json">Projeto JSON</label><textarea id="ml-json" rows="12" data-motion="json" spellcheck="false" placeholder="Cole aqui o JSON completo do Motion Lab 0.1.0">' + esc(m.json) + '</textarea><div class="btns"><button class="b" data-a="motionValidate">Validar e pré-visualizar</button></div><div id="motion-validation" role="status" aria-live="polite">' + (project ? '<span class="pill ok">Contrato validado nesta sessão</span>' : '<span class="pill warn">Aguardando projeto</span>') + '</div></section>' + preview;
+  }
+
+  function planoMrdContexto() {
+    const svc = mrdSvc();
+    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
+    const mrdReferencias = svc ? svc.getSelectedReferences() : [];
+    const reg = window.MathLabCurriculumData;
+    const P = window.MathLabPlanejamento;
+    const anoRaw = S.form && S.form.currAno ? Number(S.form.currAno) : null;
+    const bimRaw = S.form && S.form.currBim ? Number(S.form.currBim) : null;
+    const anoNum = anoRaw && Number.isFinite(anoRaw) ? anoRaw : null;
+    const bimNum = bimRaw && bimRaw >= 1 && bimRaw <= 4 ? bimRaw : null;
+    const versaoCurricular = reg && reg.curriculum && typeof reg.curriculum.versaoCurricular === 'string' && reg.curriculum.versaoCurricular.trim()
+      ? reg.curriculum.versaoCurricular.trim()
+      : null;
+    const objetivos = (anoNum && bimNum && reg && reg.curriculum && P)
+      ? P.objetivosDoBimestre(reg.curriculum, anoNum, bimNum)
+      : [];
+    const habilidades = Array.from(new Set(objetivos.flatMap((o) => Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [])));
+    let contextoMotivo = null;
+    if (!anoNum || !bimNum) contextoMotivo = 'informe ano/série e bimestre';
+    else if (!versaoCurricular) contextoMotivo = 'versão curricular ausente na base local';
+    else if (!objetivos.length) contextoMotivo = 'objetivos curriculares vazios para o ano e bimestre selecionados';
+    const contextoCompleto = Boolean(anoNum && bimNum && versaoCurricular && objetivos.length > 0);
+    const mrdCruzamento = (contextoCompleto && P && mrdReferencias.length && objetivos.length)
+      ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: bimNum })
+      : null;
+    return {
+      ano: anoNum,
+      bimestre: bimNum,
+      contextoCompleto,
+      contextoMotivo,
+      versaoCurricular,
+      objetivos,
+      habilidades,
+      mrdDisponivel: Boolean(st.disponivel),
+      mrdVersion: st.version || null,
+      mrdHash: st.hash || null,
+      mrdHashAlgorithm: st.hashAlgorithm || null,
+      mrdIsCryptographic: Boolean(st.isCryptographicHash),
+      mrdReferencias,
+      mrdCruzamento,
+      configuracoes: {
+        interiorStyle: (S.form && S.form.interiorStyle) || 'editorial',
+        duration: (S.form && S.form.duration) || ''
+      }
+    };
   }
 
   function vPlano() {
-    const f = S.form, plans = lib.plans || [], bp = curPlan();
+    const f = S.form, plans = lib.plans || [], bp = curPlan(), ctx = planoMrdContexto();
+    const anosOpts = [[6, '6º ano EF'], [7, '7º ano EF'], [8, '8º ano EF'], [9, '9º ano EF'], [10, '1ª série EM'], [11, '2ª série EM'], [12, '3ª série EM']];
     let h = '<div class="card"><h2>Plano por unidades</h2><p class="muted">Para materiais grandes: primeiro o plano, que você aprova; depois uma unidade por vez, sempre dentro do que foi aprovado.</p>' +
+      '<div class="ae-heading" style="margin-bottom:8px"><span class="pill ' + (ctx.mrdDisponivel ? 'ok' : 'warn') + '">' +
+        (ctx.mrdDisponivel ? ('MRD global: versão ' + esc(ctx.mrdVersion || 'não informada') + ' · ' + ctx.mrdReferencias.length + ' referência(s) selecionada(s)') : 'MRD global não importada') +
+      '</span><button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Selecionar na Biblioteca MRD</button></div>' +
+      '<div class="row">' +
+        '<div><label for="pl-curr-ano">Ano ou série curricular</label><select id="pl-curr-ano" data-form="currAno"><option value="">Selecione o ano</option>' +
+          anosOpts.map(([v, l]) => '<option value="' + v + '"' + (String(f.currAno || '') === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label for="pl-curr-bim">Bimestre</label><select id="pl-curr-bim" data-form="currBim"><option value="">Selecione o bimestre</option>' +
+          [1, 2, 3, 4].map((b) => '<option value="' + b + '"' + (String(f.currBim || '') === String(b) ? ' selected' : '') + '>' + b + 'º bimestre</option>').join('') +
+        '</select></div>' +
+      '</div>' +
+      (ctx.contextoCompleto
+        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
+            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
+          ').</div>'
+        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
+      (ctx.mrdReferencias.length
+        ? '<p class="muted">Referências incluídas no pedido: ' + ctx.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
+        : '') +
       '<div class="step"><b>1. Peça o plano ao Gem.</b> Usa a disciplina, etapa, tema e duração da aba Criar.<div class="row"><div><label for="pl-disc">Disciplina</label><input id="pl-disc" data-form="discipline" value="' + esc(f.discipline || '') + '"></div><div><label for="pl-lvl">Etapa</label><input id="pl-lvl" data-form="level" value="' + esc(f.level || '') + '"></div></div>' +
       '<div class="row"><div><label for="pl-top">Tema</label><input id="pl-top" data-form="topic" value="' + esc(f.topic || '') + '"></div><div><label for="pl-dur">Duração</label><input id="pl-dur" data-form="duration" value="' + esc(f.duration || '') + '"></div></div>' +
       '<div class="btns"><button class="b gold" data-a="copyplanreq">Copiar pedido de plano</button></div></div>' +
@@ -487,8 +663,11 @@
     if (plans.length) h += '<label for="pl-sel">Plano em andamento</label><select id="pl-sel" data-form-plan="1">' + plans.map((x) => '<option value="' + esc(x.id) + '"' + (bp && bp.id === x.id ? ' selected' : '') + '>' + esc(x.title || x.topic || 'Plano') + '</option>').join('') + '</select>';
     h += '</div>';
     if (!bp) return h;
-    const e = C.estadoBlueprint(bp), prox = C.proximaUnidade(bp);
-    h += '<div class="card" id="card-plano"><h3>' + esc(bp.title) + '</h3><p><span class="pill ' + (e.aprovado ? 'ok' : 'warn') + '" id="plano-estado">' + esc(e.texto) + '</span></p>' +
+    const e = C.estadoBlueprint(bp, ctx), prox = C.proximaUnidade(bp);
+    h += '<div class="card" id="card-plano"><h3>' + esc(bp.title) + '</h3><p><span class="pill ' + (e.aprovado ? 'ok' : e.adulterado ? 'bad' : 'warn') + '" id="plano-estado">' + esc(e.texto) + '</span></p>' +
+      (bp.snapshotAprovado && bp.snapshotAprovado.mrdReferencias && bp.snapshotAprovado.mrdReferencias.length
+        ? '<p class="muted">Proveniência MRD congelada na aprovação (' + esc(bp.snapshotAprovado.snapshotHash || bp.snapshotAprovado.blueprintHash || '') + '): ' + bp.snapshotAprovado.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
+        : '') +
       '<ol class="units">' + bp.units.map((u, i) => {
         const feito = bp.progress && bp.progress[u.id];
         return '<li><b>' + esc(u.id) + '</b> ' + (feito ? '<span class="pill ok">gerada</span>' : prox && prox.id === u.id ? '<span class="pill warn">próxima</span>' : '<span class="pill">pendente</span>') +
@@ -496,8 +675,8 @@
           '<label for="pu-g-' + i + '">Objetivo</label><input id="pu-g-' + i + '" data-pu="' + i + '.goal" value="' + esc(u.goal) + '">' +
           (u.mustCover.length ? '<p class="muted">Cobrir: ' + esc(u.mustCover.join('; ')) + '</p>' : '') + '</li>';
       }).join('') + '</ol>' +
-      '<p class="muted">Se você mudar título ou objetivo de uma unidade, a aprovação fica desatualizada e é preciso aprovar de novo.</p>' +
-      '<div class="row"><div><label for="pl-quem">Quem aprova (pessoa)</label><input id="pl-quem" data-form="planoQuem" value="' + esc(f.planoQuem || '') + '" placeholder="Nome do professor"></div><div class="btns"><button class="b" data-a="approveplan">Aprovar plano</button></div></div></div>';
+      '<p class="muted">Se você mudar título, objetivo ou seleção MRD após aprovar, a aprovação fica desatualizada e é preciso aprovar de novo.</p>' +
+      '<div class="row"><div><label for="pl-quem">Quem aprova (pessoa)</label><input id="pl-quem" data-form="planoQuem" value="' + esc(f.planoQuem || '') + '" placeholder="Nome do professor"></div><div class="btns"><button class="b" data-a="approveplan">Aprovar plano</button><button class="b ghost" type="button" data-a="dlplanrast">Exportar rastreabilidade (JSON)</button></div></div></div>';
     if (e.aprovado) {
       h += '<div class="card"><h3>Gerar por unidade</h3>' + (prox
         ? '<p>Próxima: <b>' + esc(prox.id) + '</b> ' + esc(prox.title) + '</p>' + estadoAcumHtml(bp, prox) + '<div class="btns"><button class="b gold" data-a="copyunitreq">Copiar pedido da unidade</button></div>' +
@@ -512,16 +691,44 @@
   function bimLoad() {
     if (S.bim) return S.bim;
     let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
-    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null }, d || {}, { res: null });
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null }, d || {}, { res: null });
     return S.bim;
   }
-  function bimPersist() { try { const b = S.bim; localStorage.setItem('mathlab.bim', JSON.stringify({ ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min, fontes: b.fontes, resp: b.resp })); } catch (e) { /* ignora */ } }
+  function bimPersist() {
+    try {
+      const b = S.bim;
+      localStorage.setItem('mathlab.bim', JSON.stringify({
+        ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min,
+        fontes: b.fontes, resp: b.resp, aprovPor: b.aprovPor || '', motivoRev: b.motivoRev || '',
+        editorial: b.editorial || null, fila: b.fila || null
+      }));
+    } catch (e) { /* ignora */ }
+  }
   function bimContexto() {
     const b = bimLoad(), reg = window.MathLabCurriculumData, P = window.MathLabPlanejamento;
     const curr = reg && reg.curriculum;
     const objetivos = curr && P ? P.objetivosDoBimestre(curr, b.ano, b.bimestre) : [];
     const fontes = P ? P.normalizarFontes(b.fontes) : [];
-    return { b, P, curr, objetivos, fontes, versaoCurricular: curr && curr.versaoCurricular };
+    const svc = mrdSvc();
+    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
+    const mrdReferencias = svc ? svc.getSelectedReferences() : [];
+    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
+    const versaoCurricular = curr && curr.versaoCurricular;
+    const contextoAtual = {
+      ano: Number(b.ano),
+      bimestre: Number(b.bimestre),
+      versaoCurricular,
+      objetivos,
+      mrdVersion: st.version || null,
+      mrdHash: st.hash || null,
+      mrdHashAlgorithm: st.hashAlgorithm || null,
+      mrdIsCryptographic: Boolean(st.isCryptographicHash),
+      mrdReferencias,
+      fontes,
+      minutosPorAula: Number(b.min) || 50,
+      maxAulas: b.maxAulas
+    };
+    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, versaoCurricular, mrdStatus: st, contextoAtual };
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -529,7 +736,8 @@
     const grupos = P.agregar(x.objetivos);
     const mapa = x.fontes.some((f) => f.sumario.trim()) ? P.mapaFontes(x.objetivos, x.fontes) : null;
     const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
-    let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, cadastre os livros e slides que você usa, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT) com os PDFs anexados. A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+    let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, consulte as referências da Biblioteca MRD e as fontes cadastradas, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT). A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+      mrdStatusStripHtml('Planejar bimestre') +
       '<div class="row"><div><label for="bim-ano">Ano ou série</label><select id="bim-ano" data-a="bimsel" data-k="ano">' + Object.keys(P.ANOS).map((k) => opt(k, P.ANOS[k], b.ano)).join('') + '</select></div>' +
       '<div><label for="bim-bi">Bimestre</label><select id="bim-bi" data-a="bimsel" data-k="bimestre">' + [1, 2, 3, 4].map((k) => opt(k, k + 'º bimestre', b.bimestre)).join('') + '</select></div>' +
       '<div><label for="bim-max">Máximo de aulas</label><input id="bim-max" type="number" min="1" data-bim="maxAulas" value="' + esc(b.maxAulas) + '" placeholder="automático"></div>' +
@@ -553,6 +761,26 @@
         '<p class="muted" style="margin-top:8px"><b>Separação documental:</b> Guia (' + (sep.guiaCurriculoPriorizado ? sep.guiaCurriculoPriorizado.length : 0) + ' objetivos) · BNCC (' + (sep.habilidadesBncc ? sep.habilidadesBncc.length : 0) + ' habilidades) · Conteúdo das fontes (' + (sep.conteudoApostila ? sep.conteudoApostila.length : 0) + ' itens) · Complementações propostas (' + (sep.complementacoesPropostas ? sep.complementacoesPropostas.length : 0) + ') · Divergências documentais (' + (sep.divergenciasDocumentais ? sep.divergenciasDocumentais.length : 0) + ').</p>' +
         (mapa.foraDoGuia.length ? '<p class="muted">Divergências — tópicos nas fontes sem correspondência neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
     }
+    if (x.cruzamentoMrd && x.objetivos.length) {
+      const cr = x.cruzamentoMrd;
+      const badgeCls = { confirmada_por_evidencia: 'ok', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
+      h += '<div class="card" id="bim-mrd-cruzamento"><h3>Relatório de correspondência MRD x Currículo 2027</h3>' +
+        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Similaridade textual aparece apenas como indício; ausência de evidência resulta em Inconclusivo.</p>' +
+        '<table><thead><tr><th>Objetivo</th><th>Habilidade</th><th>Obra / Volume / Seção</th><th>Páginas / Bimestre</th><th>Classificação e evidência</th></tr></thead><tbody>' +
+        cr.porObjetivo.flatMap((po) => po.correspondencias.map((c) =>
+          '<tr><td><code>' + esc(c.codigoObjetivo) + '</code> ' + esc(c.descricao) + '</td>' +
+          '<td>' + esc((c.habilidadeRelacionada || []).join(', ') || 'Não declarada') + '</td>' +
+          '<td><b>' + esc(c.obra) + '</b><br><span class="muted">' + esc(c.volume) + ' · ' + esc(c.secao) + '</span></td>' +
+          '<td>' + esc(c.paginas) + '<br><span class="muted">' + esc(c.bimestreDeclarado) + '</span></td>' +
+          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small></td></tr>'
+        )).join('') +
+        '</tbody></table>' +
+        (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
+        (cr.objetivosSemSecao.length ? '<p class="muted"><b>Objetivos sem seção correspondente (' + cr.objetivosSemSecao.length + '):</b> ' + cr.objetivosSemSecao.map((o) => esc(o.codigoObjetivo)).join(', ') + '</p>' : '') +
+        (cr.secoesSemObjetivo.length ? '<p class="muted"><b>Seções MRD sem objetivo correspondente neste bimestre (' + cr.secoesSemObjetivo.length + '):</b> ' + cr.secoesSemObjetivo.map((s) => esc(s.obra + ' / ' + s.secao)).join('; ') + '</p>' : '') +
+        (cr.metadadosAusentes.length ? '<p class="muted"><b>Metadados ausentes (' + cr.metadadosAusentes.length + '):</b> ' + cr.metadadosAusentes.slice(0, 6).map((m) => esc(m)).join(' · ') + '</p>' : '') +
+        '</div>';
+    }
     h += '<div class="card"><h3>Pedido e resposta da IA</h3><div class="btns"><button class="b gold" data-a="bimcopy"' + (x.objetivos.length ? '' : ' disabled') + '>Copiar pedido de plano</button></div>' +
       '<label for="bim-resp">Cole aqui o JSON que a IA devolveu</label><textarea id="bim-resp" rows="7" data-bim="resp" placeholder="{&quot;schema&quot;:&quot;mathlab.plano-bimestre/1&quot;, ...}">' + esc(b.resp) + '</textarea>' +
       '<div class="btns"><button class="b" data-a="bimvalidar">Conferir plano</button></div>';
@@ -567,6 +795,58 @@
         if (r.plano && Array.isArray(r.plano.aulas)) h += '<ol>' + r.plano.aulas.map((a) => '<li><b>' + esc(a.titulo) + '</b> <span class="muted">(' + esc((a.objetivos || []).join(', ')) + ')</span><br>' + esc(a.atividadeCentral || '') + '</li>').join('') + '</ol>';
       }
     }
+    const ed = b.editorial;
+    const snapCheck = P && P.verificarValidadeSnapshotEditorial ? P.verificarValidadeSnapshotEditorial(ed, x.contextoAtual) : { valid: Boolean(ed && ed.status === 'aprovado'), reason: null, invalidated: false };
+    const aprovado = Boolean(ed && ed.status === 'aprovado' && snapCheck.valid);
+    h += '<hr style="margin:14px 0"><div id="bim-portao"><h3>Portão editorial do plano</h3>' +
+      '<p class="muted">Fluxo obrigatório: Currículo + MRD, Planejamento, Conferência do professor, Aprovação (snapshot imutável) e Fila de produção. Nenhuma fila é gerada sem aprovação válida.</p>' +
+      '<p><span class="pill ' + (aprovado ? 'ok' : (ed && ed.status === 'rejeitado' ? 'bad' : 'warn')) + '" id="bim-editorial-status">' +
+      (aprovado
+        ? 'Aprovado por ' + esc(ed.aprovadoPor) + ' em ' + esc(fmt(ed.aprovadoEm)) + ' (' + esc(ed.hashAprovado) + ')'
+        : snapCheck.invalidated
+          ? ('Aprovação invalidada: ' + esc(snapCheck.reason || 'Contexto alterado após aprovação.'))
+          : ed && ed.status === 'rejeitado'
+            ? 'Rejeitado: ' + esc(ed.motivoRevisao || '')
+            : ed && ed.status === 'em_revisao'
+              ? 'Devolvido para revisão: ' + esc(ed.motivoRevisao || '')
+              : 'Aguardando conferência e aprovação do professor') +
+      '</span></p>' +
+      (snapCheck.invalidated ? '<div class="find warn" role="status">' + esc(snapCheck.reason) + '</div>' : '') +
+      '<div class="row"><div><label for="bim-aprov-por">Professor responsável</label><input id="bim-aprov-por" data-bim="aprovPor" value="' + esc(b.aprovPor || '') + '" placeholder="Nome completo"></div>' +
+      '<div><label for="bim-motivo-rev">Observação ou motivo (revisão/rejeição)</label><input id="bim-motivo-rev" data-bim="motivoRev" value="' + esc(b.motivoRev || '') + '" placeholder="Opcional ao aprovar; recomendado ao devolver"></div></div>' +
+      '<div class="btns">' +
+        '<button class="b gold" type="button" data-a="bimaprovar"' + (r && r.ok ? '' : ' disabled') + '>Aprovar plano</button>' +
+        '<button class="b ghost" type="button" data-a="bimdevolver"' + (ed ? '' : ' disabled') + '>Devolver para revisão</button>' +
+        '<button class="b ghost" type="button" data-a="bimrejeitar"' + (ed ? '' : ' disabled') + '>Rejeitar plano</button>' +
+      '</div>' +
+      (aprovado && ed.versaoAprovada ? '<details style="margin-top:8px"><summary>Consultar versão aprovada (' + esc(ed.hashAprovado) + ')</summary><pre class="code">' + esc(JSON.stringify(ed.versaoAprovada, null, 2)) + '</pre></details>' : '') +
+      '</div>';
+
+    h += '<div id="bim-fila" style="margin-top:14px"><h3>Fila de produção por unidade</h3>' +
+      '<div class="btns">' +
+        '<button class="b gold" type="button" data-a="bimgerarfila"' + (aprovado ? '' : ' disabled') + '>Gerar pedidos de produção</button>' +
+        (b.fila && b.fila.pedidos && b.fila.pedidos.length ? '<button class="b ghost" type="button" data-a="bimdlrastreio">Exportar rastreabilidade e fila (JSON)</button>' : '') +
+      '</div>' +
+      (!aprovado ? '<p class="muted">A geração de pedidos permanece bloqueada até a aprovação explícita do plano acima.</p>' : '') +
+      (b.fila && Array.isArray(b.fila.pedidos) && b.fila.pedidos.length
+        ? '<p class="muted">' + b.fila.pedidos.length + ' pedido(s) gerados a partir do plano aprovado (' + esc(b.fila.planoHash) + ').</p>' +
+          b.fila.pedidos.map((ped) => {
+            const satTxt = [
+              ped.satelites && ped.satelites.motionLab ? 'Motion Lab' : '',
+              ped.satelites && ped.satelites.isolab ? 'IsoLab (' + ped.satelites.isolab.vinculosAprovados.length + ' vínculo(s))' : ''
+            ].filter(Boolean).join(' · ') || 'Sem satélite vinculado';
+            return '<div class="list-item" style="display:block;padding:10px;margin:6px 0">' +
+              '<div class="btns" style="justify-content:space-between;align-items:center">' +
+                '<div><b>' + esc(ped.id) + ' · ' + esc(ped.tipoRotulo) + '</b> <span class="pill">' + esc(ped.unidade) + '</span></div>' +
+                '<div class="btns" style="margin:0"><select aria-label="Estado do pedido ' + esc(ped.id) + '" data-a="bimpedstatus" data-id="' + esc(ped.id) + '">' +
+                  P.ESTADOS_PEDIDO_PRODUCAO.map((st) => opt(st, st, ped.status)).join('') +
+                '</select><button class="b ghost sm" type="button" data-a="bimabrirpedido" data-id="' + esc(ped.id) + '">Abrir na produção</button></div>' +
+              '</div>' +
+              '<p class="muted" style="margin:4px 0">Objetivos: ' + esc((ped.objetivosCurriculares || []).join(', ')) + ' · Referências MRD: ' + (ped.referenciasMrdAprovadas ? ped.referenciasMrdAprovadas.length : 0) + ' · Satélites: ' + esc(satTxt) + '</p>' +
+            '</div>';
+          }).join('')
+        : '') +
+      '</div>';
     return h + '</div>';
   }
 
@@ -697,7 +977,7 @@
     const opts = '<option value="md"' + (a.fonte === 'md' ? ' selected' : '') + '>Texto que escrevo ou colo aqui (Markdown)</option>' +
       (S.draft ? '<option value="aberto"' + (a.fonte === 'aberto' ? ' selected' : '') + '>Material aberto no editor: ' + esc(S.draft.title) + '</option>' : '') +
       matsDaBiblioteca().map((x) => '<option value="lib:' + esc(x.key) + '"' + (a.fonte === 'lib:' + x.key ? ' selected' : '') + '>Biblioteca: ' + esc(x.data.title) + '</option>').join('');
-    let h = '<div class="card"><h2>Slides (aula em sala)</h2><div class="btns"><button class="b gold sm" type="button" data-a="vidabrir">🎬 Ir para o vídeo curto</button></div><p class="muted">O vídeo curto (Reels, Shorts) fica no cartão logo abaixo, "Gerar pacote de roteiro para o estúdio de vídeo". Aqui você cria slides direto de um texto, sem precisar de apostila. Também funciona a partir de um material aberto ou da biblioteca. Saídas: slides HTML interativos para a sala e arquivo PowerPoint (.pptx).</p>' +
+    let h = '<div class="card"><h2>Slides (aula em sala)</h2>' + mrdStatusStripHtml('Apresentação') + '<div class="btns"><button class="b gold sm" type="button" data-a="vidabrir">🎬 Ir para o vídeo curto</button></div><p class="muted">O vídeo curto (Reels, Shorts) fica no cartão logo abaixo, "Gerar pacote de roteiro para o estúdio de vídeo". Aqui você cria slides direto de um texto, sem precisar de apostila. Também funciona a partir de um material aberto ou da biblioteca. Saídas: slides HTML interativos para a sala e arquivo PowerPoint (.pptx).</p>' +
       '<label for="ap-f">De onde vêm os slides</label><select id="ap-f" data-a="apresfonte">' + opts + '</select>';
     if (a.fonte === 'md') h += '<label for="ap-md">Roteiro em Markdown</label><textarea id="ap-md" data-apres="md" rows="12" placeholder="# Título da aula&#10;## Pergunta inicial&#10;...&#10;## Exercícios&#10;...">' + esc(a.md) + '</textarea><div class="btns"><button class="b ghost sm" data-a="apresexemplo">Carregar um exemplo</button></div>';
     const r = apresMaterial();
@@ -953,8 +1233,14 @@
   }
   function estiloHtml(f) {
     const seg = (campo, val, itens, lblId) => '<div class="seg" role="radiogroup"' + (lblId ? ' aria-labelledby="' + lblId + '"' : '') + '>' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (val === x[0]) + '" class="' + (val === x[0] ? 'on' : '') + '" data-a="crset" data-c="' + campo + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
-    return '<div class="cr-estilo"><span id="cr-estilo-lbl" class="field-label">Estilo da apostila</span>' +
+    return '<div class="cr-estilo"><span id="cr-estilo-lbl" class="field-label">Tom textual da apostila</span>' +
       seg('estilo', f.estilo || 'equilibrado', [['ludico', 'Lúdico', 'Exemplos concretos do dia a dia'], ['equilibrado', 'Equilibrado', 'Claro e rigoroso'], ['academico', 'Acadêmico', 'Técnico e formal']], 'cr-estilo-lbl') +
+      '<div style="margin-top:10px"><span id="cr-visual-lbl" class="field-label">Estilo visual (capa e miolo)</span>' +
+      seg('interiorStyle', f.interiorStyle || 'editorial', [
+        ['editorial', 'Editorial Clean', 'Visual sóbrio com emblema da área e caixas suaves'],
+        ['ludico', 'Lúdico / HQ', 'Fundo creme, título com contorno e caixas numeradas'],
+        ['caderno', 'Caderno ilustrado', 'Pauta azul, fonte manuscrita e ilustrações vetoriais automáticas']
+      ], 'cr-visual-lbl') + '</div>' +
       '<div class="cr-estilo-linha"><div><span id="cr-pers-lbl" class="field-label">Personagem Prof. Alê</span>' +
       seg('personagem', f.personagem || 'nao', [['sim', 'Usar avatar', 'Caixa do autor, infográfico e balões (sem avatar na Capa Clean)'], ['nao', 'Sem personagem', 'Visual editorial limpo']], 'cr-pers-lbl') + '</div></div></div>';
   }
@@ -1109,6 +1395,7 @@
         '<div class="span2"><label for="cr-dur">Duração / formato</label><input id="cr-dur" list="cr-dur-opts" data-form="duration" value="' + esc(f.duration) + '"><datalist id="cr-dur-opts"><option value="1 aula de 50 minutos"><option value="Sequência didática (2 a 4 aulas)"><option value="Unidade didática completa"></datalist></div>' +
       '</div></section>' +
       '<section class="cr-group" id="cr-grp-2" aria-labelledby="cr-h2"><div class="cr-group-head"><h2 id="cr-h2" class="cr-group-num"><span class="gn">2</span> Base curricular</h2><span class="muted">Rastreabilidade normativa</span></div>' +
+      mrdStatusStripHtml('tela Criar') +
       currBaseHtml(f) + '</section>' +
       '<section class="cr-group" id="cr-grp-3" aria-labelledby="cr-h3"><div class="cr-group-head"><h2 id="cr-h3" class="cr-group-num"><span class="gn">3</span> Arquitetura pedagógica</h2><span class="muted">PHC + DUA 3.0 integrados</span></div>' +
       pedagogiaDuaHtml(f) + '</section>' +
@@ -1419,33 +1706,85 @@
       '<p class="muted">' + (cfg.perfil === 'processo_seletivo' ? 'Processo seletivo: trajetória, competências com evidências e até 3 práticas por turma. Peça para o Claude montar o portfolio.json com seus dados.' : cfg.perfil === 'pos_graduacao' ? 'Pós-graduação: fundamentação, questão de investigação e reflexão em cada prática. As referências são suas; o MathLab não cria citações.' : 'Portfólio escolar: cobertura curricular, linha do período, avaliações e evolução, para direção e coordenação.') +
       (cfg.perfil !== 'escolar' && !S.portCfg ? ' Sem o portfolio.json, as seções de trajetória, competências e fundamentação saem vazias e o gerador avisa.' : '') + '</p>';
   }
+  function criarDiarioVazio() {
+    const ano = new Date().getFullYear();
+    return {
+      schema_versao: 'diario.1',
+      estrutura_versao: 'etapa1-captura-estruturada/1',
+      ano_letivo: ano,
+      professor: (S.form && S.form.author) || C.DEFAULT_AUTHOR,
+      escola: '',
+      area: (S.form && S.form.discipline) || '',
+      periodos: [
+        { id: 'b1', nome: '1º bimestre', inicio: ano + '-02-01', fim: ano + '-04-30' },
+        { id: 'b2', nome: '2º bimestre', inicio: ano + '-05-01', fim: ano + '-07-15' },
+        { id: 'b3', nome: '3º bimestre', inicio: ano + '-07-16', fim: ano + '-09-30' },
+        { id: 'b4', nome: '4º bimestre', inicio: ano + '-10-01', fim: ano + '-12-20' }
+      ],
+      turmas: [{ id: 'turma-1', nome: 'Turma 1', etapa: 'ef2', habilidades_previstas: [] }],
+      habilidades: [],
+      entradas: [],
+      avaliacoes: []
+    };
+  }
   function vDiario() {
     const P = window.MathLabPortfolio;
     if (!S._portLoaded) { S._portLoaded = true; loadPort(); }
-    const betaNotice = '<div class="find warn" style="margin:0 0 12px">⚠️ <b>Beta (em evolução):</b> faça backup antes de usar como registro oficial.</div>';
+    const betaNotice = '<div class="find warn" style="margin:0 0 12px"><b>Beta (em evolução):</b> faça backup antes de usar como registro oficial.</div>';
     if (!S.diario) {
-      return '<div class="card empty">' + betaNotice + '<h2>Diário de Aula & Portfólio Docente <span class="beta-tag">Beta</span></h2><p>Registre suas aulas e avaliações e gere um portfólio em A4 com cobertura curricular por habilidade, evolução e privacidade garantida.</p>' +
-        '<div class="btns" style="justify-content:center"><button class="b gold" data-a="demodiario">Carregar exemplo de diário</button>' +
+      return '<div class="card empty">' + betaNotice + '<h2>Diário de Aula & Portfólio Docente <span class="beta-tag">Beta</span></h2><p>Registre aulas de forma estruturada (preparado para o Portfólio Docente 2027), sem preenchimento inventado, e gere o portfólio em A4 com privacidade garantida.</p>' +
+        '<div class="btns" style="justify-content:center"><button class="b gold" type="button" data-a="novodiario">Iniciar diário real (em branco)</button><button class="b ghost" data-a="demodiario">Carregar exemplo de diário</button>' +
         '<label class="b ghost" style="display:inline-block;margin:0;cursor:pointer">Importar arquivo do diário<input type="file" accept=".json,application/json" data-a="importdiario" style="display:none"></label></div></div>';
     }
     const d = S.diario, cfg = portCfg(d), ach = P.verificar(d, cfg);
     const nb = ach.filter((x) => x.nivel === 'bloqueante').length;
     const htmlPort = nb ? '' : P.montarHtml(d, cfg);
-    return '<div class="card">' + betaNotice + '<div class="btns" style="justify-content:space-between"><h2 style="margin:0">Diário & Portfólio <span class="beta-tag">Beta</span> — ' + esc(d.professor || C.DEFAULT_AUTHOR) + '</h2>' +
+    const svc = mrdSvc();
+    const mrdRefs = svc ? svc.getSelectedReferences() : [];
+    const bimAtual = bimLoad();
+    const unidadeSug = S.form && S.form.topic ? S.form.topic : (bimAtual && bimAtual.fila && bimAtual.fila.pedidos && bimAtual.fila.pedidos[0] ? bimAtual.fila.pedidos[0].unidade : '');
+    const mrdSug = mrdRefs.map((r) => r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : '')).join('; ');
+    const matSug = S.draft ? S.draft.title : '';
+    return '<div class="card">' + betaNotice + '<div class="btns" style="justify-content:space-between"><h2 style="margin:0">Diário & Portfólio <span class="beta-tag">Beta</span> - ' + esc(d.professor || C.DEFAULT_AUTHOR) + '</h2>' +
       '<div class="btns"><button class="b ghost sm" data-a="dldiario">Baixar diario.json</button><label class="b ghost sm" style="display:inline-block;margin:0;cursor:pointer">Importar JSON<input type="file" accept=".json,application/json" data-a="importdiario" style="display:none"></label></div></div>' +
       '<p class="muted">' + d.turmas.length + ' turma(s) · ' + d.entradas.length + ' registro(s) · ' + (d.avaliacoes || []).length + ' avaliação(ões)</p>' +
-      (ach.length ? '<div style="margin:8px 0">' + ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : 'warn') + '">' + (x.nivel === 'bloqueante' ? '⛔' : '⚠️') + ' <b>' + esc(x.regra) + '</b>: ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
+      (ach.length ? '<div style="margin:8px 0">' + ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : 'warn') + '"><b>' + esc(x.regra) + '</b>: ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
       perfilSelectHtml(cfg) +
-      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>📘 Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>📖 Baixar para folhear (flipbook)</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>🖨️ Imprimir / salvar PDF</button></div>' +
+      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>Baixar para folhear (flipbook)</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>Imprimir / salvar PDF</button></div>' +
       '<p class="muted">PDF acessível (marcado, com estrutura e marcadores): use <code>node tools/portfolio.mjs diario.json portfolio.json --pacote pasta</code>, que gera HTML, flipbook e PDF juntos. O PDF do navegador (Imprimir) não garante a marcação para leitor de tela.</p></div>' +
-      '<div class="card"><h3>Novo registro no diário</h3><div class="row"><div><label for="dr-data">Data</label><input id="dr-data" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
-      '<div><label for="dr-turma">Turma</label><select id="dr-turma">' + d.turmas.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.nome) + '</option>').join('') + '</select></div>' +
-      '<div><label for="dr-tipo">Tipo</label><select id="dr-tipo"><option value="aula">Aula</option><option value="retomada">Retomada</option><option value="avaliacao">Avaliação</option><option value="projeto">Projeto</option></select></div>' +
-      '<div><label for="dr-hab">Habilidades (vírgula)</label><input id="dr-hab" placeholder="Ex.: EF06MA08"></div></div>' +
+      '<div class="card"><h3>Novo registro estruturado no diário</h3>' +
+      '<p class="muted">Preencha apenas o que efetivamente ocorreu em aula. Campos deixados vazios permanecem vazios, sem geração automática.</p>' +
+      '<div class="row">' +
+        '<div><label for="dr-data">Data</label><input id="dr-data" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+        '<div><label for="dr-turma">Turma</label><select id="dr-turma">' + d.turmas.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.nome) + '</option>').join('') + '</select></div>' +
+        '<div><label for="dr-ano-escolar">Ano escolar</label><input id="dr-ano-escolar" value="' + esc((S.form && S.form.level) || '') + '" placeholder="Ex.: 6º ano EF"></div>' +
+        '<div><label for="dr-comp">Componente curricular</label><input id="dr-comp" value="' + esc((S.form && S.form.discipline) || d.area || '') + '" placeholder="Ex.: Matemática"></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-tipo">Tipo</label><select id="dr-tipo"><option value="aula">Aula</option><option value="retomada">Retomada</option><option value="avaliacao">Avaliação</option><option value="projeto">Projeto</option></select></div>' +
+        '<div><label for="dr-unidade">Unidade ou planejamento relacionado</label><input id="dr-unidade" value="' + esc(unidadeSug) + '" placeholder="Ex.: Unidade 1 - Frações"></div>' +
+        '<div><label for="dr-hab">Habilidades BNCC (vírgula)</label><input id="dr-hab" placeholder="Ex.: EF06MA08"></div>' +
+        '<div><label for="dr-obj">Objetivos trabalhados (vírgula)</label><input id="dr-obj" placeholder="Ex.: OBJ-004, OBJ-005"></div>' +
+      '</div>' +
       '<label for="dr-tema">Tema da aula</label><input id="dr-tema" placeholder="Ex.: Frações equivalentes na reta numérica">' +
-      '<label for="dr-resumo">Resumo / evidência</label><textarea id="dr-resumo" rows="2"></textarea>' +
-      '<label for="dr-refl">Reflexão docente (opcional)</label><textarea id="dr-refl" rows="2"></textarea>' +
+      '<div class="row">' +
+        '<div><label for="dr-atividades">Atividades realizadas</label><textarea id="dr-atividades" rows="2" placeholder="Descreva as atividades efetivamente conduzidas"></textarea></div>' +
+        '<div><label for="dr-evidencias">Evidências de aprendizagem</label><textarea id="dr-evidencias" rows="2" placeholder="Registre produções, resoluções ou falas observadas"></textarea></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-dificuldades">Dificuldades observadas</label><textarea id="dr-dificuldades" rows="2" placeholder="Opcional"></textarea></div>' +
+        '<div><label for="dr-intervencoes">Intervenções pedagógicas</label><textarea id="dr-intervencoes" rows="2" placeholder="Opcional"></textarea></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-encaminhamentos">Encaminhamentos</label><input id="dr-encaminhamentos" placeholder="Próximos passos ou retomadas"></div>' +
+        '<div><label for="dr-materiais">Materiais utilizados</label><input id="dr-materiais" value="' + esc(matSug) + '" placeholder="Ex.: Apostila Unidade 1, slides"></div>' +
+      '</div>' +
+      '<label for="dr-mrd-plan">Referências MRD planejadas (contexto do planejamento, não registradas como uso efetivo)</label><input id="dr-mrd-plan" value="' + esc(mrdSug) + '" readonly placeholder="Nenhuma referência selecionada no planejamento">' +
+      '<div class="row"><div><label for="dr-mrd-refs">Referências MRD efetivamente utilizadas em aula</label><input id="dr-mrd-refs" value="" placeholder="Preencha apenas as referências realmente utilizadas"></div>' +
+      (mrdSug ? '<div class="btns" style="align-items:flex-end"><button class="b ghost sm" type="button" data-a="diariousarplanejadas">Confirmar uso das referências planejadas</button></div>' : '<div></div>') + '</div>' +
+      '<label for="dr-refl">Observações reflexivas (opcional)</label><textarea id="dr-refl" rows="2"></textarea>' +
       '<div class="btns"><button class="b gold" data-a="adddiario">+ Adicionar ao diário</button></div></div>' +
+      (d.entradas.length ? '<div class="card"><h3>Registros gravados (' + d.entradas.length + ')</h3>' + d.entradas.slice().reverse().slice(0, 10).map((en) => '<div class="list-item" style="display:block;padding:8px;margin:6px 0"><b>' + esc(en.data) + ' · ' + esc(en.tema) + '</b> <span class="pill">' + esc(en.tipo) + '</span>' + (en.unidade_relacionada ? ' <span class="muted">(' + esc(en.unidade_relacionada) + ')</span>' : '') + (en.resumo ? '<br><span class="muted">' + esc(en.resumo) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
       (htmlPort ? '<div class="card"><h3>Prévia do Portfólio Docente (A4)</h3><iframe title="Prévia do portfólio" style="width:100%;height:72vh;border:0;border-radius:10px;background:#eef1f6" srcdoc="' + esc(htmlPort) + '"></iframe></div>' : '');
   }
 
@@ -1634,27 +1973,34 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
 
 
   function saveMotionMaterial(openSlides) {
-    const m=S.motion, project=m.project;
-    if(!project || !window.MathLabMotion){toast('Valide um projeto Motion Lab antes de salvar.',true);return;}
-    const selected=motionSelectedMrd();
-    const section=selected?selected.sec:null;
-    /* A referência MRD selecionada entra pelo adaptador: fica em
-       meta.mrdReferences (proveniência) e o normalize a mapeia para
-       references[], que é onde HTML/PPTX leem. Sem identificadores internos
-       na referência legível. */
-    const mrdReferences=selected?[{
-      exportSchema:'mathlab.biblioteca-export/1',
-      workId:selected.obra.id,
-      title:selected.obra.titulo,
-      bibliographicReference:selected.obra.referencia||null,
-      year:selected.obra.anoPublicacao??null,
-      publisher:selected.obra.editora||null,
-      sectionTitle:section?section.titulo:null,
-      pages:section?{start:section.paginaInicio??null,end:section.paginaFim??null}:null,
-      declaredSkills:section&&Array.isArray(section.habilidadesBncc)?section.habilidadesBncc.slice():[],
-      note:'Metadados de referência importados pelo professor. Não equivalem a validação curricular automática.'
-    }]:[];
-    const result=window.MathLabMotion.toMaterial(project,{mrdReferences});
+    const m = S.motion, project = m.project;
+    if (!project || !window.MathLabMotion) { toast('Valide um projeto Motion Lab antes de salvar.', true); return; }
+    const svc = mrdSvc();
+    const globalRefs = svc ? svc.getSelectedReferences() : [];
+    const selected = motionSelectedMrd();
+    const section = selected ? selected.sec : null;
+    const directRef = selected ? [{
+      exportSchema: 'mathlab.biblioteca-export/1',
+      workId: selected.obra.id,
+      title: selected.obra.titulo,
+      bibliographicReference: selected.obra.referencia || null,
+      year: selected.obra.anoPublicacao ?? null,
+      publisher: selected.obra.editora || null,
+      sectionTitle: section ? section.titulo : null,
+      pages: section ? { start: section.paginaInicio ?? null, end: section.paginaFim ?? null } : null,
+      declaredSkills: section && Array.isArray(section.habilidadesBncc) ? section.habilidadesBncc.slice() : [],
+      note: 'Metadados de referência importados pelo professor. Não equivalem a validação curricular automática.'
+    }] : [];
+    const mergedRefs = [];
+    const seenKeys = new Set();
+    [...directRef, ...globalRefs].forEach((r) => {
+      const k = (r.workId || '') + '::' + (r.sectionTitle || '');
+      if (seenKeys.has(k)) return;
+      seenKeys.add(k);
+      mergedRefs.push(r);
+    });
+    const mrdReferences = mergedRefs;
+    const result = window.MathLabMotion.toMaterial(project, { mrdReferences });
     if(!result.ok){toast(result.error||'Não foi possível converter o projeto em material.',true);return;}
     const material=result.material;
     material.meta=material.meta||{};
@@ -1719,15 +2065,91 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
     bimcopy: async () => {
       const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
-      const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
-      toast((await copy(txt)) ? 'Pedido copiado. Cole na IA e anexe os PDFs.' : 'Não consegui copiar automaticamente.', false);
+      const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, mrdReferencias: x.mrdReferencias, cruzamentoMrd: x.cruzamentoMrd, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
+      toast((await copy(txt)) ? 'Pedido copiado com objetivos, referências MRD e evidências.' : 'Não consegui copiar automaticamente.', false);
     },
     bimvalidar: () => {
       const x = bimContexto(), p = x.P.parsePlano(x.b.resp);
       if (!p.ok) { x.b.res = { erro: p.error }; render(); return; }
       const maxAulas = x.P.limiteAulas(x.objetivos, x.b.maxAulas);
       const minutosPorAula = x.P.duracaoAula(x.b.min);
-      x.b.res = Object.assign({ plano: p.data }, x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas, minutosPorAula })); bimPersist(); render();
+      const val = x.P.validarPlano(p.data, { objetivos: x.objetivos, fontes: x.fontes, maxAulas, minutosPorAula });
+      x.b.res = Object.assign({ plano: p.data }, val);
+      x.b.editorial = x.b.editorial ? x.P.editarPlanoEditorial(x.b.editorial, p.data, 'Nova conferência do plano') : x.P.criarEstadoEditorialPlano(p.data);
+      bimPersist(); render();
+    },
+    bimaprovar: () => {
+      const x = bimContexto();
+      if (!x.b.res || !x.b.res.ok || !x.b.res.plano) { toast('Confira um plano válido antes de aprovar.', true); return; }
+      const r = x.P.aprovarPlanoEditorial(x.b.editorial, Object.assign({}, x.contextoAtual, {
+        plano: x.b.res.plano,
+        aprovadoPor: x.b.aprovPor,
+        observacao: x.b.motivoRev,
+        validacao: x.b.res,
+        cruzamentoMrd: x.cruzamentoMrd
+      }));
+      if (!r.ok) { toast(r.error, true); return; }
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano aprovado por ' + r.estado.aprovadoPor + '. Portão editorial liberado para a fila de produção.', false);
+    },
+    bimdevolver: () => {
+      const x = bimContexto();
+      const r = x.P.devolverOuRejeitarPlano(x.b.editorial, { status: 'em_revisao', revisadoPor: x.b.aprovPor, motivo: x.b.motivoRev });
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano devolvido para revisão.', false);
+    },
+    bimrejeitar: () => {
+      const x = bimContexto();
+      const r = x.P.devolverOuRejeitarPlano(x.b.editorial, { status: 'rejeitado', revisadoPor: x.b.aprovPor, motivo: x.b.motivoRev });
+      x.b.editorial = r.estado; bimPersist(); render();
+      toast('Plano rejeitado na conferência docente.', true);
+    },
+    bimgerarfila: () => {
+      const x = bimContexto();
+      const isolabVinculos = window.MathLabIsoLab && typeof window.MathLabIsoLab.vinculosAprovados === 'function' ? window.MathLabIsoLab.vinculosAprovados() : [];
+      const r = x.P.gerarFilaProducao(x.b.editorial, {
+        contextoAtual: x.contextoAtual,
+        incluirVideoCurto: Boolean(window.MathLabVideo),
+        motionDisponivel: Boolean(window.MathLabMotion),
+        isolabVinculos
+      });
+      if (!r.ok) {
+        if (x.b.editorial && x.b.editorial.status === 'aprovado') {
+          x.b.editorial = x.P.invalidarAprovacaoPorContexto(x.b.editorial, r.error);
+          bimPersist();
+          render();
+        }
+        toast(r.error, true);
+        return;
+      }
+      x.b.fila = r.fila; bimPersist(); render();
+      toast('Fila de produção gerada: ' + r.fila.totalPedidos + ' pedido(s) organizado(s) por unidade.', false);
+    },
+    bimdlrastreio: () => {
+      const x = bimContexto();
+      const exp = x.P.exportarFilaProducaoJson(x.b.fila);
+      if (!exp) { toast('Nenhuma fila de produção gerada.', true); return; }
+      const blob = new Blob([JSON.stringify(exp, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'mathlab-fila-rastreabilidade-ano' + x.b.ano + '-b' + x.b.bimestre + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    bimabrirpedido: (el) => {
+      const x = bimContexto(), ped = x.b.fila && x.b.fila.pedidos ? x.b.fila.pedidos.find((p) => p.id === el.dataset.id) : null;
+      if (!ped) return;
+      if (ped.tipoMaterial === 'slides' || ped.tipoMaterial === 'apresentacao_unidade' || ped.tipoMaterial === 'video_curto') {
+        S.tab = ped.tipoMaterial === 'video_curto' ? 'apresentacao' : 'apresentacao';
+        render();
+        toast('Pedido ' + ped.id + ' (' + ped.tipoRotulo + ') aberto para produção.', false);
+        return;
+      }
+      S.form.discipline = 'Matemática';
+      S.form.currAno = String(x.b.ano);
+      S.form.currBim = String(x.b.bimestre);
+      S.form.topic = ped.unidade;
+      S.form.currObjIds = (ped.objetivosCurriculares || []).slice();
+      saveFormDraft(); S.tab = 'criar'; render();
+      toast('Pedido ' + ped.id + ' carregado na tela Criar com objetivos e referências preservados.', false);
     },
     downloadcurriculum: () => {
       const data = window.MathLabCurriculumData;
@@ -1999,7 +2421,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       lib.domains = (lib.domains || []).filter((x) => x.id !== r.pack.id); lib.domains.unshift(r.pack); S.form.domainId = r.pack.id; S.form.domainResp = ''; persist();
       toast('Pacote "' + r.pack.nome + '" importado e em uso.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), false); render();
     },
-    copyplanreq: async () => { toast((await copy(C.buildBlueprintRequest(S.form))) ? 'Pedido de plano copiado. Cole no seu Gem.' : 'Não consegui copiar automaticamente.', false); },
+    copyplanreq: async () => {
+      const ctx = planoMrdContexto();
+      toast((await copy(C.buildBlueprintRequest(Object.assign({}, S.form, ctx)))) ? 'Pedido de plano copiado (com referências MRD). Cole no seu Gem.' : 'Não consegui copiar automaticamente.', false);
+    },
     importplan: () => {
       const r = C.importBlueprint(S.form.planoResp); if (!r.ok) { toast(r.error, true); return; }
       lib.plans = lib.plans || []; lib.plans.unshift(r.blueprint); S.planId = r.blueprint.id; S.form.planoResp = ''; persist();
@@ -2007,17 +2432,23 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     approveplan: () => {
       const bp = curPlan(); if (!bp) return;
-      const r = C.approveBlueprint(bp, S.form.planoQuem); if (!r.ok) { toast(r.error, true); return; }
-      Object.assign(bp, r.blueprint); persist(); toast('Plano aprovado.', false); render();
+      const ctx = planoMrdContexto();
+      const r = C.approveBlueprint(bp, S.form.planoQuem, null, ctx); if (!r.ok) { toast(r.error, true); return; }
+      Object.assign(bp, r.blueprint); persist(); toast('Plano aprovado com snapshot MRD.', false); render();
     },
     copyunitreq: async () => {
-      const bp = curPlan(); const r = C.buildUnitRequest(bp); if (!r.ok) { toast(r.error, true); return; }
+      const bp = curPlan(); const r = C.buildUnitRequest(bp, planoMrdContexto()); if (!r.ok) { toast(r.error, true); return; }
       toast((await copy(r.texto)) ? 'Pedido da unidade ' + r.unitId + ' copiado.' : 'Não consegui copiar automaticamente.', false);
     },
     applyunit: () => {
-      const bp = curPlan(); const r = C.applyUnit(bp, S.form.unidadeResp); if (!r.ok) { toast(r.error, true); return; }
+      const bp = curPlan(); const r = C.applyUnit(bp, S.form.unidadeResp, planoMrdContexto()); if (!r.ok) { toast(r.error, true); return; }
       Object.assign(bp, r.blueprint); S.form.unidadeResp = ''; persist();
       toast('Unidade ' + r.unitId + ' aplicada (' + r.added + ' blocos).' + (r.completo ? ' Plano completo.' : '') + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), false); render();
+    },
+    dlplanrast: () => {
+      const bp = curPlan(); if (!bp || !C.exportarRastreabilidadeBlueprint) return;
+      const exp = C.exportarRastreabilidadeBlueprint(bp);
+      if (exp) dl('rastreabilidade-plano-' + (bp.id || 'unidades') + '.json', 'application/json', JSON.stringify(exp, null, 2));
     },
     openplanmat: () => {
       const bp = curPlan(); if (!bp || !bp.material) return;
@@ -2105,7 +2536,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
       const structured = hasStructuredCurriculum(S.form.discipline);
       if (!m.author && S.form.author) m.author = S.form.author;
-      m.poster = Object.assign({}, m.poster, { showCharacter: S.form.personagem === 'sim' });
+      m.poster = Object.assign({}, m.poster, {
+        showCharacter: S.form.personagem === 'sim',
+        interiorStyle: (m.poster && m.poster.interiorStyle) || S.form.interiorStyle || 'editorial'
+      });
       m.meta = Object.assign({}, m.meta, {
         estilo: S.form.estilo || 'equilibrado',
         inclusivo: true,
@@ -2125,7 +2559,12 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     scaffold: () => {
       if (!S.form.topic.trim()) { toast('Preencha ao menos o tema.', true); return; }
-      const m = C.scaffold(S.form); const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
+      const m = C.scaffold(S.form);
+      m.poster = Object.assign({}, m.poster, {
+        showCharacter: S.form.personagem === 'sim',
+        interiorStyle: S.form.interiorStyle || 'editorial'
+      });
+      const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
       const rec = addMaterial(p, m, 'Esqueleto offline'); openMat(p.id, rec.id);
     },
     demo: () => { let p = lib.projects.find((x) => x.name === 'Exemplos'); if (!p) { p = newProject('Exemplos', 'Matemática', '7º ano'); } const rec = addMaterial(p, C.demo(), 'Exemplo carregado'); openMat(p.id, rec.id); },
@@ -2181,7 +2620,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rminfoart: () => { S.draft.poster.infographicArt = ''; S.draft.poster.infographicArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
-    setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
+    setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.form.interiorStyle = el.dataset.v; saveFormDraft(); S.dirty = true; scheduleAutosave(); render(); },
     dlbook: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
     printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
     dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
@@ -2218,6 +2657,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     dlmd: () => { dl(slug(S.draft.title) + '.md', 'text/markdown', C.toMarkdown(S.draft)); markExported('markdown'); render(); },
     dljson: () => { dl(slug(S.draft.title) + '.json', 'application/json', JSON.stringify(C.normalize(S.draft), null, 2)); markExported('json'); render(); },
     dlsvg: (el) => { const b = S.draft.blocks[+el.dataset.i]; dl(slug(b.title) + '.svg', 'image/svg+xml', C.sanitizeSvg(b.svg)); },
+    novodiario: () => { S.diario = criarDiarioVazio(); saveDiario(); render(); toast('Diário estruturado iniciado sem registros fictícios.'); },
     demodiario: () => { S.diario = demoDiario(); saveDiario(); render(); toast('Exemplo de diário carregado.'); },
     importdiario: (el) => {
       const f = el.files[0]; if (!f) return;
@@ -2227,13 +2667,54 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       }; rd.readAsText(f);
     },
     dldiario: () => S.diario && dl('diario-' + (S.diario.ano_letivo || '2026') + '.json', 'application/json', JSON.stringify(S.diario, null, 2)),
+    diariousarplanejadas: () => {
+      const planEl = $('#dr-mrd-plan'), refsEl = $('#dr-mrd-refs');
+      if (planEl && refsEl && planEl.value.trim()) {
+        refsEl.value = planEl.value.trim();
+        toast('Referências planejadas copiadas para uso efetivo. Ajuste se necessário antes de gravar.', false);
+      }
+    },
     adddiario: () => {
       if (!S.diario) return;
-      const tema = $('#dr-tema').value.trim(); if (!tema) { toast('Informe o tema da aula.', true); return; }
-      const habs = $('#dr-hab').value.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+      const tema = $('#dr-tema') ? $('#dr-tema').value.trim() : ''; if (!tema) { toast('Informe o tema da aula.', true); return; }
+      const splitList = (sel) => {
+        const el = $(sel);
+        return el && el.value ? el.value.split(/[,;]+/).map((s) => s.trim()).filter(Boolean) : [];
+      };
+      const val = (sel) => { const el = $(sel); return el ? String(el.value || '').trim() : ''; };
+      const habs = splitList('#dr-hab');
       habs.forEach((h) => { if (!S.diario.habilidades.some((x) => x.codigo === h)) S.diario.habilidades.push({ codigo: h, descricao: 'Habilidade ' + h, verificado: false }); });
-      S.diario.entradas.push({ id: C.uid('e'), data: $('#dr-data').value || new Date().toISOString().slice(0, 10), turma_id: $('#dr-turma').value, tipo: $('#dr-tipo').value, tema, habilidades: habs, resumo: $('#dr-resumo').value.trim(), reflexao: $('#dr-refl').value.trim(), destaque: !!$('#dr-resumo').value.trim() });
-      saveDiario(); render(); toast('Registro adicionado ao diário.');
+      const atividades = val('#dr-atividades');
+      const evidencias = val('#dr-evidencias');
+      const reflexao = val('#dr-refl');
+      const mrdPlanejadas = splitList('#dr-mrd-plan');
+      const mrdUtilizadas = splitList('#dr-mrd-refs');
+      const entrada = {
+        id: C.uid('e'),
+        data: val('#dr-data') || new Date().toISOString().slice(0, 10),
+        turma_id: val('#dr-turma') || (S.diario.turmas[0] && S.diario.turmas[0].id) || 'turma-1',
+        ano_escolar: val('#dr-ano-escolar'),
+        componente_curricular: val('#dr-comp'),
+        unidade_relacionada: val('#dr-unidade'),
+        objetivos_trabalhados: splitList('#dr-obj'),
+        tipo: val('#dr-tipo') || 'aula',
+        tema,
+        habilidades: habs,
+        atividades_realizadas: atividades,
+        evidencias_aprendizagem: evidencias,
+        dificuldades_observadas: val('#dr-dificuldades'),
+        intervencoes_pedagogicas: val('#dr-intervencoes'),
+        encaminhamentos: val('#dr-encaminhamentos'),
+        materiais_utilizados: splitList('#dr-materiais'),
+        referencias_mrd_planejadas: mrdPlanejadas,
+        referencias_mrd_utilizadas: mrdUtilizadas,
+        referencias_mrd: mrdUtilizadas,
+        resumo: [atividades, evidencias].filter(Boolean).join(' | '),
+        reflexao,
+        destaque: Boolean(atividades || evidencias)
+      };
+      S.diario.entradas.push(entrada);
+      saveDiario(); render(); toast('Registro estruturado adicionado ao diário.');
     },
     dlportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) dl('portfolio-docente.html', 'text/html', P.montarHtml(S.diario, portCfg(S.diario))); },
     printportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) printHTML(P.montarHtml(S.diario, portCfg(S.diario))); },
@@ -2254,6 +2735,39 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       rd.readAsText(f);
     },
     limparportcfg: () => { S.portCfg = null; S.portPerfil = 'escolar'; savePort(); render(); },
+    mrdverify: async () => {
+      const svc = mrdSvc();
+      if (!svc) return;
+      const r = await svc.verifyIntegrity();
+      toast(r.ok ? 'Integridade da Biblioteca MRD confirmada (' + r.computedHash + ').' : ('Falha na integridade da MRD: ' + r.error), !r.ok);
+    },
+    mrdclear: async () => {
+      const svc = mrdSvc();
+      if (!svc) return;
+      await svc.clearLibrary();
+      S.motion.mrdWork = ''; S.motion.mrdSection = '';
+      saveMotionState(); render();
+      toast('Dados locais da Biblioteca MRD removidos deste navegador.', false);
+    },
+    mrdclearSel: async () => {
+      const svc = mrdSvc();
+      if (!svc) return;
+      const r = await svc.clearSelections();
+      if (!r.ok) { render(); toast(r.error || 'Falha ao limpar seleções.', true); return; }
+      S.motion.mrdWork = ''; S.motion.mrdSection = '';
+      saveMotionState(); render();
+      toast('Seleções da Biblioteca MRD limpas.', false);
+    },
+    mrdvolfilter: (el) => { S.mrdVol = el.dataset.v || ''; render(); },
+    mrdselwork: async (el) => {
+      const svc = mrdSvc();
+      if (!svc) return;
+      const id = el.dataset.id;
+      const has = svc.getSelections().some((s) => s.workId === id && !s.sectionTitle);
+      const r = has ? await svc.removeSelection(id, null) : await svc.selectReference(id, null);
+      if (!r.ok) toast(r.error || 'Falha ao persistir seleção no IndexedDB.', true);
+      render();
+    },
   };
 
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.type === 'checkbox' || el.type === 'file') return; if (A[el.dataset.a]) A[el.dataset.a](el, e); });
@@ -2264,17 +2778,47 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (el.dataset.motion === 'mrdWork') S.motion.mrdSection = '';
       saveMotionState(); if (el.dataset.motion === 'mrdWork') render(); return;
     }
+    if (el.dataset.a === 'bimpedstatus') {
+      const b = bimLoad();
+      const P = window.MathLabPlanejamento;
+      if (P && b.fila) {
+        const up = P.atualizarEstadoPedido(b.fila, el.dataset.id, el.value);
+        if (up.ok) { b.fila = up.fila; bimPersist(); render(); }
+      }
+      return;
+    }
+    if (el.dataset.a === 'mrdtogglesec') {
+      const svc = mrdSvc();
+      if (svc) {
+        const r = el.checked ? await svc.selectReference(el.dataset.id, el.dataset.sec) : await svc.removeSelection(el.dataset.id, el.dataset.sec);
+        if (!r.ok) toast(r.error || 'Falha ao persistir seleção no IndexedDB.', true);
+        render();
+      }
+      return;
+    }
+    if (el.dataset.a === 'mrdconfirmvol') {
+      const svc = mrdSvc();
+      if (svc) {
+        const r = await svc.confirmarVolumeObra(el.dataset.id, el.value || null);
+        if (!r.ok) toast(r.error || 'Falha ao persistir confirmação de volume.', true);
+        else toast(el.value ? ('Volume confirmado pelo professor: ' + el.value) : 'Classificação automática restaurada.', false);
+        render();
+      }
+      return;
+    }
     if (el.dataset.a === 'mrdfile' && el.files && el.files[0]) {
-      const file=el.files[0];
-      if(file.size>5*1024*1024){toast('Arquivo MRD acima do limite de 5 MB.',true);el.value='';return;}
+      const file = el.files[0];
+      if (file.size > 5 * 1024 * 1024) { toast('Arquivo MRD acima do limite de 5 MB.', true); el.value = ''; return; }
       try {
-        const data=JSON.parse(await file.text());
-        const check=window.MathLabMRD ? window.MathLabMRD.validateExport(data) : {ok:false,error:'Validador MRD indisponível.'};
-        if(!check.ok)throw new Error(check.error);
-        S.motion.mrdCatalog=data;S.motion.mrdWork='';S.motion.mrdSection='';saveMotionState();render();
-        toast('Exportação MRD importada: '+data.obras.length+' obras. Somente metadados autorizados foram aceitos.',false);
-      } catch(err) { toast('Exportação MRD rejeitada: '+err.message,true); }
-      el.value=''; return;
+        const data = JSON.parse(await file.text());
+        const svc = mrdSvc();
+        if (!svc) throw new Error('Serviço MRD indisponível.');
+        const res = await svc.importExport(data);
+        if (!res.ok) { render(); throw new Error(res.error); }
+        S.motion.mrdWork = ''; S.motion.mrdSection = ''; saveMotionState(); render();
+        toast('Exportação MRD importada: ' + res.status.worksCount + ' obras. Somente metadados autorizados foram aceitos.', false);
+      } catch (err) { render(); toast('Exportação MRD rejeitada: ' + err.message, true); }
+      el.value = ''; return;
     }
     if (el.id !== 'rv-audio' || !el.files || !el.files[0]) return;
     const f = el.files[0]; const rv = S.apres.rv;
@@ -2303,8 +2847,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       S.form.sections = C.PROFILE_SECTIONS[el.value].slice();
       render(); return;
     }
-    if (el.dataset.form === 'type' || el.dataset.form === 'stageOverride') {
+    if (el.dataset.form === 'type' || el.dataset.form === 'stageOverride' || el.dataset.form === 'currAno' || el.dataset.form === 'currBim') {
       S.form[el.dataset.form] = el.value;
+      saveFormDraft();
       render(); return;
     }
     if (el.dataset.f === 'poster.showCharacter' || el.dataset.f === 'poster.characterPose' || el.dataset.f === 'poster.profAleDiscipline') {
@@ -2330,6 +2875,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (el.dataset.libsearch) {
       const pos = el.selectionStart; S.libQuery = el.value; render();
       const inp2 = $('#libSearch'); if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }
+      return;
+    }
+    if (el.dataset.a === 'mrdsearch') {
+      const pos = el.selectionStart; S.mrdQuery = el.value; render();
+      const inp2 = $('#mrd-search'); if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }
       return;
     }
     if (el.dataset.pu) {
@@ -2521,5 +3071,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   /* CSS do KaTeX embutido (slides em blob:, srcdoc e arquivo baixado não enxergam href relativo) */
   if (typeof C.prepararKatexCss === 'function') C.prepararKatexCss().catch(() => {});
   render();
-  window.__mathlab = { S, lib: () => lib, A, render, AI_STATES, deriveAiState, exportFormatLabel, exportBadgeText, markExported, printHTML, exportPdf, saveAutosaveNow, readPendingAutosave, clearAutosave, storageUsageInfo };
+  if (mrdSvc()) {
+    mrdSvc().hydrate().then(() => { render(); }).catch(() => {});
+  }
+  window.__mathlab = { S, lib: () => lib, mrd: () => mrdSvc(), A, render, AI_STATES, deriveAiState, exportFormatLabel, exportBadgeText, markExported, printHTML, exportPdf, saveAutosaveNow, readPendingAutosave, clearAutosave, storageUsageInfo };
 })();

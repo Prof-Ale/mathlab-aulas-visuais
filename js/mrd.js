@@ -1,40 +1,1089 @@
-/* Validador de fronteira para a exportação privada da Biblioteca MRD.
-   Aceita somente mathlab.biblioteca-export/1 e campos de metadados permitidos. */
-(function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory();
-  else root.MathLabMRD=factory();
-})(typeof self!=='undefined'?self:this,function(){
+/* Serviço global da Biblioteca MRD e validador de fronteira.
+   Aceita somente mathlab.biblioteca-export/1 e campos de metadados permitidos.
+   Política de persistência:
+   - IndexedDB: armazenamento principal do catálogo completo, seleções, confirmações de volume e hash.
+   - localStorage: apenas cache mínimo de metadados para hidratação inicial (nunca duplica o catálogo quando IndexedDB está ativo). */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MathLabMRD = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const SCHEMA='mathlab.biblioteca-export/1';
-  const TOP=new Set(['schema','geradoEm','versaoCatalogo','aviso','obras']);
-  const WORK=new Set(['id','referencia','titulo','subtitulo','editora','anoPublicacao','anoEscolar','etapa','tipoMaterial','colecao','nivelAnalise','secoes','limites']);
-  const SECTION=new Set(['titulo','paginaInicio','paginaFim','habilidadesBncc','bimestre','eixo','topicos','grupo','anoEscolar']);
-  const FORBIDDEN=/^(driveId|drive_id|localizacaoDrive|localizacao_drive|observacoes|caminhoDrive|caminho_drive|pdf|pdfBase64|textoIntegral|conteudoIntegral)$/i;
-  const fail=error=>({ok:false,error});
-  function validateExport(data){
-    if(!data||typeof data!=='object'||Array.isArray(data)||data.schema!==SCHEMA||!Array.isArray(data.obras))return fail('Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.');
-    if(Object.keys(data).some(k=>!TOP.has(k)))return fail('O arquivo contém campos não autorizados no nível principal.');
-    const serialized=JSON.stringify(data);
-    if(/drive\.google\.com|ID Drive\s+[A-Za-z0-9_-]{20,}|(^|[^A-Za-z0-9_-])[A-Za-z0-9_-]{28,}($|[^A-Za-z0-9_-])/i.test(serialized))return fail('O arquivo contém identificador ou endereço interno do Google Drive.');
-    for(const obra of data.obras){
-      if(!obra||typeof obra!=='object'||Array.isArray(obra)||Object.keys(obra).some(k=>!WORK.has(k)||FORBIDDEN.test(k)))return fail('Uma obra contém campos não autorizados ou dados internos.');
-      if(typeof obra.id!=='string'||typeof obra.titulo!=='string'||!Array.isArray(obra.secoes)||!Array.isArray(obra.limites))return fail('Uma obra não atende à estrutura mínima do export.');
-      if(obra.limites.some(x=>typeof x!=='string'))return fail('Os limites de uma obra devem ser textos curtos.');
-      for(const sec of obra.secoes){
-        if(!sec||typeof sec!=='object'||Array.isArray(sec)||Object.keys(sec).some(k=>!SECTION.has(k)||FORBIDDEN.test(k)))return fail('Uma seção contém campos não autorizados.');
-        if(typeof sec.titulo!=='string'||(sec.habilidadesBncc!=null&&(!Array.isArray(sec.habilidadesBncc)||sec.habilidadesBncc.some(x=>typeof x!=='string'))))return fail('Uma seção possui título ou habilidades em formato inválido.');
-        if(sec.topicos!=null&&(!Array.isArray(sec.topicos)||sec.topicos.some(x=>typeof x!=='string')))return fail('Os tópicos de uma seção devem ser textos.');
-        if(sec.paginaInicio!=null&&!Number.isFinite(sec.paginaInicio))return fail('Página inicial inválida.');
-        if(sec.paginaFim!=null&&!Number.isFinite(sec.paginaFim))return fail('Página final inválida.');
+
+  const SCHEMA = 'mathlab.biblioteca-export/1';
+  const STORAGE_KEY = 'mathlab.mrd.global.v1';
+  const CACHE_META_SCHEMA = 'mathlab.mrd.cache-meta/1';
+  const RECORD_VERSION = 2;
+  const IDB_NAME = 'mathlab_mrd_db';
+  const IDB_STORE = 'mrd_store';
+  const IDB_KEY = 'biblioteca_global_v1';
+
+  const TOP = new Set(['schema', 'geradoEm', 'versaoCatalogo', 'aviso', 'obras']);
+  const WORK = new Set([
+    'id', 'referencia', 'titulo', 'subtitulo', 'editora', 'anoPublicacao',
+    'anoEscolar', 'etapa', 'tipoMaterial', 'colecao', 'nivelAnalise', 'secoes', 'limites'
+  ]);
+  const SECTION = new Set([
+    'titulo', 'paginaInicio', 'paginaFim', 'habilidadesBncc', 'bimestre',
+    'eixo', 'topicos', 'grupo', 'anoEscolar'
+  ]);
+  const FORBIDDEN = /^(driveId|drive_id|localizacaoDrive|localizacao_drive|observacoes|caminhoDrive|caminho_drive|caminhoInterno|urlInterna|arquivoLocal|pdf|pdfUrl|pdfBase64|textoIntegral|conteudoIntegral|fullText|textoCompleto)$/i;
+
+  const RE_DRIVE_OR_URL = /drive\.google\.com|docs\.google\.com|onedrive\.live\.com|sharepoint\.com|ID Drive\s+[A-Za-z0-9_-]{20,}|(^|[^A-Za-z0-9_-])[A-Za-z0-9_-]{28,}($|[^A-Za-z0-9_-])/i;
+  const RE_INTERNAL_PATH = /(^|[\s"'`(])([A-Za-z]:\\|\\\\[A-Za-z0-9_.-]+\\|\/Users\/|\/home\/|\/var\/|\/etc\/|file:\/\/\/)/i;
+  const RE_PRIVATE_URL = /https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)/i;
+  const RE_EMBEDDED_PDF = /data:application\/pdf|%PDF-1\.|;base64,[A-Za-z0-9+/]{40,}/i;
+
+  const VOLUME_SPECS = [
+    { volume: 1, rotulo: 'Volume 1', pistas: ['sistema de numeracao', 'operacoes fundamentais', 'multiplos e divisores', 'volume 1', 'vol 1', 'vol. 1'] },
+    { volume: 2, rotulo: 'Volume 2', pistas: ['conceito de fracao', 'numeros fracionarios', 'poligonos', 'triangulos e quadrilateros', 'volume 2', 'vol 2', 'vol. 2'] },
+    { volume: 3, rotulo: 'Volume 3', pistas: ['numero racional', 'numeros decimais', 'porcentagem', 'volume 3', 'vol 3', 'vol. 3'] },
+    { volume: 4, rotulo: 'Volume 4', pistas: ['figuras geometricas espaciais', 'tempo, massa e capacidade', 'area e volume', 'volume 4', 'vol 4', 'vol. 4'] }
+  ];
+
+  const ESTADOS_VOLUME = Object.freeze({
+    confirmado_professor: 'Volume confirmado pelo professor',
+    declarado_metadados: 'Volume declarado nos metadados',
+    inferido_conteudo: 'Volume inferido por conteúdo (requer confirmação)',
+    sem_evidencia_suficiente: 'Volume sem evidência suficiente',
+    ausente: 'Volume ausente'
+  });
+
+  const fail = (error) => ({ ok: false, error });
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const normText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+  /* Serialização canônica determinística: ordena chaves de objetos mantendo a ordem dos arrays */
+  function canonicalValue(val) {
+    if (Array.isArray(val)) return val.map(canonicalValue);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val).sort()) {
+        if (val[k] !== undefined) out[k] = canonicalValue(val[k]);
+      }
+      return out;
+    }
+    return val;
+  }
+
+  function canonicalStringify(data) {
+    return JSON.stringify(canonicalValue(data));
+  }
+
+  function containsForbiddenPayload(val) {
+    if (typeof val === 'string') {
+      if (RE_DRIVE_OR_URL.test(val)) return 'O arquivo contém identificador ou endereço interno do Google Drive.';
+      if (RE_INTERNAL_PATH.test(val)) return 'O arquivo contém caminho interno de sistema de arquivos.';
+      if (RE_PRIVATE_URL.test(val)) return 'O arquivo contém URL privada ou endereço local não autorizado.';
+      if (RE_EMBEDDED_PDF.test(val)) return 'O arquivo contém payload PDF ou conteúdo binário embutido não autorizado.';
+      return null;
+    }
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        const err = containsForbiddenPayload(item);
+        if (err) return err;
+      }
+      return null;
+    }
+    if (val && typeof val === 'object') {
+      for (const k of Object.keys(val)) {
+        if (FORBIDDEN.test(k)) return 'O arquivo contém campo interno proibido (' + k + ').';
+        const err = containsForbiddenPayload(val[k]);
+        if (err) return err;
       }
     }
-    return {ok:true,data};
+    return null;
   }
-  function findReference(data,workId,sectionTitle){
-    const check=validateExport(data);if(!check.ok)return null;
-    const obra=data.obras.find(x=>x.id===workId);if(!obra)return null;
-    const sec=sectionTitle?obra.secoes.find(x=>x.titulo===sectionTitle):null;
-    return {obra,sec:sec||null};
+
+  function validateExport(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.schema !== SCHEMA || !Array.isArray(data.obras)) {
+      return fail('Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.');
+    }
+    if (Object.keys(data).some((k) => !TOP.has(k))) {
+      return fail('O arquivo contém campos não autorizados no nível principal.');
+    }
+    const payloadErr = containsForbiddenPayload(data);
+    if (payloadErr) return fail(payloadErr);
+
+    for (const obra of data.obras) {
+      if (!obra || typeof obra !== 'object' || Array.isArray(obra) || Object.keys(obra).some((k) => !WORK.has(k) || FORBIDDEN.test(k))) {
+        return fail('Uma obra contém campos não autorizados ou dados internos.');
+      }
+      if (typeof obra.id !== 'string' || !obra.id.trim() || typeof obra.titulo !== 'string' || !obra.titulo.trim() || !Array.isArray(obra.secoes) || !Array.isArray(obra.limites)) {
+        return fail('Uma obra não atende à estrutura mínima do export.');
+      }
+      if (obra.limites.some((x) => typeof x !== 'string')) {
+        return fail('Os limites de uma obra devem ser textos curtos.');
+      }
+      for (const sec of obra.secoes) {
+        if (!sec || typeof sec !== 'object' || Array.isArray(sec) || Object.keys(sec).some((k) => !SECTION.has(k) || FORBIDDEN.test(k))) {
+          return fail('Uma seção contém campos não autorizados.');
+        }
+        if (typeof sec.titulo !== 'string' || !sec.titulo.trim() || (sec.habilidadesBncc != null && (!Array.isArray(sec.habilidadesBncc) || sec.habilidadesBncc.some((x) => typeof x !== 'string')))) {
+          return fail('Uma seção possui título ou habilidades em formato inválido.');
+        }
+        if (sec.topicos != null && (!Array.isArray(sec.topicos) || sec.topicos.some((x) => typeof x !== 'string'))) {
+          return fail('Os tópicos de uma seção devem ser textos.');
+        }
+        if (sec.paginaInicio != null && !Number.isFinite(sec.paginaInicio)) {
+          return fail('Página inicial inválida.');
+        }
+        if (sec.paginaFim != null && !Number.isFinite(sec.paginaFim)) {
+          return fail('Página final inválida.');
+        }
+      }
+    }
+    return { ok: true, data };
   }
-  return Object.freeze({SCHEMA,validateExport,findReference});
+
+  function findReference(data, workId, sectionTitle) {
+    const check = validateExport(data);
+    if (!check.ok) return null;
+    const obra = data.obras.find((x) => x.id === workId);
+    if (!obra) return null;
+    const sec = sectionTitle ? obra.secoes.find((x) => x.titulo === sectionTitle) : null;
+    return { obra, sec: sec || null };
+  }
+
+  /* Fingerprint síncrono não criptográfico (FNV-1a 64 bits) usado apenas como contingência sem garantia criptográfica */
+  function syncFingerprint(text) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    const str = String(text || '');
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= ch + (i & 255);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return 'fnv-' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function parseHashInfo(hashStr) {
+    const raw = String(hashStr || '').trim();
+    if (/^sha256-[0-9a-f]{64}$/i.test(raw)) {
+      return { value: raw, algorithm: 'SHA-256', isCryptographic: true };
+    }
+    if (/^fnv-[0-9a-f]{16}$/i.test(raw)) {
+      return { value: raw, algorithm: 'FNV-1a-64 (contingencia nao criptografica)', isCryptographic: false };
+    }
+    return { value: raw || null, algorithm: raw ? 'Desconhecido' : 'Ausente', isCryptographic: false };
+  }
+
+  async function computeExportHashDetailed(data, opts) {
+    const o = opts || {};
+    const canonical = canonicalStringify(data);
+    if (!o.forceFallback) {
+      try {
+        if (typeof require === 'function' && typeof window === 'undefined') {
+          const nodeCrypto = require('node:crypto');
+          const value = 'sha256-' + nodeCrypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
+          return { value, algorithm: 'SHA-256', isCryptographic: true, warning: null };
+        }
+      } catch (_) { /* segue para WebCrypto ou contingência */ }
+      try {
+        if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+          const buf = new TextEncoder().encode(canonical);
+          const dig = await crypto.subtle.digest('SHA-256', buf);
+          const hex = Array.from(new Uint8Array(dig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          return { value: 'sha256-' + hex, algorithm: 'SHA-256', isCryptographic: true, warning: null };
+        }
+      } catch (_) { /* segue para contingência */ }
+    }
+    return {
+      value: syncFingerprint(canonical),
+      algorithm: 'FNV-1a-64 (contingencia nao criptografica)',
+      isCryptographic: false,
+      warning: 'WebCrypto SHA-256 indisponivel neste ambiente; fingerprint FNV-1a-64 nao possui garantia criptografica.'
+    };
+  }
+
+  async function computeExportHash(data, opts) {
+    const detailed = await computeExportHashDetailed(data, opts);
+    return detailed.value;
+  }
+
+  function parseVolumeLabel(vol) {
+    const m = /\bvol(?:ume)?\.?\s*([1-4])\b/i.exec(String(vol || ''));
+    return m ? Number(m[1]) : null;
+  }
+
+  /* Classificador unificado de volume para detecção e filtro.
+     Distingue volume confirmado pelo professor, declarado em metadados, inferido por conteúdo, sem evidência suficiente e ausente. */
+  function classificarVolumeObra(obra, confirmacoesProfessor) {
+    if (!obra || typeof obra !== 'object') {
+      return {
+        volume: null,
+        volumeNumero: null,
+        estado: 'ausente',
+        estadoRotulo: ESTADOS_VOLUME.ausente,
+        confirmadoProfessor: false,
+        ordemInferida: false,
+        requerConfirmacaoProfessor: false,
+        conflitoMetadados: false,
+        volumesCandidatos: [],
+        motivo: 'Obra inválida ou sem metadados.'
+      };
+    }
+
+    const confMap = confirmacoesProfessor && typeof confirmacoesProfessor === 'object' ? confirmacoesProfessor : {};
+    const confNum = parseVolumeLabel(confMap[obra.id]);
+
+    const hayMeta = [obra.titulo, obra.subtitulo, obra.colecao].filter(Boolean).join(' ');
+    const mMeta = /\bvol(?:ume)?\.?\s*([1-4])\b/i.exec(hayMeta);
+    const metaNum = mMeta ? Number(mMeta[1]) : null;
+
+    const secText = normText((Array.isArray(obra.secoes) ? obra.secoes : []).map((s) => [s.titulo, ...(Array.isArray(s.topicos) ? s.topicos : [])].join(' ')).join(' '));
+    const candidatosSecao = [];
+    if (secText) {
+      for (const esp of VOLUME_SPECS) {
+        if (esp.pistas.some((p) => secText.includes(p))) {
+          candidatosSecao.push(esp.volume);
+        }
+      }
+    }
+
+    if (confNum) {
+      const conflitoComMeta = Boolean(metaNum && metaNum !== confNum);
+      return {
+        volume: 'Volume ' + confNum,
+        volumeNumero: confNum,
+        estado: 'confirmado_professor',
+        estadoRotulo: ESTADOS_VOLUME.confirmado_professor,
+        confirmadoProfessor: true,
+        ordemInferida: false,
+        requerConfirmacaoProfessor: false,
+        conflitoMetadados: conflitoComMeta,
+        volumesCandidatos: Array.from(new Set([confNum, ...candidatosSecao])),
+        motivo: conflitoComMeta
+          ? ('Confirmado pelo professor como Volume ' + confNum + ' (metadado editorial citava Volume ' + metaNum + ').')
+          : ('Confirmado explicitamente pelo professor como Volume ' + confNum + '.')
+      };
+    }
+
+    if (metaNum) {
+      const outrosSecao = candidatosSecao.filter((n) => n !== metaNum);
+      const conflito = outrosSecao.length > 0;
+      return {
+        volume: 'Volume ' + metaNum,
+        volumeNumero: metaNum,
+        estado: 'declarado_metadados',
+        estadoRotulo: ESTADOS_VOLUME.declarado_metadados,
+        confirmadoProfessor: false,
+        ordemInferida: false,
+        requerConfirmacaoProfessor: conflito,
+        conflitoMetadados: conflito,
+        volumesCandidatos: Array.from(new Set([metaNum, ...candidatosSecao])),
+        motivo: conflito
+          ? ('Metadados declaram Volume ' + metaNum + ', mas o conteúdo das seções apresenta pistas de Volume ' + outrosSecao.join(', ') + '. Requer confirmação do professor.')
+          : ('Volume ' + metaNum + ' declarado nos metadados bibliográficos.')
+      };
+    }
+
+    if (candidatosSecao.length === 1) {
+      const vNum = candidatosSecao[0];
+      return {
+        volume: 'Volume ' + vNum,
+        volumeNumero: vNum,
+        estado: 'inferido_conteudo',
+        estadoRotulo: ESTADOS_VOLUME.inferido_conteudo,
+        confirmadoProfessor: false,
+        ordemInferida: true,
+        requerConfirmacaoProfessor: true,
+        conflitoMetadados: false,
+        volumesCandidatos: [vNum],
+        motivo: 'Volume inferido exclusivamente pelo conteúdo das seções (hipótese não confirmada editorialmente).'
+      };
+    }
+
+    if (candidatosSecao.length > 1) {
+      return {
+        volume: null,
+        volumeNumero: null,
+        estado: 'sem_evidencia_suficiente',
+        estadoRotulo: ESTADOS_VOLUME.sem_evidencia_suficiente,
+        confirmadoProfessor: false,
+        ordemInferida: true,
+        requerConfirmacaoProfessor: true,
+        conflitoMetadados: true,
+        volumesCandidatos: candidatosSecao.slice(),
+        motivo: 'Múltiplas hipóteses de volume encontradas nas seções (' + candidatosSecao.map((n) => 'Volume ' + n).join(', ') + '). Requer confirmação do professor.'
+      };
+    }
+
+    const temSecoes = Array.isArray(obra.secoes) && obra.secoes.length > 0;
+    return {
+      volume: null,
+      volumeNumero: null,
+      estado: temSecoes ? 'sem_evidencia_suficiente' : 'ausente',
+      estadoRotulo: temSecoes ? ESTADOS_VOLUME.sem_evidencia_suficiente : ESTADOS_VOLUME.ausente,
+      confirmadoProfessor: false,
+      ordemInferida: false,
+      requerConfirmacaoProfessor: false,
+      conflitoMetadados: false,
+      volumesCandidatos: [],
+      motivo: temSecoes
+        ? 'Metadados e seções não apresentam evidência suficiente para identificar o volume.'
+        : 'Volume ausente nos metadados e sem seções declaradas.'
+    };
+  }
+
+  function isObra6Ano(obra) {
+    if (!obra || typeof obra !== 'object') return false;
+    const txt = [
+      obra.anoEscolar,
+      obra.titulo,
+      obra.subtitulo,
+      obra.colecao,
+      ...(Array.isArray(obra.secoes) ? obra.secoes.map((s) => s.anoEscolar) : [])
+    ].filter(Boolean).join(' ').toLowerCase();
+    return /6\s*[ºo°]?\s*ano/.test(txt);
+  }
+
+  /* Detecção sobre o acervo importado para os 4 volumes do 6º ano usando o mesmo classificador do filtro */
+  function detectarVolumes6Ano(obras, confirmacoesProfessor) {
+    const lista = Array.isArray(obras) ? obras : [];
+    const sexto = lista.filter(isObra6Ano);
+    const encontrados = [];
+    const ausentes = [];
+
+    for (const esp of VOLUME_SPECS) {
+      const candidatos = [];
+      for (const o of sexto) {
+        const cls = classificarVolumeObra(o, confirmacoesProfessor);
+        if (cls.volumeNumero === esp.volume || cls.volumesCandidatos.includes(esp.volume)) {
+          candidatos.push({
+            id: o.id,
+            titulo: o.titulo,
+            secoesCount: (o.secoes || []).length,
+            estadoVolume: cls.estado,
+            estadoRotulo: cls.estadoRotulo,
+            confirmadoProfessor: cls.confirmadoProfessor,
+            ordemInferida: cls.ordemInferida,
+            conflitoMetadados: cls.conflitoMetadados,
+            requerConfirmacaoProfessor: cls.requerConfirmacaoProfessor,
+            motivo: cls.motivo
+          });
+        }
+      }
+      if (candidatos.length) {
+        const todosConfirmados = candidatos.every((c) => c.confirmadoProfessor) && !candidatos.some((c) => c.conflitoMetadados);
+        encontrados.push({
+          volume: esp.volume,
+          rotulo: esp.rotulo,
+          ordemInferida: !todosConfirmados || candidatos.some((c) => c.ordemInferida),
+          requerConfirmacaoProfessor: !todosConfirmados || candidatos.some((c) => c.requerConfirmacaoProfessor),
+          obras: candidatos
+        });
+      } else {
+        ausentes.push({
+          volume: esp.volume,
+          rotulo: esp.rotulo,
+          motivo: 'Nenhum metadado correspondente encontrado no export importado para este volume.'
+        });
+      }
+    }
+
+    return {
+      totalObras6Ano: sexto.length,
+      encontrados,
+      ausentes,
+      completo: ausentes.length === 0,
+      notaEpistemologica: 'A identificação dos quatro volumes é filtrada exclusivamente sobre o export importado. Classificações inferidas por conteúdo não substituem confirmação editorial do professor.'
+    };
+  }
+
+  function createIndexedDbBackend() {
+    if (typeof indexedDB === 'undefined') return null;
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('Falha ao abrir IndexedDB.'));
+        } catch (e) { reject(e); }
+      });
+    }
+    return {
+      mode: 'indexeddb',
+      async get() {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error || new Error('Falha ao ler IndexedDB.'));
+          });
+        } finally { db.close(); }
+      },
+      async set(val) {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            let reqError = null;
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const req = tx.objectStore(IDB_STORE).put(val, IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de gravação no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao gravar no IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação abortada no IndexedDB.'));
+          });
+        } finally { db.close(); }
+      },
+      async clear() {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            let reqError = null;
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const req = tx.objectStore(IDB_STORE).delete(IDB_KEY);
+            req.onerror = () => { reqError = req.error || new Error('Falha na requisição de limpeza no IndexedDB.'); };
+            tx.oncomplete = () => {
+              if (reqError) reject(reqError);
+              else resolve(true);
+            };
+            tx.onerror = () => reject(reqError || tx.error || new Error('Falha ao limpar IndexedDB.'));
+            tx.onabort = () => reject(reqError || tx.error || new Error('Transação de limpeza abortada no IndexedDB.'));
+          });
+        } finally { db.close(); }
+      }
+    };
+  }
+
+  function createLocalStorageBackend(customStorage) {
+    const ls = customStorage !== undefined ? customStorage : (typeof localStorage !== 'undefined' ? localStorage : null);
+    return {
+      mode: 'localstorage',
+      available: Boolean(ls),
+      getSync() {
+        if (!ls) return null;
+        const raw = ls.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      },
+      setSync(val) {
+        if (!ls) return false;
+        ls.setItem(STORAGE_KEY, JSON.stringify(val));
+        return true;
+      },
+      clearSync() {
+        if (!ls) return false;
+        ls.removeItem(STORAGE_KEY);
+        return true;
+      }
+    };
+  }
+
+  function selectionKey(workId, sectionTitle) {
+    return String(workId || '') + '::' + String(sectionTitle || '');
+  }
+
+  function toPublicReference(obra, sec, confirmacoesProfessor) {
+    const cls = classificarVolumeObra(obra, confirmacoesProfessor);
+    return {
+      exportSchema: SCHEMA,
+      workId: obra.id,
+      title: obra.titulo,
+      bibliographicReference: obra.referencia || null,
+      year: obra.anoPublicacao ?? null,
+      publisher: obra.editora || null,
+      anoEscolar: obra.anoEscolar || null,
+      tipoMaterial: obra.tipoMaterial || null,
+      nivelAnalise: obra.nivelAnalise || null,
+      volume: cls.volume || null,
+      volumeEstado: cls.estado,
+      volumeConfirmado: cls.confirmadoProfessor,
+      sectionTitle: sec ? sec.titulo : null,
+      pages: sec ? { start: sec.paginaInicio ?? null, end: sec.paginaFim ?? null } : null,
+      bimestreDeclarado: sec && sec.bimestre != null ? sec.bimestre : null,
+      declaredSkills: sec && Array.isArray(sec.habilidadesBncc) ? sec.habilidadesBncc.slice() : [],
+      note: 'Metadados de referência importados pela Biblioteca MRD. Não equivalem a validação curricular automática.'
+    };
+  }
+
+  function buildMinimalCacheMeta(snapshot) {
+    const works = snapshot.catalog && Array.isArray(snapshot.catalog.obras) ? snapshot.catalog.obras : [];
+    const sectionsCount = works.reduce((acc, o) => acc + (Array.isArray(o.secoes) ? o.secoes.length : 0), 0);
+    return {
+      cacheSchema: CACHE_META_SCHEMA,
+      recordVersion: RECORD_VERSION,
+      storageMode: snapshot.storageMode || 'indexeddb',
+      version: snapshot.version || null,
+      geradoEm: snapshot.catalog ? (snapshot.catalog.geradoEm || null) : null,
+      versaoCatalogo: snapshot.catalog ? (snapshot.catalog.versaoCatalogo || null) : null,
+      hash: snapshot.hash || null,
+      hashAlgorithm: snapshot.hashAlgorithm || parseHashInfo(snapshot.hash).algorithm,
+      isCryptographicHash: Boolean(snapshot.isCryptographicHash),
+      importedAt: snapshot.importedAt || null,
+      worksCount: works.length,
+      sectionsCount,
+      selections: clone(snapshot.selections || []),
+      volumeConfirmations: clone(snapshot.volumeConfirmations || {})
+    };
+  }
+
+  function isNewerRecord(a, b) {
+    const tA = a && a.importedAt ? Date.parse(a.importedAt) : 0;
+    const tB = b && b.importedAt ? Date.parse(b.importedAt) : 0;
+    const vA = Number(a && a.recordVersion) || 1;
+    const vB = Number(b && b.recordVersion) || 1;
+    if (vA !== vB) return vA > vB;
+    return tA > tB;
+  }
+
+  function createMrdService(options) {
+    const opts = options || {};
+    const lsBackend = createLocalStorageBackend(opts.storage);
+    const idbBackend = opts.indexedDbBackend !== undefined
+      ? opts.indexedDbBackend
+      : (opts.disableIndexedDb ? null : createIndexedDbBackend());
+
+    let state = {
+      catalog: null,
+      hash: null,
+      hashAlgorithm: null,
+      isCryptographicHash: false,
+      hashWarning: null,
+      version: null,
+      importedAt: null,
+      selections: [],
+      volumeConfirmations: {},
+      recordVersion: RECORD_VERSION,
+      storageMode: idbBackend ? 'indexeddb' : 'localstorage-fallback',
+      lastError: null,
+      persistenceError: null,
+      cacheMeta: null
+    };
+
+    function sanitizeSelections(catalog, sels) {
+      if (!catalog || !Array.isArray(catalog.obras) || !Array.isArray(sels)) return [];
+      const valid = [];
+      const seen = new Set();
+      for (const s of sels) {
+        if (!s || typeof s.workId !== 'string') continue;
+        const found = findReference(catalog, s.workId, s.sectionTitle || null);
+        if (!found) continue;
+        if (s.sectionTitle && !found.sec) continue;
+        const key = selectionKey(s.workId, s.sectionTitle || '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        valid.push({ workId: s.workId, sectionTitle: s.sectionTitle || null, selectedAt: s.selectedAt || new Date().toISOString() });
+      }
+      return valid;
+    }
+
+    function sanitizeConfirmations(catalog, confs) {
+      if (!catalog || !Array.isArray(catalog.obras) || !confs || typeof confs !== 'object') return {};
+      const ids = new Set(catalog.obras.map((o) => o.id));
+      const out = {};
+      for (const [k, v] of Object.entries(confs)) {
+        const num = parseVolumeLabel(v);
+        if (ids.has(k) && num) out[k] = 'Volume ' + num;
+      }
+      return out;
+    }
+
+    function restoreFromRecord(rec) {
+      if (!rec || typeof rec !== 'object' || !rec.catalog) return { ok: false, error: 'Registro vazio.' };
+      const check = validateExport(rec.catalog);
+      if (!check.ok) return { ok: false, error: check.error };
+      const hashInfo = parseHashInfo(rec.hash);
+      state = {
+        catalog: clone(rec.catalog),
+        hash: rec.hash || null,
+        hashAlgorithm: rec.hashAlgorithm || hashInfo.algorithm,
+        isCryptographicHash: rec.isCryptographicHash !== undefined ? Boolean(rec.isCryptographicHash) : hashInfo.isCryptographic,
+        hashWarning: (!rec.hash || !hashInfo.isCryptographic)
+          ? 'Hash ausente ou nao criptografico no registro restaurado; execute verificacao de integridade.'
+          : null,
+        version: rec.version || rec.catalog.versaoCatalogo || rec.catalog.geradoEm || 'não informada',
+        importedAt: rec.importedAt || null,
+        selections: sanitizeSelections(rec.catalog, rec.selections),
+        volumeConfirmations: sanitizeConfirmations(rec.catalog, rec.volumeConfirmations),
+        recordVersion: Number(rec.recordVersion) || RECORD_VERSION,
+        storageMode: rec.storageMode || state.storageMode,
+        lastError: null,
+        persistenceError: null,
+        cacheMeta: null
+      };
+      return { ok: true };
+    }
+
+    function writeMinimalCache(snapshot) {
+      if (!lsBackend.available) return { ok: false, error: 'localStorage indisponível.' };
+      try {
+        const meta = buildMinimalCacheMeta(snapshot);
+        lsBackend.setSync(meta);
+        return { ok: true, meta };
+      } catch (e) {
+        return { ok: false, error: e && e.message ? e.message : 'Erro ao gravar cache mínimo no localStorage.' };
+      }
+    }
+
+    function writeFallbackRecord(snapshot) {
+      if (!lsBackend.available) return { ok: false, error: 'Nenhum armazenamento persistente disponível (IndexedDB e localStorage indisponíveis).' };
+      try {
+        lsBackend.setSync(Object.assign({}, snapshot, { storageMode: 'localstorage-fallback', recordVersion: RECORD_VERSION }));
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: e && e.message ? e.message : 'Erro ao gravar fallback no localStorage.' };
+      }
+    }
+
+    async function persistRecord(snapshot) {
+      if (idbBackend) {
+        try {
+          await idbBackend.set(snapshot);
+        } catch (e) {
+          const msg = 'Falha ao gravar biblioteca no armazenamento principal (IndexedDB): ' + (e && e.message ? e.message : String(e));
+          return { ok: false, error: msg };
+        }
+        const cacheRes = writeMinimalCache(snapshot);
+        return {
+          ok: true,
+          mode: 'indexeddb',
+          warning: cacheRes.ok ? null : ('Catálogo salvo no IndexedDB; cache mínimo indisponível: ' + cacheRes.error)
+        };
+      }
+      /* Somente quando IndexedDB não existe no ambiente (ex.: execução Node com storage injetado) */
+      const fb = writeFallbackRecord(snapshot);
+      if (!fb.ok) return { ok: false, error: fb.error };
+      return {
+        ok: true,
+        mode: 'localstorage-fallback',
+        warning: 'IndexedDB indisponível neste ambiente; catálogo mantido em fallback de armazenamento local.'
+      };
+    }
+
+    /* Hidratação inicial síncrona: lê metadados mínimos ou registro legado quando sem IndexedDB */
+    try {
+      const cached = lsBackend.getSync();
+      if (cached) {
+        if (cached.cacheSchema === CACHE_META_SCHEMA) {
+          state.cacheMeta = cached;
+        } else if (cached.catalog && !idbBackend) {
+          restoreFromRecord(cached);
+        } else if (cached.catalog && idbBackend) {
+          /* Registro legado v1 em localStorage com catálogo completo: aguarda hydrate() para migrar e limpar duplicação */
+          state.cacheMeta = buildMinimalCacheMeta(cached);
+        }
+      }
+    } catch (e) {
+      state.lastError = 'Falha ao ler cache local da biblioteca MRD: ' + (e && e.message ? e.message : String(e));
+    }
+
+    async function hydrate() {
+      let cached = null;
+      try {
+        cached = lsBackend.getSync();
+      } catch (e) {
+        state.lastError = 'Falha ao ler localStorage da MRD: ' + (e && e.message ? e.message : String(e));
+      }
+
+      if (idbBackend) {
+        try {
+          const idbRec = await idbBackend.get();
+          if (idbRec && idbRec.catalog) {
+            const res = restoreFromRecord(idbRec);
+            if (res.ok) {
+              state.storageMode = 'indexeddb';
+              let warning = null;
+              if (cached && cached.cacheSchema === CACHE_META_SCHEMA) {
+                if (cached.hash && idbRec.hash && cached.hash !== idbRec.hash && isNewerRecord(cached, idbRec)) {
+                  warning = 'Cache local tinha referência mais recente que o IndexedDB; prevaleceu o catálogo íntegro do IndexedDB.';
+                }
+              }
+              /* Atualiza ou migra cache mínimo para espelhar exatamente o IndexedDB (sem catálogo completo) */
+              writeMinimalCache({
+                catalog: state.catalog,
+                hash: state.hash,
+                hashAlgorithm: state.hashAlgorithm,
+                isCryptographicHash: state.isCryptographicHash,
+                version: state.version,
+                importedAt: state.importedAt,
+                selections: state.selections,
+                volumeConfirmations: state.volumeConfirmations,
+                storageMode: 'indexeddb'
+              });
+              if (warning) state.lastError = warning;
+              return getStatus();
+            }
+          } else if (cached && cached.catalog) {
+            /* Migração automática de registro legado v1 (catalog em localStorage) para IndexedDB */
+            const check = validateExport(cached.catalog);
+            if (check.ok) {
+              const migr = Object.assign({}, cached, { recordVersion: RECORD_VERSION, storageMode: 'indexeddb' });
+              try {
+                await idbBackend.set(migr);
+                restoreFromRecord(migr);
+                state.storageMode = 'indexeddb';
+                writeMinimalCache(migr);
+                return getStatus();
+              } catch (e) {
+                state.persistenceError = 'Falha ao migrar catálogo legado para IndexedDB: ' + (e && e.message ? e.message : String(e));
+                state.lastError = state.persistenceError;
+              }
+            }
+          }
+        } catch (e) {
+          state.persistenceError = 'Falha ao ler IndexedDB da MRD: ' + (e && e.message ? e.message : String(e));
+          state.lastError = state.persistenceError;
+        }
+      } else if (cached && cached.catalog) {
+        restoreFromRecord(cached);
+      }
+      return getStatus();
+    }
+
+    async function importExport(data, importOpts) {
+      const check = validateExport(data);
+      if (!check.ok) {
+        state.lastError = check.error;
+        return fail(check.error);
+      }
+      const snapshotData = clone(check.data);
+      const hashDet = await computeExportHashDetailed(snapshotData, importOpts);
+      const version = snapshotData.versaoCatalogo || snapshotData.geradoEm || 'não informada';
+      const importedAt = new Date().toISOString();
+      const selections = sanitizeSelections(snapshotData, state.selections);
+      const volumeConfirmations = sanitizeConfirmations(snapshotData, state.volumeConfirmations);
+      const snapshot = {
+        recordVersion: RECORD_VERSION,
+        catalog: snapshotData,
+        hash: hashDet.value,
+        hashAlgorithm: hashDet.algorithm,
+        isCryptographicHash: hashDet.isCryptographic,
+        version,
+        importedAt,
+        selections,
+        volumeConfirmations,
+        storageMode: idbBackend ? 'indexeddb' : 'localstorage-fallback'
+      };
+      const saved = await persistRecord(snapshot);
+      if (!saved.ok) {
+        state.persistenceError = saved.error;
+        state.lastError = saved.error;
+        return fail(saved.error);
+      }
+      const combinedWarning = [hashDet.warning, saved.warning].filter(Boolean).join(' ') || null;
+      state = {
+        catalog: snapshotData,
+        hash: hashDet.value,
+        hashAlgorithm: hashDet.algorithm,
+        isCryptographicHash: hashDet.isCryptographic,
+        hashWarning: hashDet.warning,
+        version,
+        importedAt,
+        selections,
+        volumeConfirmations,
+        recordVersion: RECORD_VERSION,
+        storageMode: saved.mode,
+        lastError: combinedWarning,
+        persistenceError: null,
+        cacheMeta: null
+      };
+      return { ok: true, status: getStatus(), warning: combinedWarning };
+    }
+
+    function getCatalog() {
+      return state.catalog ? clone(state.catalog) : null;
+    }
+
+    function getStatus() {
+      const works = state.catalog && Array.isArray(state.catalog.obras) ? state.catalog.obras : [];
+      const sectionsCount = works.reduce((acc, o) => acc + (Array.isArray(o.secoes) ? o.secoes.length : 0), 0);
+      return {
+        disponivel: Boolean(state.catalog),
+        version: state.version,
+        geradoEm: state.catalog ? (state.catalog.geradoEm || null) : null,
+        versaoCatalogo: state.catalog ? (state.catalog.versaoCatalogo || null) : null,
+        hash: state.hash,
+        hashAlgorithm: state.hashAlgorithm || parseHashInfo(state.hash).algorithm,
+        isCryptographicHash: Boolean(state.isCryptographicHash),
+        hashWarning: state.hashWarning,
+        importedAt: state.importedAt,
+        worksCount: works.length,
+        sectionsCount,
+        selectionsCount: state.selections.length,
+        volumeConfirmationsCount: Object.keys(state.volumeConfirmations || {}).length,
+        recordVersion: state.recordVersion,
+        storageMode: state.storageMode,
+        lastError: state.lastError,
+        persistenceError: state.persistenceError
+      };
+    }
+
+    async function verifyIntegrity(verifyOpts) {
+      if (!state.catalog) return { ok: false, error: 'Nenhuma biblioteca MRD importada.' };
+      const check = validateExport(state.catalog);
+      if (!check.ok) return { ok: false, error: check.error };
+      if (!state.hash) {
+        return {
+          ok: false,
+          expectedHash: null,
+          computedHash: null,
+          expectedAlgorithm: 'Ausente',
+          computedAlgorithm: null,
+          isCryptographic: false,
+          error: 'Hash esperado ausente no registro armazenado.'
+        };
+      }
+      const expectedInfo = parseHashInfo(state.hash);
+      const computed = await computeExportHashDetailed(state.catalog, verifyOpts);
+      if (state.hashAlgorithm && state.hashAlgorithm !== computed.algorithm) {
+        return {
+          ok: false,
+          expectedHash: state.hash,
+          computedHash: computed.value,
+          expectedAlgorithm: state.hashAlgorithm,
+          computedAlgorithm: computed.algorithm,
+          isCryptographic: computed.isCryptographic,
+          error: 'Algoritmo de integridade divergente: esperado ' + state.hashAlgorithm + ', calculado ' + computed.algorithm + '.'
+        };
+      }
+      if (expectedInfo.algorithm !== 'Desconhecido' && expectedInfo.algorithm !== computed.algorithm) {
+        return {
+          ok: false,
+          expectedHash: state.hash,
+          computedHash: computed.value,
+          expectedAlgorithm: expectedInfo.algorithm,
+          computedAlgorithm: computed.algorithm,
+          isCryptographic: computed.isCryptographic,
+          error: 'Algoritmo do hash armazenado diverge do algoritmo calculado.'
+        };
+      }
+      const match = computed.value === state.hash;
+      return {
+        ok: match,
+        expectedHash: state.hash,
+        computedHash: computed.value,
+        expectedAlgorithm: expectedInfo.algorithm,
+        computedAlgorithm: computed.algorithm,
+        isCryptographic: computed.isCryptographic,
+        warning: computed.warning,
+        error: match ? null : 'Divergência de hash detectada nos dados locais da MRD.'
+      };
+    }
+
+    function listWorks(filter) {
+      if (!state.catalog) return [];
+      const f = filter || {};
+      const q = normText(f.busca || '');
+      const targetVolNum = f.volume ? parseVolumeLabel(f.volume) : null;
+      return state.catalog.obras.filter((o) => {
+        if (f.anoEscolar && !String(o.anoEscolar || '').toLowerCase().includes(String(f.anoEscolar).toLowerCase())) return false;
+        if (f.volume) {
+          const cls = classificarVolumeObra(o, state.volumeConfirmations);
+          if (targetVolNum) {
+            if (cls.volumeNumero !== targetVolNum && !cls.volumesCandidatos.includes(targetVolNum)) return false;
+          } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) {
+            return false;
+          }
+        }
+        if (q) {
+          const text = normText([o.titulo, o.subtitulo, o.editora, o.colecao, o.id, ...(o.secoes || []).map((s) => s.titulo)].filter(Boolean).join(' '));
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      }).map((o) => {
+        const out = clone(o);
+        out._volumeClassificacao = classificarVolumeObra(o, state.volumeConfirmations);
+        return out;
+      });
+    }
+
+    async function persistCurrentState(nextSelections, nextConfirmations) {
+      if (!state.catalog) return { ok: false, persisted: false, error: 'Nenhuma biblioteca MRD importada.' };
+      const selsToSave = nextSelections !== undefined ? nextSelections : state.selections;
+      const confsToSave = nextConfirmations !== undefined ? nextConfirmations : state.volumeConfirmations;
+      const snapshot = {
+        recordVersion: RECORD_VERSION,
+        catalog: state.catalog,
+        hash: state.hash,
+        hashAlgorithm: state.hashAlgorithm,
+        isCryptographicHash: state.isCryptographicHash,
+        version: state.version,
+        importedAt: state.importedAt,
+        selections: selsToSave,
+        volumeConfirmations: confsToSave,
+        storageMode: state.storageMode
+      };
+      const saved = await persistRecord(snapshot);
+      if (!saved.ok) {
+        state.persistenceError = saved.error;
+        state.lastError = saved.error;
+        return { ok: false, persisted: false, error: saved.error };
+      }
+      state.selections = selsToSave;
+      state.volumeConfirmations = confsToSave;
+      state.storageMode = saved.mode;
+      state.persistenceError = null;
+      if (saved.warning) state.lastError = saved.warning;
+      else if (state.lastError && state.lastError.indexOf('IndexedDB') !== -1) state.lastError = null;
+      return { ok: true, persisted: true, mode: saved.mode, warning: saved.warning || null };
+    }
+
+    async function confirmarVolumeObra(workId, volumeLabelOrNull) {
+      if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
+      const obra = state.catalog.obras.find((x) => x.id === workId);
+      if (!obra) return fail('Obra não encontrada na biblioteca importada.');
+      const nextConfs = clone(state.volumeConfirmations || {});
+      if (!volumeLabelOrNull) {
+        delete nextConfs[workId];
+      } else {
+        const num = parseVolumeLabel(volumeLabelOrNull);
+        if (!num) return fail('Informe um volume válido (Volume 1 a Volume 4).');
+        nextConfs[workId] = 'Volume ' + num;
+      }
+      const pRes = await persistCurrentState(state.selections, nextConfs);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, classificacao: classificarVolumeObra(obra, state.volumeConfirmations) };
+      return { ok: true, persisted: true, classificacao: classificarVolumeObra(obra, state.volumeConfirmations), confirmations: clone(state.volumeConfirmations) };
+    }
+
+    function getVolumeConfirmations() {
+      return clone(state.volumeConfirmations || {});
+    }
+
+    async function selectReference(workId, sectionTitle) {
+      if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
+      const found = findReference(state.catalog, workId, sectionTitle || null);
+      if (!found) return fail('Obra não encontrada na biblioteca importada.');
+      if (sectionTitle && !found.sec) return fail('Seção não encontrada na obra selecionada.');
+      const key = selectionKey(workId, sectionTitle || '');
+      if (state.selections.some((s) => selectionKey(s.workId, s.sectionTitle || '') === key)) {
+        return { ok: true, persisted: true, selections: getSelections() };
+      }
+      const nextSels = [...state.selections, { workId, sectionTitle: sectionTitle || null, selectedAt: new Date().toISOString() }];
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
+    }
+
+    async function selectVolume(volumeFilter) {
+      const works = listWorks({ volume: volumeFilter });
+      if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
+      const nextSels = clone(state.selections);
+      const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));
+      for (const w of works) {
+        if (Array.isArray(w.secoes) && w.secoes.length) {
+          for (const sec of w.secoes) {
+            const key = selectionKey(w.id, sec.titulo);
+            if (!seen.has(key)) {
+              seen.add(key);
+              nextSels.push({ workId: w.id, sectionTitle: sec.titulo, selectedAt: new Date().toISOString() });
+            }
+          }
+        } else {
+          const key = selectionKey(w.id, '');
+          if (!seen.has(key)) {
+            seen.add(key);
+            nextSels.push({ workId: w.id, sectionTitle: null, selectedAt: new Date().toISOString() });
+          }
+        }
+      }
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
+    }
+
+    async function removeSelection(workId, sectionTitle) {
+      const key = selectionKey(workId, sectionTitle || '');
+      const nextSels = state.selections.filter((s) => selectionKey(s.workId, s.sectionTitle || '') !== key);
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
+    }
+
+    async function clearSelections() {
+      const pRes = await persistCurrentState([], state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: [] };
+    }
+
+    function getSelections() {
+      return clone(state.selections);
+    }
+
+    function getSelectedReferences() {
+      if (!state.catalog) return [];
+      const refs = [];
+      for (const s of state.selections) {
+        const found = findReference(state.catalog, s.workId, s.sectionTitle || null);
+        if (!found) continue;
+        refs.push(toPublicReference(found.obra, found.sec, state.volumeConfirmations));
+      }
+      return refs;
+    }
+
+    async function clearLibrary() {
+      let err = null;
+      if (idbBackend) {
+        try { await idbBackend.clear(); } catch (e) { err = e && e.message ? e.message : 'Erro ao limpar IndexedDB.'; }
+      }
+      try { lsBackend.clearSync(); } catch (e) { err = err || (e && e.message ? e.message : 'Erro ao limpar localStorage.'); }
+      state = {
+        catalog: null,
+        hash: null,
+        hashAlgorithm: null,
+        isCryptographicHash: false,
+        hashWarning: null,
+        version: null,
+        importedAt: null,
+        selections: [],
+        volumeConfirmations: {},
+        recordVersion: RECORD_VERSION,
+        storageMode: idbBackend ? 'indexeddb' : 'localstorage-fallback',
+        lastError: err,
+        persistenceError: err,
+        cacheMeta: null
+      };
+      return { ok: !err, error: err };
+    }
+
+    return Object.freeze({
+      hydrate,
+      importExport,
+      getCatalog,
+      getStatus,
+      verifyIntegrity,
+      listWorks,
+      confirmarVolumeObra,
+      getVolumeConfirmations,
+      selectReference,
+      selectVolume,
+      removeSelection,
+      clearSelections,
+      getSelections,
+      getSelectedReferences,
+      clearLibrary
+    });
+  }
+
+  const globalService = createMrdService();
+
+  return Object.freeze({
+    SCHEMA,
+    STORAGE_KEY,
+    CACHE_META_SCHEMA,
+    RECORD_VERSION,
+    ESTADOS_VOLUME,
+    canonicalStringify,
+    validateExport,
+    findReference,
+    parseHashInfo,
+    computeExportHash,
+    computeExportHashDetailed,
+    classificarVolumeObra,
+    detectarVolumes6Ano,
+    toPublicReference,
+    createMrdService,
+    service: globalService
+  });
 });
