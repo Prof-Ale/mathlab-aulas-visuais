@@ -2839,8 +2839,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       S.form.sections = C.PROFILE_SECTIONS[el.value].slice();
       render(); return;
     }
-    if (el.dataset.form === 'type' || el.dataset.form === 'stageOverride') {
+    if (el.dataset.form === 'type' || el.dataset.form === 'stageOverride' || el.dataset.form === 'currAno' || el.dataset.form === 'currBim') {
       S.form[el.dataset.form] = el.value;
+      saveFormDraft();
       render(); return;
     }
     if (el.dataset.f === 'poster.showCharacter' || el.dataset.f === 'poster.characterPose' || el.dataset.f === 'poster.profAleDiscipline') {
