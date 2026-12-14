@@ -16,6 +16,22 @@
   const IDB_NAME = 'mathlab_mrd_db';
   const IDB_STORE = 'mrd_store';
   const IDB_KEY = 'biblioteca_global_v1';
+  const IDB_HANDLE_DB = 'mathlab_mrd_handles_db';
+  const IDB_HANDLE_STORE = 'mrd_handles';
+  const IDB_HANDLE_KEY = 'linked_export_handle';
+  const DEFAULT_STALE_DAYS = 14;
+
+  const MRD_UI_STATES = Object.freeze({
+    nao_configurada: 'nao_configurada',
+    disponivel: 'disponivel',
+    desatualizada: 'desatualizada',
+    importacao_em_andamento: 'importacao_em_andamento',
+    importacao_concluida: 'importacao_concluida',
+    arquivo_invalido: 'arquivo_invalido',
+    versao_incompativel: 'versao_incompativel',
+    falha_conexao: 'falha_conexao',
+    atualizacao_disponivel: 'atualizacao_disponivel'
+  });
 
   const TOP = new Set(['schema', 'geradoEm', 'versaoCatalogo', 'aviso', 'obras']);
   const WORK = new Set([
@@ -48,9 +64,41 @@
     ausente: 'Volume ausente'
   });
 
-  const fail = (error) => ({ ok: false, error });
+  const fail = (error, extra) => Object.assign({ ok: false, error }, extra || {});
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const normText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+  function diagnoseImportData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { errorCode: 'arquivo_invalido', detectedType: 'invalid_root', error: 'O arquivo selecionado não possui estrutura válida de biblioteca.' };
+    }
+    if (data.schema === 'mathlab.motion/1' || data.contractVersion === '0.1.0' || (!data.obras && (Array.isArray(data.cenas) || Array.isArray(data.timeline) || data.motion))) {
+      return {
+        errorCode: 'arquivo_invalido',
+        detectedType: 'motion_lab',
+        error: 'Este arquivo é um projeto de animação do Motion Lab, e não da Biblioteca MRD. Abra a aba Motion Lab para importá-lo.'
+      };
+    }
+    if ((typeof data.schema === 'string' && data.schema.indexOf('mathlab.material/') === 0) || (!data.obras && Array.isArray(data.blocks) && typeof data.title === 'string')) {
+      return {
+        errorCode: 'arquivo_invalido',
+        detectedType: 'material',
+        error: 'Este arquivo é uma aula ou material do MathLab, e não a exportação da Biblioteca MRD. Use Importar Material na Biblioteca.'
+      };
+    }
+    if (typeof data.schema === 'string' && data.schema.indexOf('mathlab.biblioteca-export/') === 0 && data.schema !== SCHEMA) {
+      return {
+        errorCode: 'versao_incompativel',
+        detectedType: 'mrd_outdated_schema',
+        error: 'Versão incompatível da Biblioteca MRD (' + data.schema + '). Gere uma nova exportação atualizada pela MRD.'
+      };
+    }
+    return {
+      errorCode: 'arquivo_invalido',
+      detectedType: 'unknown',
+      error: 'Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.'
+    };
+  }
 
   /* Serialização canônica determinística: ordena chaves de objetos mantendo a ordem dos arrays */
   function canonicalValue(val) {
@@ -96,13 +144,14 @@
 
   function validateExport(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.schema !== SCHEMA || !Array.isArray(data.obras)) {
-      return fail('Arquivo incompatível. Esperado mathlab.biblioteca-export/1 com a lista obras.');
+      const diag = diagnoseImportData(data);
+      return fail(diag.error, { errorCode: diag.errorCode, detectedType: diag.detectedType });
     }
     if (Object.keys(data).some((k) => !TOP.has(k))) {
-      return fail('O arquivo contém campos não autorizados no nível principal.');
+      return fail('O arquivo contém campos não autorizados no nível principal.', { errorCode: 'arquivo_invalido', detectedType: 'forbidden_top_fields' });
     }
     const payloadErr = containsForbiddenPayload(data);
-    if (payloadErr) return fail(payloadErr);
+    if (payloadErr) return fail(payloadErr, { errorCode: 'arquivo_invalido', detectedType: 'forbidden_payload' });
 
     for (const obra of data.obras) {
       if (!obra || typeof obra !== 'object' || Array.isArray(obra) || Object.keys(obra).some((k) => !WORK.has(k) || FORBIDDEN.test(k))) {
@@ -458,6 +507,62 @@
     };
   }
 
+  function createHandleBackend() {
+    if (typeof indexedDB === 'undefined') return null;
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        try {
+          const req = indexedDB.open(IDB_HANDLE_DB, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_HANDLE_STORE)) db.createObjectStore(IDB_HANDLE_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('Falha ao abrir banco de vínculo de arquivo MRD.'));
+        } catch (e) { reject(e); }
+      });
+    }
+    return {
+      async get() {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_HANDLE_STORE, 'readonly');
+            const req = tx.objectStore(IDB_HANDLE_STORE).get(IDB_HANDLE_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error || new Error('Falha ao ler vínculo de arquivo MRD.'));
+          });
+        } finally { db.close(); }
+      },
+      async set(val) {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_HANDLE_STORE, 'readwrite');
+            const req = tx.objectStore(IDB_HANDLE_STORE).put(val, IDB_HANDLE_KEY);
+            req.onerror = () => reject(req.error || new Error('Falha ao salvar vínculo de arquivo MRD.'));
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error || new Error('Falha ao gravar vínculo de arquivo MRD.'));
+            tx.onabort = () => reject(tx.error || new Error('Transação abortada ao salvar vínculo de arquivo MRD.'));
+          });
+        } finally { db.close(); }
+      },
+      async clear() {
+        const db = await openDb();
+        try {
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_HANDLE_STORE, 'readwrite');
+            const req = tx.objectStore(IDB_HANDLE_STORE).delete(IDB_HANDLE_KEY);
+            req.onerror = () => reject(req.error || new Error('Falha ao limpar vínculo de arquivo MRD.'));
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => reject(tx.error || new Error('Falha ao remover vínculo de arquivo MRD.'));
+            tx.onabort = () => reject(tx.error || new Error('Transação abortada ao limpar vínculo MRD.'));
+          });
+        } finally { db.close(); }
+      }
+    };
+  }
+
   function createLocalStorageBackend(customStorage) {
     const ls = customStorage !== undefined ? customStorage : (typeof localStorage !== 'undefined' ? localStorage : null);
     return {
@@ -544,6 +649,12 @@
     const idbBackend = opts.indexedDbBackend !== undefined
       ? opts.indexedDbBackend
       : (opts.disableIndexedDb ? null : createIndexedDbBackend());
+    const handleBackend = opts.handleBackend !== undefined
+      ? opts.handleBackend
+      : (opts.disableIndexedDb ? null : createHandleBackend());
+    const staleDays = Number(opts.staleDays) > 0 ? Number(opts.staleDays) : DEFAULT_STALE_DAYS;
+    const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+    let memoryHandleRecord = null;
 
     let state = {
       catalog: null,
@@ -558,8 +669,13 @@
       recordVersion: RECORD_VERSION,
       storageMode: idbBackend ? 'indexeddb' : 'localstorage-fallback',
       lastError: null,
+      lastErrorCode: null,
+      detectedType: null,
       persistenceError: null,
-      cacheMeta: null
+      cacheMeta: null,
+      uiPhase: 'idle',
+      updateAvailable: false,
+      linkedFile: null
     };
 
     function sanitizeSelections(catalog, sels) {
@@ -610,8 +726,13 @@
         recordVersion: Number(rec.recordVersion) || RECORD_VERSION,
         storageMode: rec.storageMode || state.storageMode,
         lastError: null,
+        lastErrorCode: null,
+        detectedType: null,
         persistenceError: null,
-        cacheMeta: null
+        cacheMeta: null,
+        uiPhase: 'idle',
+        updateAvailable: false,
+        linkedFile: state.linkedFile
       };
       return { ok: true };
     }
@@ -679,6 +800,36 @@
       state.lastError = 'Falha ao ler cache local da biblioteca MRD: ' + (e && e.message ? e.message : String(e));
     }
 
+    /* Recupera o vínculo com o arquivo conectado. Deve rodar em TODOS os caminhos de hydrate(), inclusive quando o catálogo já veio do IndexedDB. */
+    async function recuperarVinculo() {
+      if (handleBackend) {
+        try {
+          const savedHandle = await handleBackend.get();
+          if (savedHandle && savedHandle.handle) {
+            let perm = 'prompt';
+            if (typeof savedHandle.handle.queryPermission === 'function') {
+              perm = await savedHandle.handle.queryPermission({ mode: 'read' });
+            }
+            state.linkedFile = {
+              fileName: savedHandle.fileName || (savedHandle.handle.name || 'mathlab-biblioteca-export.json'),
+              lastModified: savedHandle.lastModified || 0,
+              linkedAt: savedHandle.linkedAt || null,
+              permissionState: perm,
+              hasHandle: true
+            };
+            if (perm === 'granted' && typeof savedHandle.handle.getFile === 'function') {
+              try {
+                const file = await savedHandle.handle.getFile();
+                if (file && file.lastModified && savedHandle.lastModified && file.lastModified !== savedHandle.lastModified) {
+                  state.updateAvailable = true;
+                }
+              } catch (_) { /* mantém cache offline se arquivo local não estiver acessível no momento */ }
+            }
+          }
+        } catch (_) { /* falha não bloqueante ao ler vínculo de arquivo */ }
+      }
+    }
+
     async function hydrate() {
       let cached = null;
       try {
@@ -713,6 +864,7 @@
                 storageMode: 'indexeddb'
               });
               if (warning) state.lastError = warning;
+              await recuperarVinculo();
               return getStatus();
             }
           } else if (cached && cached.catalog) {
@@ -725,7 +877,8 @@
                 restoreFromRecord(migr);
                 state.storageMode = 'indexeddb';
                 writeMinimalCache(migr);
-                return getStatus();
+                await recuperarVinculo();
+              return getStatus();
               } catch (e) {
                 state.persistenceError = 'Falha ao migrar catálogo legado para IndexedDB: ' + (e && e.message ? e.message : String(e));
                 state.lastError = state.persistenceError;
@@ -739,19 +892,24 @@
       } else if (cached && cached.catalog) {
         restoreFromRecord(cached);
       }
+      await recuperarVinculo();
       return getStatus();
     }
 
     async function importExport(data, importOpts) {
+      state.uiPhase = 'importing';
       const check = validateExport(data);
       if (!check.ok) {
+        state.uiPhase = 'idle';
         state.lastError = check.error;
-        return fail(check.error);
+        state.lastErrorCode = check.errorCode || 'arquivo_invalido';
+        state.detectedType = check.detectedType || null;
+        return fail(check.error, { errorCode: state.lastErrorCode, detectedType: state.detectedType });
       }
       const snapshotData = clone(check.data);
       const hashDet = await computeExportHashDetailed(snapshotData, importOpts);
       const version = snapshotData.versaoCatalogo || snapshotData.geradoEm || 'não informada';
-      const importedAt = new Date().toISOString();
+      const importedAt = new Date(nowFn()).toISOString();
       const selections = sanitizeSelections(snapshotData, state.selections);
       const volumeConfirmations = sanitizeConfirmations(snapshotData, state.volumeConfirmations);
       const snapshot = {
@@ -768,9 +926,11 @@
       };
       const saved = await persistRecord(snapshot);
       if (!saved.ok) {
+        state.uiPhase = 'idle';
         state.persistenceError = saved.error;
         state.lastError = saved.error;
-        return fail(saved.error);
+        state.lastErrorCode = 'falha_conexao';
+        return fail(saved.error, { errorCode: 'falha_conexao' });
       }
       const combinedWarning = [hashDet.warning, saved.warning].filter(Boolean).join(' ') || null;
       state = {
@@ -786,10 +946,162 @@
         recordVersion: RECORD_VERSION,
         storageMode: saved.mode,
         lastError: combinedWarning,
+        lastErrorCode: null,
+        detectedType: null,
         persistenceError: null,
-        cacheMeta: null
+        cacheMeta: null,
+        uiPhase: 'just_imported',
+        updateAvailable: false,
+        linkedFile: state.linkedFile
       };
       return { ok: true, status: getStatus(), warning: combinedWarning };
+    }
+
+    async function importFromText(rawText, importOpts) {
+      state.uiPhase = 'importing';
+      let parsed;
+      try {
+        parsed = JSON.parse(String(rawText || ''));
+      } catch (_) {
+        state.uiPhase = 'idle';
+        state.lastErrorCode = 'arquivo_invalido';
+        state.detectedType = 'corrupted_json';
+        state.lastError = 'O arquivo selecionado está corrompido ou não pôde ser lido como uma exportação válida da Biblioteca MRD.';
+        return fail(state.lastError, { errorCode: 'arquivo_invalido', detectedType: 'corrupted_json' });
+      }
+      return importExport(parsed, importOpts);
+    }
+
+    function supportsFileSystemAccess() {
+      if (typeof opts.pickerFn === 'function') return true;
+      return typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+    }
+
+    async function connectWithPicker(importOpts) {
+      const picker = typeof opts.pickerFn === 'function'
+        ? opts.pickerFn
+        : (typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function' ? window.showOpenFilePicker.bind(window) : null);
+      if (!picker) {
+        return fail('A conexão direta ao arquivo não está disponível neste navegador. Use a seleção manual de arquivo.', { errorCode: 'picker_indisponivel' });
+      }
+      let handle;
+      try {
+        const picked = await picker({
+          multiple: false,
+          types: [{ description: 'Exportação da Biblioteca MRD (.json)', accept: { 'application/json': ['.json'] } }]
+        });
+        handle = Array.isArray(picked) ? picked[0] : picked;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return { ok: false, cancelled: true };
+        state.lastErrorCode = 'falha_conexao';
+        state.lastError = 'Não foi possível acessar o arquivo selecionado: ' + (e && e.message ? e.message : String(e));
+        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      }
+      if (!handle || typeof handle.getFile !== 'function') {
+        state.lastErrorCode = 'falha_conexao';
+        state.lastError = 'Nenhum arquivo válido foi selecionado.';
+        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      }
+      try {
+        state.uiPhase = 'importing';
+        const file = await handle.getFile();
+        if (file.size > 5 * 1024 * 1024) {
+          state.uiPhase = 'idle';
+          state.lastErrorCode = 'arquivo_invalido';
+          state.lastError = 'O arquivo excede o limite de 5 MB permitido para metadados da MRD.';
+          return fail(state.lastError, { errorCode: 'arquivo_invalido' });
+        }
+        const text = await file.text();
+        const res = await importFromText(text, importOpts);
+        if (!res.ok) return res;
+        const linkedMeta = {
+          fileName: file.name || handle.name || 'mathlab-biblioteca-export.json',
+          lastModified: file.lastModified || 0,
+          linkedAt: new Date(nowFn()).toISOString(),
+          permissionState: 'granted',
+          hasHandle: true
+        };
+        state.linkedFile = linkedMeta;
+        memoryHandleRecord = Object.assign({ handle }, linkedMeta);
+        if (handleBackend) {
+          try {
+            await handleBackend.set(memoryHandleRecord);
+          } catch (_) { /* ignora caso o ambiente não serialize FileSystemFileHandle */ }
+        }
+        return Object.assign({}, res, { linkedFile: clone(linkedMeta) });
+      } catch (e) {
+        state.uiPhase = 'idle';
+        state.lastErrorCode = 'falha_conexao';
+        state.lastError = 'Erro ao ler o arquivo conectado: ' + (e && e.message ? e.message : String(e));
+        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      }
+    }
+
+    async function reopenFromSavedHandle(runOpts) {
+      const rOpts = runOpts || {};
+      if (!handleBackend && !memoryHandleRecord) {
+        return fail('Vínculo persistente de arquivo indisponível neste ambiente.', { errorCode: 'handle_indisponivel' });
+      }
+      let saved = memoryHandleRecord;
+      if (!saved && handleBackend) {
+        try {
+          saved = await handleBackend.get();
+        } catch (e) {
+          state.lastErrorCode = 'falha_conexao';
+          state.lastError = 'Não foi possível consultar o vínculo salvo da biblioteca: ' + (e && e.message ? e.message : String(e));
+          return fail(state.lastError, { errorCode: 'falha_conexao' });
+        }
+      }
+      if (!saved || !saved.handle) {
+        return fail('Nenhum arquivo MRD conectado anteriormente.', { errorCode: 'handle_indisponivel' });
+      }
+      let perm = 'prompt';
+      if (typeof saved.handle.queryPermission === 'function') {
+        perm = await saved.handle.queryPermission({ mode: 'read' });
+      }
+      if (perm !== 'granted' && rOpts.requestPermission !== false && typeof saved.handle.requestPermission === 'function') {
+        perm = await saved.handle.requestPermission({ mode: 'read' });
+      }
+      state.linkedFile = {
+        fileName: saved.fileName || saved.handle.name || 'mathlab-biblioteca-export.json',
+        lastModified: saved.lastModified || 0,
+        linkedAt: saved.linkedAt || null,
+        permissionState: perm,
+        hasHandle: true
+      };
+      if (perm !== 'granted') {
+        state.lastErrorCode = 'falha_conexao';
+        state.lastError = 'A permissão de leitura do arquivo da MRD foi revogada pelo navegador. Clique em Conectar arquivo MRD ou use a seleção manual.';
+        return fail(state.lastError, { errorCode: 'permissao_revogada', permissionState: perm });
+      }
+      try {
+        const file = await saved.handle.getFile();
+        const changedByTime = Boolean(file.lastModified && saved.lastModified && file.lastModified !== saved.lastModified);
+        if (rOpts.checkOnly) {
+          if (changedByTime) state.updateAvailable = true;
+          return { ok: true, permissionState: perm, updateAvailable: state.updateAvailable, fileName: file.name };
+        }
+        const text = await file.text();
+        const res = await importFromText(text, rOpts.importOpts);
+        if (!res.ok) return res;
+        const updatedMeta = {
+          fileName: file.name || saved.fileName || 'mathlab-biblioteca-export.json',
+          lastModified: file.lastModified || 0,
+          linkedAt: new Date(nowFn()).toISOString(),
+          permissionState: 'granted',
+          hasHandle: true
+        };
+        state.linkedFile = updatedMeta;
+        state.updateAvailable = false;
+        try {
+          await handleBackend.set(Object.assign({ handle: saved.handle }, updatedMeta));
+        } catch (_) { /* ignora erro de persistência de handle */ }
+        return Object.assign({}, res, { permissionState: perm, updated: true });
+      } catch (e) {
+        state.lastErrorCode = 'falha_conexao';
+        state.lastError = 'Não foi possível ler o arquivo conectado (' + (e && e.message ? e.message : String(e)) + '). O cache offline anterior foi preservado.';
+        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      }
     }
 
     function getCatalog() {
@@ -1024,8 +1336,12 @@
 
     async function clearLibrary() {
       let err = null;
+      memoryHandleRecord = null;
       if (idbBackend) {
         try { await idbBackend.clear(); } catch (e) { err = e && e.message ? e.message : 'Erro ao limpar IndexedDB.'; }
+      }
+      if (handleBackend) {
+        try { await handleBackend.clear(); } catch (_) { /* não bloqueia limpeza principal */ }
       }
       try { lsBackend.clearSync(); } catch (e) { err = err || (e && e.message ? e.message : 'Erro ao limpar localStorage.'); }
       state = {
@@ -1041,15 +1357,145 @@
         recordVersion: RECORD_VERSION,
         storageMode: idbBackend ? 'indexeddb' : 'localstorage-fallback',
         lastError: err,
+        lastErrorCode: err ? 'falha_conexao' : null,
+        detectedType: null,
         persistenceError: err,
-        cacheMeta: null
+        cacheMeta: null,
+        uiPhase: 'idle',
+        updateAvailable: false,
+        linkedFile: null
       };
       return { ok: !err, error: err };
+    }
+
+    function isCatalogStale(checkOpts) {
+      if (!state.catalog) return false;
+      const limitDays = (checkOpts && Number(checkOpts.staleDays) > 0) ? Number(checkOpts.staleDays) : staleDays;
+      const refStr = state.catalog.geradoEm || state.importedAt;
+      if (!refStr) return false;
+      const refTime = Date.parse(refStr);
+      if (!Number.isFinite(refTime)) return false;
+      return (nowFn() - refTime) > (limitDays * 86400000);
+    }
+
+    function acknowledgeImported() {
+      if (state.uiPhase === 'just_imported') state.uiPhase = 'idle';
+    }
+
+    function getUiState(uiOpts) {
+      const st = getStatus();
+      const supportsPicker = supportsFileSystemAccess();
+      const stale = isCatalogStale(uiOpts);
+      if (state.uiPhase === 'importing') {
+        return {
+          state: MRD_UI_STATES.importacao_em_andamento,
+          title: 'Importação em andamento',
+          message: 'Validando a biblioteca MRD e salvando os metadados no navegador.',
+          actionLabel: null,
+          canUseOffline: st.disponivel,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (state.lastErrorCode === 'versao_incompativel') {
+        return {
+          state: MRD_UI_STATES.versao_incompativel,
+          title: 'Versão incompatível',
+          message: state.lastError || 'Esta exportação foi gerada em uma versão não suportada da MRD.',
+          actionLabel: supportsPicker ? 'Conectar arquivo atualizado' : 'Selecionar arquivo atualizado',
+          canUseOffline: st.disponivel,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (state.lastErrorCode === 'arquivo_invalido') {
+        return {
+          state: MRD_UI_STATES.arquivo_invalido,
+          title: 'Arquivo inválido para a Biblioteca MRD',
+          message: state.lastError || 'O arquivo escolhido não corresponde à exportação da Biblioteca MRD.',
+          detectedType: state.detectedType,
+          actionLabel: supportsPicker ? 'Escolher arquivo da MRD' : 'Selecionar arquivo da MRD',
+          canUseOffline: st.disponivel,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (state.persistenceError || state.lastErrorCode === 'falha_conexao') {
+        return {
+          state: MRD_UI_STATES.falha_conexao,
+          title: 'Falha de conexão ou armazenamento',
+          message: state.persistenceError || state.lastError || 'Não foi possível acessar ou gravar o arquivo da biblioteca neste navegador.',
+          actionLabel: supportsPicker ? 'Reconectar arquivo MRD' : 'Selecionar arquivo MRD',
+          canUseOffline: st.disponivel,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (st.disponivel && state.updateAvailable) {
+        return {
+          state: MRD_UI_STATES.atualizacao_disponivel,
+          title: 'Atualização disponível',
+          message: 'O arquivo conectado na sua pasta MRD foi alterado desde a última importação. Você pode atualizar agora.',
+          actionLabel: 'Atualizar biblioteca agora',
+          canUseOffline: true,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (st.disponivel && state.uiPhase === 'just_imported') {
+        return {
+          state: MRD_UI_STATES.importacao_concluida,
+          title: 'Importação concluída',
+          message: 'Biblioteca MRD pronta: ' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões) disponíveis offline.',
+          actionLabel: null,
+          canUseOffline: true,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (st.disponivel && stale) {
+        return {
+          state: MRD_UI_STATES.desatualizada,
+          title: 'Biblioteca desatualizada',
+          message: 'A exportação em cache foi gerada há mais de ' + staleDays + ' dias. Recomenda-se atualizar com uma nova exportação da MRD.',
+          actionLabel: state.linkedFile && state.linkedFile.hasHandle ? 'Atualizar do arquivo conectado' : (supportsPicker ? 'Atualizar arquivo MRD' : 'Selecionar arquivo atualizado'),
+          canUseOffline: true,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      if (st.disponivel) {
+        return {
+          state: MRD_UI_STATES.disponivel,
+          title: 'Biblioteca disponível',
+          message: 'Biblioteca MRD pronta para uso offline em todos os módulos (' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões)).',
+          actionLabel: state.linkedFile && state.linkedFile.hasHandle ? 'Verificar atualização' : null,
+          canUseOffline: true,
+          supportsPicker,
+          linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+        };
+      }
+      return {
+        state: MRD_UI_STATES.nao_configurada,
+        title: 'Biblioteca não configurada',
+        message: 'Conecte o arquivo da Biblioteca MRD uma única vez para liberar as referências em todo o MathLab.',
+        actionLabel: supportsPicker ? 'Conectar Biblioteca MRD' : 'Selecionar arquivo da Biblioteca MRD',
+        canUseOffline: false,
+        supportsPicker,
+        linkedFile: state.linkedFile ? clone(state.linkedFile) : null
+      };
     }
 
     return Object.freeze({
       hydrate,
       importExport,
+      importFromText,
+      supportsFileSystemAccess,
+      connectWithPicker,
+      reopenFromSavedHandle,
+      isCatalogStale,
+      acknowledgeImported,
+      getUiState,
       getCatalog,
       getStatus,
       verifyIntegrity,
@@ -1074,7 +1520,10 @@
     CACHE_META_SCHEMA,
     RECORD_VERSION,
     ESTADOS_VOLUME,
+    MRD_UI_STATES,
+    DEFAULT_STALE_DAYS,
     canonicalStringify,
+    diagnoseImportData,
     validateExport,
     findReference,
     parseHashInfo,
