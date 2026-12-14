@@ -504,17 +504,19 @@
     const works = svc.listWorks({ busca: S.mrdQuery, volume: S.mrdVol });
     const sels = svc.getSelections();
     const selSet = new Set(sels.map((s) => s.workId + '::' + (s.sectionTitle || '')));
-    const volumesInfo = cat && window.MathLabMRD ? window.MathLabMRD.detectarVolumes6Ano(cat.obras) : null;
+    const volumesInfo = cat && window.MathLabMRD ? window.MathLabMRD.detectarVolumes6Ano(cat.obras, svc.getVolumeConfirmations ? svc.getVolumeConfirmations() : {}) : null;
 
     let h = '<section class="card"><h2>Biblioteca MRD (serviço global)</h2>' +
       '<p class="muted">Importe uma única vez a exportação privada no contrato <code>mathlab.biblioteca-export/1</code>. Os metadados ficam armazenados localmente neste navegador (' + esc(st.storageMode) + ') e ficam disponíveis para Motion Lab, Planejar Bimestre, Plano por Unidades, Criar e Apresentação.</p>' +
       '<div class="btns"><label class="b gold" for="mrd-global-file">Importar exportação MRD (.json)</label><input id="mrd-global-file" type="file" accept=".json,application/json" data-a="mrdfile" hidden>' +
       (st.disponivel ? '<button class="b ghost" type="button" data-a="mrdverify">Verificar integridade</button><button class="b ghost" type="button" data-a="mrdclearSel"' + (sels.length ? '' : ' disabled') + '>Limpar seleções (' + sels.length + ')</button><button class="b ghost" type="button" data-a="mrdclear">Limpar biblioteca local</button>' : '') +
       '</div>' +
-      (st.lastError ? '<div class="find warn" role="status">' + esc(st.lastError) + '</div>' : '') +
+      (st.persistenceError ? '<div class="find bad" role="alert"><b>Erro de persistência:</b> ' + esc(st.persistenceError) + '</div>' : '') +
+      (st.lastError && st.lastError !== st.persistenceError ? '<div class="find warn" role="status">' + esc(st.lastError) + '</div>' : '') +
       (st.disponivel
-        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Gerado em: ' + esc(st.geradoEm || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span></div>' +
-          '<p class="muted" style="margin-top:6px">Hash de integridade: <code>' + esc(st.hash || 'não calculado') + '</code></p>'
+        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Gerado em: ' + esc(st.geradoEm || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
+          '<p class="muted" style="margin-top:6px">Hash de integridade (' + esc(st.hashAlgorithm || 'desconhecido') + (st.isCryptographicHash ? '' : ' - sem garantia criptográfica') + '): <code>' + esc(st.hash || 'não calculado') + '</code></p>' +
+          (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
         : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD importada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
       '</section>';
 
@@ -540,12 +542,16 @@
       (works.length ? works.map((o) => {
         const workSel = selSet.has(o.id + '::');
         const secs = Array.isArray(o.secoes) ? o.secoes : [];
+        const vc = o._volumeClassificacao || { volume: null, estadoRotulo: 'Sem classificação', confirmadoProfessor: false, conflitoMetadados: false, motivo: '' };
         return '<div class="list-item" style="display:block;padding:12px;margin:8px 0">' +
           '<div class="btns" style="justify-content:space-between;align-items:center">' +
-            '<div><b>' + esc(o.titulo) + '</b> <span class="pill">' + esc(o.id) + '</span></div>' +
-            '<button class="b ghost sm" type="button" data-a="mrdselwork" data-id="' + esc(o.id) + '">' + (workSel ? 'Remover obra selecionada' : 'Selecionar obra') + '</button>' +
+            '<div><b>' + esc(o.titulo) + '</b> <span class="pill">' + esc(o.id) + '</span> <span class="pill ' + (vc.confirmadoProfessor ? 'ok' : vc.conflitoMetadados || vc.ordemInferida ? 'warn' : '') + '">' + esc((vc.volume || 'Sem volume') + ' · ' + vc.estadoRotulo) + '</span></div>' +
+            '<div class="btns" style="margin:0"><select aria-label="Confirmar volume de ' + esc(o.titulo) + '" data-a="mrdconfirmvol" data-id="' + esc(o.id) + '"><option value="">Classificação automática</option>' +
+              [1, 2, 3, 4].map((n) => '<option value="Volume ' + n + '"' + (vc.confirmadoProfessor && vc.volumeNumero === n ? ' selected' : '') + '>Confirmar Volume ' + n + '</option>').join('') +
+            '</select><button class="b ghost sm" type="button" data-a="mrdselwork" data-id="' + esc(o.id) + '">' + (workSel ? 'Remover obra selecionada' : 'Selecionar obra') + '</button></div>' +
           '</div>' +
           '<p class="muted" style="margin:4px 0">Editora: ' + esc(o.editora || 'Não informado') + ' · Ano escolar: ' + esc(o.anoEscolar || 'Não informado') + ' · Tipo: ' + esc(o.tipoMaterial || 'Não informado') + ' · Nível de análise: ' + esc(o.nivelAnalise || 'Não informado') + '</p>' +
+          (vc.conflitoMetadados || vc.ordemInferida ? '<p class="muted" style="margin:4px 0"><i>' + esc(vc.motivo) + '</i></p>' : '') +
           (o.referencia ? '<p class="muted" style="margin:4px 0">Referência: ' + esc(o.referencia) + '</p>' : '<p class="muted" style="margin:4px 0">Referência bibliográfica: Não informada no export.</p>') +
           (Array.isArray(o.limites) && o.limites.length ? '<p class="muted" style="margin:4px 0">Limites declarados: ' + esc(o.limites.join(' · ')) + '</p>' : '') +
           (secs.length
@@ -580,9 +586,40 @@
       '<section class="card"><h3>Importar projeto Motion Lab</h3><label for="ml-json">Projeto JSON</label><textarea id="ml-json" rows="12" data-motion="json" spellcheck="false" placeholder="Cole aqui o JSON completo do Motion Lab 0.1.0">' + esc(m.json) + '</textarea><div class="btns"><button class="b" data-a="motionValidate">Validar e pré-visualizar</button></div><div id="motion-validation" role="status" aria-live="polite">' + (project ? '<span class="pill ok">Contrato validado nesta sessão</span>' : '<span class="pill warn">Aguardando projeto</span>') + '</div></section>' + preview;
   }
 
+  function planoMrdContexto() {
+    const svc = mrdSvc();
+    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null };
+    const mrdReferencias = svc ? svc.getSelectedReferences() : [];
+    const reg = window.MathLabCurriculumData;
+    const P = window.MathLabPlanejamento;
+    const anoMatch = /\b([6-9])\s*[ºo°]?\s*ano|\b(1|2|3)\s*[ªa°]?\s*s[eé]rie/i.exec(String((S.form && S.form.level) || ''));
+    const anoNum = anoMatch ? (anoMatch[1] ? Number(anoMatch[1]) : Number(anoMatch[2]) + 9) : null;
+    const objetivos = (reg && reg.curriculum && P && anoNum) ? P.objetivosDoBimestre(reg.curriculum, anoNum, 1) : [];
+    const mrdCruzamento = (P && mrdReferencias.length && objetivos.length)
+      ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: 1 })
+      : null;
+    return {
+      ano: anoNum,
+      bimestre: null,
+      versaoCurricular: reg && reg.curriculum ? reg.curriculum.versaoCurricular : null,
+      mrdDisponivel: Boolean(st.disponivel),
+      mrdVersion: st.version || null,
+      mrdHash: st.hash || null,
+      mrdHashAlgorithm: st.hashAlgorithm || null,
+      mrdReferencias,
+      mrdCruzamento
+    };
+  }
+
   function vPlano() {
-    const f = S.form, plans = lib.plans || [], bp = curPlan();
+    const f = S.form, plans = lib.plans || [], bp = curPlan(), ctx = planoMrdContexto();
     let h = '<div class="card"><h2>Plano por unidades</h2><p class="muted">Para materiais grandes: primeiro o plano, que você aprova; depois uma unidade por vez, sempre dentro do que foi aprovado.</p>' +
+      '<div class="ae-heading" style="margin-bottom:8px"><span class="pill ' + (ctx.mrdDisponivel ? 'ok' : 'warn') + '">' +
+        (ctx.mrdDisponivel ? ('MRD global: versão ' + esc(ctx.mrdVersion || 'não informada') + ' · ' + ctx.mrdReferencias.length + ' referência(s) selecionada(s)') : 'MRD global não importada') +
+      '</span><button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Selecionar na Biblioteca MRD</button></div>' +
+      (ctx.mrdReferencias.length
+        ? '<p class="muted">Referências incluídas no pedido: ' + ctx.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
+        : '') +
       '<div class="step"><b>1. Peça o plano ao Gem.</b> Usa a disciplina, etapa, tema e duração da aba Criar.<div class="row"><div><label for="pl-disc">Disciplina</label><input id="pl-disc" data-form="discipline" value="' + esc(f.discipline || '') + '"></div><div><label for="pl-lvl">Etapa</label><input id="pl-lvl" data-form="level" value="' + esc(f.level || '') + '"></div></div>' +
       '<div class="row"><div><label for="pl-top">Tema</label><input id="pl-top" data-form="topic" value="' + esc(f.topic || '') + '"></div><div><label for="pl-dur">Duração</label><input id="pl-dur" data-form="duration" value="' + esc(f.duration || '') + '"></div></div>' +
       '<div class="btns"><button class="b gold" data-a="copyplanreq">Copiar pedido de plano</button></div></div>' +
@@ -590,8 +627,11 @@
     if (plans.length) h += '<label for="pl-sel">Plano em andamento</label><select id="pl-sel" data-form-plan="1">' + plans.map((x) => '<option value="' + esc(x.id) + '"' + (bp && bp.id === x.id ? ' selected' : '') + '>' + esc(x.title || x.topic || 'Plano') + '</option>').join('') + '</select>';
     h += '</div>';
     if (!bp) return h;
-    const e = C.estadoBlueprint(bp), prox = C.proximaUnidade(bp);
+    const e = C.estadoBlueprint(bp, ctx), prox = C.proximaUnidade(bp);
     h += '<div class="card" id="card-plano"><h3>' + esc(bp.title) + '</h3><p><span class="pill ' + (e.aprovado ? 'ok' : 'warn') + '" id="plano-estado">' + esc(e.texto) + '</span></p>' +
+      (bp.snapshotAprovado && bp.snapshotAprovado.mrdReferencias && bp.snapshotAprovado.mrdReferencias.length
+        ? '<p class="muted">Proveniência MRD congelada na aprovação (' + esc(bp.snapshotAprovado.blueprintHash || '') + '): ' + bp.snapshotAprovado.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
+        : '') +
       '<ol class="units">' + bp.units.map((u, i) => {
         const feito = bp.progress && bp.progress[u.id];
         return '<li><b>' + esc(u.id) + '</b> ' + (feito ? '<span class="pill ok">gerada</span>' : prox && prox.id === u.id ? '<span class="pill warn">próxima</span>' : '<span class="pill">pendente</span>') +
@@ -599,8 +639,8 @@
           '<label for="pu-g-' + i + '">Objetivo</label><input id="pu-g-' + i + '" data-pu="' + i + '.goal" value="' + esc(u.goal) + '">' +
           (u.mustCover.length ? '<p class="muted">Cobrir: ' + esc(u.mustCover.join('; ')) + '</p>' : '') + '</li>';
       }).join('') + '</ol>' +
-      '<p class="muted">Se você mudar título ou objetivo de uma unidade, a aprovação fica desatualizada e é preciso aprovar de novo.</p>' +
-      '<div class="row"><div><label for="pl-quem">Quem aprova (pessoa)</label><input id="pl-quem" data-form="planoQuem" value="' + esc(f.planoQuem || '') + '" placeholder="Nome do professor"></div><div class="btns"><button class="b" data-a="approveplan">Aprovar plano</button></div></div></div>';
+      '<p class="muted">Se você mudar título, objetivo ou seleção MRD após aprovar, a aprovação fica desatualizada e é preciso aprovar de novo.</p>' +
+      '<div class="row"><div><label for="pl-quem">Quem aprova (pessoa)</label><input id="pl-quem" data-form="planoQuem" value="' + esc(f.planoQuem || '') + '" placeholder="Nome do professor"></div><div class="btns"><button class="b" data-a="approveplan">Aprovar plano</button><button class="b ghost" type="button" data-a="dlplanrast">Exportar rastreabilidade (JSON)</button></div></div></div>';
     if (e.aprovado) {
       h += '<div class="card"><h3>Gerar por unidade</h3>' + (prox
         ? '<p>Próxima: <b>' + esc(prox.id) + '</b> ' + esc(prox.title) + '</p>' + estadoAcumHtml(bp, prox) + '<div class="btns"><button class="b gold" data-a="copyunitreq">Copiar pedido da unidade</button></div>' +
@@ -634,9 +674,25 @@
     const objetivos = curr && P ? P.objetivosDoBimestre(curr, b.ano, b.bimestre) : [];
     const fontes = P ? P.normalizarFontes(b.fontes) : [];
     const svc = mrdSvc();
+    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
     const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
-    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, versaoCurricular: curr && curr.versaoCurricular };
+    const versaoCurricular = curr && curr.versaoCurricular;
+    const contextoAtual = {
+      ano: Number(b.ano),
+      bimestre: Number(b.bimestre),
+      versaoCurricular,
+      objetivos,
+      mrdVersion: st.version || null,
+      mrdHash: st.hash || null,
+      mrdHashAlgorithm: st.hashAlgorithm || null,
+      mrdIsCryptographic: Boolean(st.isCryptographicHash),
+      mrdReferencias,
+      fontes,
+      minutosPorAula: Number(b.min) || 50,
+      maxAulas: b.maxAulas
+    };
+    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, versaoCurricular, mrdStatus: st, contextoAtual };
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -704,18 +760,22 @@
       }
     }
     const ed = b.editorial;
-    const aprovado = ed && ed.status === 'aprovado';
+    const snapCheck = P && P.verificarValidadeSnapshotEditorial ? P.verificarValidadeSnapshotEditorial(ed, x.contextoAtual) : { valid: Boolean(ed && ed.status === 'aprovado'), reason: null, invalidated: false };
+    const aprovado = Boolean(ed && ed.status === 'aprovado' && snapCheck.valid);
     h += '<hr style="margin:14px 0"><div id="bim-portao"><h3>Portão editorial do plano</h3>' +
-      '<p class="muted">Fluxo obrigatório: Currículo + MRD, Planejamento, Conferência do professor, Aprovação e Fila de produção. Nenhuma fila é gerada sem aprovação explícita.</p>' +
-      '<p><span class="pill ' + (aprovado ? 'ok' : ed && ed.status === 'rejeitado' ? 'bad' : 'warn') + '" id="bim-editorial-status">' +
+      '<p class="muted">Fluxo obrigatório: Currículo + MRD, Planejamento, Conferência do professor, Aprovação (snapshot imutável) e Fila de produção. Nenhuma fila é gerada sem aprovação válida.</p>' +
+      '<p><span class="pill ' + (aprovado ? 'ok' : (ed && ed.status === 'rejeitado' ? 'bad' : 'warn')) + '" id="bim-editorial-status">' +
       (aprovado
         ? 'Aprovado por ' + esc(ed.aprovadoPor) + ' em ' + esc(fmt(ed.aprovadoEm)) + ' (' + esc(ed.hashAprovado) + ')'
-        : ed && ed.status === 'rejeitado'
-          ? 'Rejeitado: ' + esc(ed.motivoRevisao || '')
-          : ed && ed.status === 'em_revisao'
-            ? 'Devolvido para revisão: ' + esc(ed.motivoRevisao || '')
-            : 'Aguardando conferência e aprovação do professor') +
+        : snapCheck.invalidated
+          ? ('Aprovação invalidada: ' + esc(snapCheck.reason || 'Contexto alterado após aprovação.'))
+          : ed && ed.status === 'rejeitado'
+            ? 'Rejeitado: ' + esc(ed.motivoRevisao || '')
+            : ed && ed.status === 'em_revisao'
+              ? 'Devolvido para revisão: ' + esc(ed.motivoRevisao || '')
+              : 'Aguardando conferência e aprovação do professor') +
       '</span></p>' +
+      (snapCheck.invalidated ? '<div class="find warn" role="status">' + esc(snapCheck.reason) + '</div>' : '') +
       '<div class="row"><div><label for="bim-aprov-por">Professor responsável</label><input id="bim-aprov-por" data-bim="aprovPor" value="' + esc(b.aprovPor || '') + '" placeholder="Nome completo"></div>' +
       '<div><label for="bim-motivo-rev">Observação ou motivo (revisão/rejeição)</label><input id="bim-motivo-rev" data-bim="motivoRev" value="' + esc(b.motivoRev || '') + '" placeholder="Opcional ao aprovar; recomendado ao devolver"></div></div>' +
       '<div class="btns">' +
@@ -1683,7 +1743,9 @@
         '<div><label for="dr-encaminhamentos">Encaminhamentos</label><input id="dr-encaminhamentos" placeholder="Próximos passos ou retomadas"></div>' +
         '<div><label for="dr-materiais">Materiais utilizados</label><input id="dr-materiais" value="' + esc(matSug) + '" placeholder="Ex.: Apostila Unidade 1, slides"></div>' +
       '</div>' +
-      '<label for="dr-mrd-refs">Referências MRD relacionadas</label><input id="dr-mrd-refs" value="' + esc(mrdSug) + '" placeholder="Preenchido automaticamente apenas se houver seleção ativa na Biblioteca MRD">' +
+      '<label for="dr-mrd-plan">Referências MRD planejadas (contexto do planejamento, não registradas como uso efetivo)</label><input id="dr-mrd-plan" value="' + esc(mrdSug) + '" readonly placeholder="Nenhuma referência selecionada no planejamento">' +
+      '<div class="row"><div><label for="dr-mrd-refs">Referências MRD efetivamente utilizadas em aula</label><input id="dr-mrd-refs" value="" placeholder="Preencha apenas as referências realmente utilizadas"></div>' +
+      (mrdSug ? '<div class="btns" style="align-items:flex-end"><button class="b ghost sm" type="button" data-a="diariousarplanejadas">Confirmar uso das referências planejadas</button></div>' : '<div></div>') + '</div>' +
       '<label for="dr-refl">Observações reflexivas (opcional)</label><textarea id="dr-refl" rows="2"></textarea>' +
       '<div class="btns"><button class="b gold" data-a="adddiario">+ Adicionar ao diário</button></div></div>' +
       (d.entradas.length ? '<div class="card"><h3>Registros gravados (' + d.entradas.length + ')</h3>' + d.entradas.slice().reverse().slice(0, 10).map((en) => '<div class="list-item" style="display:block;padding:8px;margin:6px 0"><b>' + esc(en.data) + ' · ' + esc(en.tema) + '</b> <span class="pill">' + esc(en.tipo) + '</span>' + (en.unidade_relacionada ? ' <span class="muted">(' + esc(en.unidade_relacionada) + ')</span>' : '') + (en.resumo ? '<br><span class="muted">' + esc(en.resumo) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
@@ -1983,7 +2045,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimaprovar: () => {
       const x = bimContexto();
       if (!x.b.res || !x.b.res.ok || !x.b.res.plano) { toast('Confira um plano válido antes de aprovar.', true); return; }
-      const r = x.P.aprovarPlanoEditorial(x.b.editorial, { plano: x.b.res.plano, aprovadoPor: x.b.aprovPor, observacao: x.b.motivoRev, validacao: x.b.res });
+      const r = x.P.aprovarPlanoEditorial(x.b.editorial, Object.assign({}, x.contextoAtual, {
+        plano: x.b.res.plano,
+        aprovadoPor: x.b.aprovPor,
+        observacao: x.b.motivoRev,
+        validacao: x.b.res,
+        cruzamentoMrd: x.cruzamentoMrd
+      }));
       if (!r.ok) { toast(r.error, true); return; }
       x.b.editorial = r.estado; bimPersist(); render();
       toast('Plano aprovado por ' + r.estado.aprovadoPor + '. Portão editorial liberado para a fila de produção.', false);
@@ -2004,13 +2072,20 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const x = bimContexto();
       const isolabVinculos = window.MathLabIsoLab && typeof window.MathLabIsoLab.vinculosAprovados === 'function' ? window.MathLabIsoLab.vinculosAprovados() : [];
       const r = x.P.gerarFilaProducao(x.b.editorial, {
-        cruzamentoMrd: x.cruzamentoMrd,
-        mrdReferencias: x.mrdReferencias,
+        contextoAtual: x.contextoAtual,
         incluirVideoCurto: Boolean(window.MathLabVideo),
         motionDisponivel: Boolean(window.MathLabMotion),
         isolabVinculos
       });
-      if (!r.ok) { toast(r.error, true); return; }
+      if (!r.ok) {
+        if (x.b.editorial && x.b.editorial.status === 'aprovado') {
+          x.b.editorial = x.P.invalidarAprovacaoPorContexto(x.b.editorial, r.error);
+          bimPersist();
+          render();
+        }
+        toast(r.error, true);
+        return;
+      }
       x.b.fila = r.fila; bimPersist(); render();
       toast('Fila de produção gerada: ' + r.fila.totalPedidos + ' pedido(s) organizado(s) por unidade.', false);
     },
@@ -2310,7 +2385,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       lib.domains = (lib.domains || []).filter((x) => x.id !== r.pack.id); lib.domains.unshift(r.pack); S.form.domainId = r.pack.id; S.form.domainResp = ''; persist();
       toast('Pacote "' + r.pack.nome + '" importado e em uso.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), false); render();
     },
-    copyplanreq: async () => { toast((await copy(C.buildBlueprintRequest(S.form))) ? 'Pedido de plano copiado. Cole no seu Gem.' : 'Não consegui copiar automaticamente.', false); },
+    copyplanreq: async () => {
+      const ctx = planoMrdContexto();
+      toast((await copy(C.buildBlueprintRequest(Object.assign({}, S.form, ctx)))) ? 'Pedido de plano copiado (com referências MRD). Cole no seu Gem.' : 'Não consegui copiar automaticamente.', false);
+    },
     importplan: () => {
       const r = C.importBlueprint(S.form.planoResp); if (!r.ok) { toast(r.error, true); return; }
       lib.plans = lib.plans || []; lib.plans.unshift(r.blueprint); S.planId = r.blueprint.id; S.form.planoResp = ''; persist();
@@ -2318,17 +2396,23 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     approveplan: () => {
       const bp = curPlan(); if (!bp) return;
-      const r = C.approveBlueprint(bp, S.form.planoQuem); if (!r.ok) { toast(r.error, true); return; }
-      Object.assign(bp, r.blueprint); persist(); toast('Plano aprovado.', false); render();
+      const ctx = planoMrdContexto();
+      const r = C.approveBlueprint(bp, S.form.planoQuem, null, ctx); if (!r.ok) { toast(r.error, true); return; }
+      Object.assign(bp, r.blueprint); persist(); toast('Plano aprovado com snapshot MRD.', false); render();
     },
     copyunitreq: async () => {
-      const bp = curPlan(); const r = C.buildUnitRequest(bp); if (!r.ok) { toast(r.error, true); return; }
+      const bp = curPlan(); const r = C.buildUnitRequest(bp, planoMrdContexto()); if (!r.ok) { toast(r.error, true); return; }
       toast((await copy(r.texto)) ? 'Pedido da unidade ' + r.unitId + ' copiado.' : 'Não consegui copiar automaticamente.', false);
     },
     applyunit: () => {
-      const bp = curPlan(); const r = C.applyUnit(bp, S.form.unidadeResp); if (!r.ok) { toast(r.error, true); return; }
+      const bp = curPlan(); const r = C.applyUnit(bp, S.form.unidadeResp, planoMrdContexto()); if (!r.ok) { toast(r.error, true); return; }
       Object.assign(bp, r.blueprint); S.form.unidadeResp = ''; persist();
       toast('Unidade ' + r.unitId + ' aplicada (' + r.added + ' blocos).' + (r.completo ? ' Plano completo.' : '') + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), false); render();
+    },
+    dlplanrast: () => {
+      const bp = curPlan(); if (!bp || !C.exportarRastreabilidadeBlueprint) return;
+      const exp = C.exportarRastreabilidadeBlueprint(bp);
+      if (exp) dl('rastreabilidade-plano-' + (bp.id || 'unidades') + '.json', 'application/json', JSON.stringify(exp, null, 2));
     },
     openplanmat: () => {
       const bp = curPlan(); if (!bp || !bp.material) return;
@@ -2547,6 +2631,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       }; rd.readAsText(f);
     },
     dldiario: () => S.diario && dl('diario-' + (S.diario.ano_letivo || '2026') + '.json', 'application/json', JSON.stringify(S.diario, null, 2)),
+    diariousarplanejadas: () => {
+      const planEl = $('#dr-mrd-plan'), refsEl = $('#dr-mrd-refs');
+      if (planEl && refsEl && planEl.value.trim()) {
+        refsEl.value = planEl.value.trim();
+        toast('Referências planejadas copiadas para uso efetivo. Ajuste se necessário antes de gravar.', false);
+      }
+    },
     adddiario: () => {
       if (!S.diario) return;
       const tema = $('#dr-tema') ? $('#dr-tema').value.trim() : ''; if (!tema) { toast('Informe o tema da aula.', true); return; }
@@ -2560,6 +2651,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const atividades = val('#dr-atividades');
       const evidencias = val('#dr-evidencias');
       const reflexao = val('#dr-refl');
+      const mrdPlanejadas = splitList('#dr-mrd-plan');
+      const mrdUtilizadas = splitList('#dr-mrd-refs');
       const entrada = {
         id: C.uid('e'),
         data: val('#dr-data') || new Date().toISOString().slice(0, 10),
@@ -2577,7 +2670,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
         intervencoes_pedagogicas: val('#dr-intervencoes'),
         encaminhamentos: val('#dr-encaminhamentos'),
         materiais_utilizados: splitList('#dr-materiais'),
-        referencias_mrd: splitList('#dr-mrd-refs'),
+        referencias_mrd_planejadas: mrdPlanejadas,
+        referencias_mrd_utilizadas: mrdUtilizadas,
+        referencias_mrd: mrdUtilizadas,
         resumo: [atividades, evidencias].filter(Boolean).join(' | '),
         reflexao,
         destaque: Boolean(atividades || evidencias)
@@ -2664,6 +2759,16 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       }
       return;
     }
+    if (el.dataset.a === 'mrdconfirmvol') {
+      const svc = mrdSvc();
+      if (svc) {
+        const r = svc.confirmarVolumeObra(el.dataset.id, el.value || null);
+        if (!r.ok) toast(r.error, true);
+        else toast(el.value ? ('Volume confirmado pelo professor: ' + el.value) : 'Classificação automática restaurada.', false);
+        render();
+      }
+      return;
+    }
     if (el.dataset.a === 'mrdfile' && el.files && el.files[0]) {
       const file = el.files[0];
       if (file.size > 5 * 1024 * 1024) { toast('Arquivo MRD acima do limite de 5 MB.', true); el.value = ''; return; }
@@ -2672,10 +2777,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
         const svc = mrdSvc();
         if (!svc) throw new Error('Serviço MRD indisponível.');
         const res = await svc.importExport(data);
-        if (!res.ok) throw new Error(res.error);
+        if (!res.ok) { render(); throw new Error(res.error); }
         S.motion.mrdWork = ''; S.motion.mrdSection = ''; saveMotionState(); render();
         toast('Exportação MRD importada: ' + res.status.worksCount + ' obras. Somente metadados autorizados foram aceitos.', false);
-      } catch (err) { toast('Exportação MRD rejeitada: ' + err.message, true); }
+      } catch (err) { render(); toast('Exportação MRD rejeitada: ' + err.message, true); }
       el.value = ''; return;
     }
     if (el.id !== 'rv-audio' || !el.files || !el.files[0]) return;

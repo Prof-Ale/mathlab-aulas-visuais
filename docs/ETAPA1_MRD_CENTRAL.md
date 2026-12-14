@@ -1,91 +1,48 @@
-# Etapa 1: Servico Global MRD, Planejamento Integrado e Fundacao dos Fluxos Editoriais
+# Etapa 1 - Servico Global MRD, Planejamento Integrado e Fundacao dos Fluxos Editoriais
 
-## 1. Arquitetura do servico MRD
+**Repositorio:** `Prof-Ale/mathlab-aulas-visuais`
+**Versao:** `1.11.0`
+**Contrato principal preservado:** `mathlab.material/2` (versao `2.4`)
 
-O modulo central `js/mrd.js` consolida a Biblioteca MRD como servico global da aplicacao (`MathLabMRD.service`), acessível pelos modulos autorizados:
-- Biblioteca MRD (aba administrativa no grupo Organizar);
-- Motion Lab;
-- Planejar Bimestre;
-- Plano por Unidades;
-- Tela Criar;
-- Apresentacao;
-- Futuras avaliacoes e Diario/Portfolio.
+---
 
-Nao existe mais importacao independente no Motion Lab: todos os modulos consultam o mesmo estado global e as mesmas selecoes de obras, volumes e secoes.
+## 1. Servico Global MRD (`js/mrd.js`)
 
-## 2. Contrato de importacao
+O modulo `MathLabMRD.service` centraliza a importacao unica do arquivo privado no contrato `mathlab.biblioteca-export/1`, mantendo os dados exclusivamente no navegador do professor.
 
-O servico aceita exclusivamente exportacoes no contrato `mathlab.biblioteca-export/1`, geradas pela MRD privada. O validador de fronteira (`validateExport`):
-- exige o campo `schema` exato e a lista `obras`;
-- bloqueia propriedades desconhecidas ou proibidas (`driveId`, `localizacaoDrive`, `observacoes`, `pdfBase64`, `textoIntegral`);
-- rejeita URLs e identificadores do Google Drive;
-- valida tipos de paginas, habilidades BNCC, topicos e limites documentais.
+### Persistencia (IndexedDB principal + cache minimo em `localStorage`)
+- **IndexedDB (`mathlab_mrd_db` / `mrd_store`):** armazena o catalogo completo, selecoes ativas, confirmacoes de volume do professor, versao do registro (`RECORD_VERSION = 2`), hash e algoritmo de integridade.
+- **`localStorage` (`mathlab.mrd.global.v1`):** quando o IndexedDB esta ativo, armazena apenas metadados minimos (`mathlab.mrd.cache-meta/1`: versao, hash, algoritmo, data de importacao, contagens e selecoes), nunca duplicando o catalogo integral.
+- **Precedencia e falhas:** o IndexedDB tem precedencia sobre o cache minimo; falhas de abertura, transacao ou cota no IndexedDB interrompem a importacao com erro explicito (`persistenceError`), sem declarar sucesso falso. Registros legados v1 em `localStorage` sao migrados automaticamente para o IndexedDB durante `hydrate()`.
 
-## 3. Persistencia local
+### Hash e Integridade
+- A serializacao canonica (`canonicalStringify`) ordena deterministicamente as chaves de objetos preservando a ordem dos arrays.
+- `computeExportHashDetailed()` diferencia formalmente `SHA-256` (WebCrypto / `node:crypto`, `isCryptographic: true`) do fingerprint de contingencia `FNV-1a-64` (`isCryptographic: false`, exibido com alerta de ausencia de garantia criptografica).
+- `verifyIntegrity()` confere divergencia de hash, divergencia de algoritmo, hash ausente ou catalogo corrompido.
 
-Avaliacao tecnica entre `localStorage` e `IndexedDB`:
-- `IndexedDB` (`mathlab_mrd_db`, store `mrd_store`) foi escolhido como armazenamento principal no navegador porque suporta exports maiores sem pressionar a cota de 5 MB do `localStorage`.
-- `localStorage` (`mathlab.mrd.global.v1`) atua como cache sincrono de hidratacao inicial e fallback automatico em ambientes sem `IndexedDB`.
-- Leituras e gravacoes sao protegidas por `try/catch`, com calculo de hash (`computeExportHash`) e verificacao de integridade (`verifyIntegrity`), evitando estados parcialmente gravados e mantendo toda a aplicacao funcional quando nenhuma biblioteca esta importada.
-- O botao de limpeza (`clearLibrary`) remove integralmente os dados locais da MRD.
+### Classificacao e Filtro Unificados de Volumes (6o ano)
+- `classificarVolumeObra()` e utilizada tanto por `detectarVolumes6Ano()` quanto por `listWorks({ volume })`.
+- Estados explicitos: `confirmado_professor`, `declarado_metadados`, `inferido_conteudo`, `sem_evidencia_suficiente` e `ausente`.
+- Conflitos entre metadados bibliograficos e conteudo das secoes sao sinalizados ao professor, que pode confirmar ou limpar a classificacao via `confirmarVolumeObra()`.
 
-## 4. Politica de privacidade
+### Fronteira de Privacidade
+- `validateExport()` rejeita chaves proibidas, identificadores ou URLs do Google Drive, caminhos internos de sistema de arquivos (`C:\`, `/Users/`, `/home/`, `\\servidor\`, `file:///`) e payloads PDF/base64 ou texto integral.
 
-A MRD privada permanece isolada. Nenhum dado real da biblioteca privada e gravado no repositorio publico, em fixtures, testes ou documentacao. Os metadados importados permanecem exclusivamente no navegador do professor, sem envio a servidores externos. As referencias expostas aos modulos publicos omitem identificadores internos do Drive e preservam `accessLevel: 'metadados'`.
+---
 
-## 5. Consumo pelos modulos
+## 2. Planejamento Integrado, Snapshot Imutavel e Rastreabilidade (`js/planejamento.js`)
 
-- **Biblioteca MRD:** importacao unica, exibicao de versao e hash, consulta de obras, filtro dos quatro volumes do 6o ano (sem criar volumes ausentes), selecao de obra, volume, secao ou multiplas secoes e limpeza local.
-- **Motion Lab:** consulta as obras e secoes do servico global e injeta proveniencia em `meta.mrdReferences`.
-- **Criar e Apresentacao:** exibem o estado da biblioteca compartilhada e preservam as referencias selecionadas.
+- **Cruzamento MRD x Curriculo 2027:** `cruzarObjetivosComMrd()` classifica cada correspondencia em `confirmada_por_evidencia`, `parcialmente_sustentada`, `divergente`, `inconclusivo` ou `ausencia_de_referencia`.
+- **Rastreabilidade sem atribuicao artificial:** `gerarRastreabilidadePlano()` nao utiliza fallback para referencias selecionadas sem evidencia. Quando nao ha correspondencia sustentada, `obra`, `volume`, `secao` e `paginas` permanecem `null`, com `pendenciaConfirmacaoDocente: true`.
+- **Snapshot imutavel e invalidacao:** `aprovarPlanoEditorial()` congela `snapshotAprovado` com plano, `hashPlano`, `contextHash`, `snapshotHash`, ano, bimestre, versao curricular, versao/hash/algoritmo MRD, referencias selecionadas, cruzamento, rastreabilidade, fontes e configuracoes.
+- **Portao editorial e fila:** `verificarValidadeSnapshotEditorial()` detecta adulteracao de hash ou alteracao de contexto (ano, bimestre, objetivos, curriculo, MRD ou fontes) e invalida a aprovacao. `gerarFilaProducao()` consome exclusivamente `snapshotAprovado` e bloqueia geracao quando invalido ou desatualizado.
 
-## 6. Integracao com Planejar Bimestre
+---
 
-O planejador (`js/planejamento.js`) cruza os objetivos do `data/curriculo/curriculo-sp-2027-estrutura.json` com as secoes marcadas na MRD por meio de `cruzarObjetivosComMrd()`. O cruzamento verifica habilidades BNCC declaradas, radicais lexicais, familias semanticas e bimestre declarado pela obra. O relatorio evidencia objetivos encontrados em outro bimestre, secoes sem objetivo correspondente, objetivos sem secao, metadados ausentes e divergencias de sequencia (como o caso do 4o bimestre do 6o ano entre os volumes 2, 3 e 4).
+## 3. Modulos Integrados (`js/core.js`, `js/app.js`)
 
-## 7. Classificacao das evidencias
-
-Toda relacao entre secao editorial e objetivo curricular recebe classificacao epistemologica explicita:
-- `confirmada_por_evidencia`: habilidade BNCC declarada em comum e compatibilidade conceitual sem conflito de bimestre;
-- `parcialmente_sustentada`: habilidade em comum com divergencia de bimestre/sequencia ou indicio textual sem codigo BNCC declarado;
-- `divergente`: conflito explicito de bimestre ou sequencia;
-- `inconclusivo`: ausencia de evidencia suficiente nos metadados.
-
-Similaridade textual e tratada apenas como indicio. A funcao `buildPlanoRequest()` inclui as referencias com sua classificacao e proibe que vinculos inconclusivos sejam tratados como confirmados.
-
-## 8. Portao editorial
-
-O fluxo obrigatorio e: Curriculo + MRD, Planejamento, Conferencia do professor, Aprovacao, Fila de producao.
-As funcoes `criarEstadoEditorialPlano()`, `aprovarPlanoEditorial()`, `devolverOuRejeitarPlano()` e `editarPlanoEditorial()` impedem a geracao da fila de producao enquanto o plano nao estiver explicitamente aprovado pelo professor responsavel.
-
-## 9. Fila de producao
-
-Apos a aprovacao, `gerarFilaProducao()` organiza os pedidos por unidade para os tipos:
-- Apostila por unidade (`apostila_unidade`);
-- Apresentacao por unidade (`apresentacao_unidade`);
-- Slides (`slides`);
-- Video curto (`video_curto`, quando o modulo esta disponivel).
-
-Cada pedido preserva objetivos, aulas planejadas, referencias MRD, evidencias, estado de acompanhamento (`pendente`, `em_producao`, `concluido`, `revisao`) e associacao opcional aos satelites Motion Lab e IsoLab (somente vinculos aprovados).
-
-## 10. Rastreabilidade
-
-Cada aula vincula obra, volume, secao, paginas, objetivo curricular, habilidade BNCC, evidencia e classificacao epistemologica por meio de `gerarRastreabilidadePlano()`. O conjunto completo de fila e rastreabilidade pode ser exportado em JSON limpo (`mathlab.fila-producao/1` e `mathlab.rastreabilidade-plano/1`).
-
-## 11. Escolha de estilo
-
-A escolha visual da apostila (`Editorial Clean`, `Ludico / HQ` e `Caderno ilustrado`) passou a aparecer diretamente na tela **Criar** (`interiorStyle`), mantendo sincronizacao bidirecional com as abas **Revisar** (`setstyle`) sem duplicar configuracoes divergentes.
-
-## 12. Estrutura inicial do Diario
-
-A aba **Diario & Portfolio** iniciou a captura estruturada preparada para o Portfolio Docente 2027, permitindo iniciar um diario real em branco (`criarDiarioVazio()`) e registrar: data, turma, ano escolar, componente curricular, unidade ou planejamento relacionado, objetivos trabalhados, atividades realizadas, evidencias de aprendizagem, dificuldades observadas, intervencoes pedagogicas, encaminhamentos, observacoes reflexivas, materiais utilizados e referencias MRD relacionadas. Nenhum campo nao informado e preenchido automaticamente.
-
-## 13. Limitacoes conhecidas
-
-- A validacao em navegador via Playwright cobre o fluxo desktop headless; o uso em celular real e o modo PWA offline completo pertencem a etapas posteriores.
-- A presenca dos quatro volumes do 6o ano depende do export gerado pela MRD privada do professor; este repositorio nao armazena nem cria volumes artificiais.
-- Correspondencias lexicais sem codigo BNCC declarado permanecem pendentes de confirmacao docente.
-
-## 14. Testes e evidencias
-
-As suítes automatizadas cobrem `tests/mrd.test.js`, `tests/planejamento.test.js` e `tests/etapa1-mrd-browser.test.js`, utilizando exclusivamente fixtures sinteticas.
+- **Biblioteca MRD (`Organizar -> Biblioteca MRD`):** importacao unica, verificacao de integridade com algoritmo explicito, filtro unificado por volume, confirmacao docente de volume e selecao granular de obras e secoes.
+- **Planejar Bimestre (`Criar -> Planejar bimestre`):** cruzamento curricular, conferencia, aprovacao com snapshot imutavel, invalidacao automatica em alteracoes de contexto e fila por unidade.
+- **Plano por Unidades (`Criar -> Plano por unidades`):** consulta `MathLabMRD.service`, incorpora referencias MRD em `buildBlueprintRequest()`, congela `snapshotAprovado` em `approveBlueprint()`, invalida unidades quando o contexto MRD muda e preserva `meta.mrdReferences` no material montado e na exportacao `mathlab.rastreabilidade-blueprint/1`.
+- **Motion Lab, Criar e Apresentacao:** consomem o servico global MRD sem importacao independente; `Criar` oferece escolha persistida de estilo editorial (`interiorStyle`: `editorial`, `ludico`, `caderno`).
+- **Diario de Aula e Portfolio (`Organizar -> Diario & Portfolio`):** separa `referencias_mrd_planejadas` (somente leitura do contexto) de `referencias_mrd_utilizadas` (campo vazio por padrao, preenchido ou confirmado apenas por acao explicita do professor).

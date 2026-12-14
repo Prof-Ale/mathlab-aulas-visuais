@@ -347,7 +347,8 @@
     confirmada_por_evidencia: 'Confirmada por evidência',
     parcialmente_sustentada: 'Parcialmente sustentada',
     inconclusivo: 'Inconclusivo',
-    divergente: 'Divergente'
+    divergente: 'Divergente',
+    ausencia_de_referencia: 'Ausência de referência'
   };
 
   function formatarPaginasRef(pages) {
@@ -471,22 +472,28 @@
       }
 
       if (!correspondencias.length) {
+        const estadoSemRef = refs.length ? 'inconclusivo' : 'ausencia_de_referencia';
         const incItem = {
           codigoObjetivo: obj.id,
           descricao: obj.descricao,
           habilidadeRelacionada: objBncc,
-          obra: refs.length ? 'Nenhuma seção correspondente encontrada' : 'Biblioteca MRD não selecionada',
-          volume: 'Não informado',
-          secao: 'Não localizado',
-          paginas: 'Não informado',
-          bimestreDeclarado: 'Não informado',
-          classificacao: 'inconclusivo',
-          classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA.inconclusivo,
+          obra: null,
+          volume: null,
+          secao: null,
+          paginas: null,
+          bimestreDeclarado: null,
+          habilidadesDeclaradas: [],
+          classificacao: estadoSemRef,
+          classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[estadoSemRef],
           evidencia: refs.length
             ? 'Nenhuma seção selecionada na MRD apresentou habilidade BNCC ou indício conceitual correspondente.'
             : 'Nenhuma referência MRD selecionada para cruzamento.',
+          justificativa: refs.length
+            ? 'As referências selecionadas não apresentaram evidência documental para este objetivo; campos de obra, seção e páginas permanecem nulos.'
+            : 'Biblioteca MRD sem seleção ativa; nenhuma obra foi atribuída artificialmente.',
           divergenciaSequencia: false,
-          notaSequencia: null
+          notaSequencia: null,
+          pendenciaConfirmacaoDocente: true
         };
         objetivosSemSecao.push({ codigoObjetivo: obj.id, descricao: obj.descricao, habilidades: objBncc });
         relacoesInconclusivas.push(incItem);
@@ -495,7 +502,7 @@
           descricao: obj.descricao,
           habilidadesRelacionadas: objBncc,
           correspondencias: [incItem],
-          melhorClassificacao: 'inconclusivo',
+          melhorClassificacao: estadoSemRef,
           semSecaoCorrespondente: true
         });
       } else {
@@ -546,29 +553,44 @@
       const origens = [];
       for (const oid of objsAula) {
         const cObj = porObj.get(oid);
-        if (cObj && Array.isArray(cObj.correspondencias)) {
+        if (cObj && Array.isArray(cObj.correspondencias) && cObj.correspondencias.length) {
           cObj.correspondencias.forEach((cor) => {
+            const temObraReal = Boolean(cor.obra && cor.obra !== 'Nenhuma seção correspondente encontrada' && cor.obra !== 'Biblioteca MRD não selecionada');
+            const cls = cor.classificacao || (refs.length ? 'inconclusivo' : 'ausencia_de_referencia');
             origens.push({
-              obra: cor.obra,
-              volume: cor.volume,
-              secao: cor.secao,
-              paginas: cor.paginas,
+              obra: temObraReal ? cor.obra : null,
+              volume: temObraReal ? (cor.volume || null) : null,
+              secao: temObraReal ? (cor.secao || null) : null,
+              paginas: temObraReal ? (cor.paginas || null) : null,
+              habilidadesDeclaradas: Array.isArray(cor.habilidadesDeclaradas) ? cor.habilidadesDeclaradas.slice() : [],
               objetivoCurricular: oid,
               habilidadeBncc: Array.isArray(cor.habilidadeRelacionada) && cor.habilidadeRelacionada.length ? cor.habilidadeRelacionada : null,
+              aulaNumero: aula.numero,
               evidencia: cor.evidencia,
-              classificacaoEpistemologica: cor.classificacao
+              classificacaoEpistemologica: cls,
+              classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[cls] || cls,
+              justificativa: cor.justificativa || cor.notaSequencia || cor.evidencia,
+              pendenciaConfirmacaoDocente: cls !== 'confirmada_por_evidencia'
             });
           });
         } else {
+          const estadoSemRef = refs.length ? 'inconclusivo' : 'ausencia_de_referencia';
           origens.push({
-            obra: refs[0] ? (refs[0].title || 'Não informado') : 'Sem referência MRD vinculada',
-            volume: refs[0] ? (refs[0].volume || 'Não informado') : 'Não informado',
-            secao: refs[0] ? (refs[0].sectionTitle || 'Não informado') : 'Não informado',
-            paginas: refs[0] ? formatarPaginasRef(refs[0].pages) : 'Não informado',
+            obra: null,
+            volume: null,
+            secao: null,
+            paginas: null,
+            habilidadesDeclaradas: [],
             objetivoCurricular: oid,
             habilidadeBncc: Array.isArray(aula.bnccCodigos) && aula.bnccCodigos.length ? aula.bnccCodigos : null,
-            evidencia: 'Sem correspondência confirmada no cruzamento MRD.',
-            classificacaoEpistemologica: 'inconclusivo'
+            aulaNumero: aula.numero,
+            evidencia: refs.length
+              ? 'Nenhuma referência MRD selecionada apresentou evidência para este objetivo.'
+              : 'Nenhuma referência MRD selecionada no planejamento.',
+            classificacaoEpistemologica: estadoSemRef,
+            classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[estadoSemRef],
+            justificativa: 'Ausência de evidência documental; obra, seção e páginas mantidos nulos sem atribuição automática.',
+            pendenciaConfirmacaoDocente: true
           });
         }
       }
@@ -804,14 +826,75 @@
   };
   const ESTADOS_PEDIDO_PRODUCAO = ['pendente', 'em_producao', 'concluido', 'revisao'];
 
-  function hashPlanoSimples(obj) {
-    const str = JSON.stringify(obj || {});
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 0x01000193) >>> 0;
+  function canonicalObj(val) {
+    if (Array.isArray(val)) return val.map(canonicalObj);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val).sort()) {
+        if (val[k] !== undefined) out[k] = canonicalObj(val[k]);
+      }
+      return out;
     }
-    return 'pln-' + h.toString(16).padStart(8, '0');
+    return val;
+  }
+
+  function deepFreeze(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    Object.freeze(obj);
+    for (const k of Object.keys(obj)) {
+      if (obj[k] && typeof obj[k] === 'object' && !Object.isFrozen(obj[k])) deepFreeze(obj[k]);
+    }
+    return obj;
+  }
+
+  function hashPlanoSimples(obj) {
+    const str = JSON.stringify(canonicalObj(obj || {}));
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= c + (i & 255);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return 'pln-' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function normalizarContextoParaHash(ctx) {
+    const c = ctx || {};
+    const objs = Array.isArray(c.objetivos)
+      ? c.objetivos.map((o) => ({ id: o.id, bnccCodigos: Array.isArray(o.bnccCodigos) ? o.bnccCodigos.slice() : [] }))
+      : [];
+    const refs = Array.isArray(c.mrdReferencias)
+      ? c.mrdReferencias.map((r) => ({
+          workId: r.workId || null,
+          sectionTitle: r.sectionTitle || null,
+          volume: r.volume || null,
+          bimestreDeclarado: r.bimestreDeclarado ?? null,
+          declaredSkills: Array.isArray(r.declaredSkills) ? r.declaredSkills.slice() : []
+        }))
+      : [];
+    const fontes = normalizarFontes(c.fontes).map((f) => ({ id: f.id, tipo: f.tipo, nome: f.nome }));
+    return {
+      ano: c.ano != null ? Number(c.ano) : null,
+      bimestre: c.bimestre != null ? Number(c.bimestre) : null,
+      versaoCurricular: c.versaoCurricular || null,
+      objetivos: objs,
+      mrdVersion: c.mrdVersion || null,
+      mrdHash: c.mrdHash || null,
+      mrdHashAlgorithm: c.mrdHashAlgorithm || null,
+      mrdReferencias: refs,
+      fontes,
+      configuracoes: {
+        minutosPorAula: c.minutosPorAula != null ? Number(c.minutosPorAula) : null,
+        maxAulas: c.maxAulas != null && c.maxAulas !== '' ? Number(c.maxAulas) : null
+      }
+    };
+  }
+
+  function construirContextoHash(ctx) {
+    return hashPlanoSimples(normalizarContextoParaHash(ctx));
   }
 
   function criarEstadoEditorialPlano(plano) {
@@ -821,7 +904,10 @@
       aprovadoEm: '',
       motivoRevisao: '',
       hashAprovado: null,
+      contextHashAprovado: null,
+      snapshotHash: null,
       versaoAprovada: null,
+      snapshotAprovado: null,
       planoAtual: plano ? JSON.parse(JSON.stringify(plano)) : null,
       historico: []
     };
@@ -839,6 +925,17 @@
     return novo;
   }
 
+  function invalidarAprovacaoPorContexto(estado, motivo) {
+    if (!estado || typeof estado !== 'object') return estado;
+    if (estado.status !== 'aprovado') return estado;
+    const msg = String(motivo || 'Contexto alterado após aprovação; requer nova conferência e aprovação.');
+    return Object.assign({}, estado, {
+      status: 'desatualizado',
+      motivoRevisao: msg,
+      historico: [...(estado.historico || []), { em: new Date().toISOString(), acao: 'invalidado_contexto', motivo: msg }]
+    });
+  }
+
   function aprovarPlanoEditorial(estado, opts) {
     const o = opts || {};
     const base = estado || criarEstadoEditorialPlano(o.plano);
@@ -849,19 +946,110 @@
     if (o.validacao && o.validacao.ok === false) {
       return { ok: false, error: 'Não é possível aprovar um plano com itens bloqueantes na conferência.' };
     }
-    const snap = JSON.parse(JSON.stringify(plano));
+    const snapPlano = JSON.parse(JSON.stringify(plano));
     const em = new Date().toISOString();
+    const hashPlano = hashPlanoSimples(snapPlano);
+    const normCtx = normalizarContextoParaHash({
+      ano: o.ano != null ? o.ano : snapPlano.ano,
+      bimestre: o.bimestre != null ? o.bimestre : snapPlano.bimestre,
+      versaoCurricular: o.versaoCurricular != null ? o.versaoCurricular : (snapPlano.versaoCurricular || null),
+      objetivos: o.objetivos,
+      mrdVersion: o.mrdVersion,
+      mrdHash: o.mrdHash,
+      mrdHashAlgorithm: o.mrdHashAlgorithm,
+      mrdReferencias: o.mrdReferencias,
+      fontes: o.fontes,
+      minutosPorAula: o.minutosPorAula != null ? o.minutosPorAula : snapPlano.minutosPorAula,
+      maxAulas: o.maxAulas
+    });
+    const contextHash = hashPlanoSimples(normCtx);
+    const mrdRefsSnap = JSON.parse(JSON.stringify(Array.isArray(o.mrdReferencias) ? o.mrdReferencias : []));
+    const cruzSnap = o.cruzamentoMrd
+      ? JSON.parse(JSON.stringify(o.cruzamentoMrd))
+      : cruzarObjetivosComMrd(o.objetivos || [], mrdRefsSnap, { ano: normCtx.ano, bimestre: normCtx.bimestre });
+    const rastSnap = gerarRastreabilidadePlano(snapPlano, cruzSnap, mrdRefsSnap);
+
+    const snapshotAprovado = {
+      schema: 'mathlab.snapshot-aprovacao/1',
+      plano: snapPlano,
+      hashPlano,
+      aprovadoPor: quem,
+      aprovadoEm: em,
+      motivoRevisao: String(o.observacao || '').trim(),
+      ano: normCtx.ano,
+      bimestre: normCtx.bimestre,
+      versaoCurricular: normCtx.versaoCurricular,
+      objetivos: JSON.parse(JSON.stringify(Array.isArray(o.objetivos) ? o.objetivos : [])),
+      mrd: {
+        versao: o.mrdVersion || null,
+        hash: o.mrdHash || null,
+        algoritmoHash: o.mrdHashAlgorithm || null,
+        isCriptografico: Boolean(o.mrdIsCryptographic),
+        referenciasSelecionadas: mrdRefsSnap
+      },
+      cruzamentoMrd: cruzSnap,
+      classificacaoEpistemologica: (cruzSnap.porObjetivo || []).map((po) => ({
+        codigoObjetivo: po.codigoObjetivo,
+        melhorClassificacao: po.melhorClassificacao
+      })),
+      evidenciasELimitacoes: {
+        lacunas: Array.isArray(snapPlano.lacunas) ? snapPlano.lacunas.slice() : [],
+        divergenciasSequencia: Array.isArray(cruzSnap.divergenciasSequencia) ? cruzSnap.divergenciasSequencia.slice() : [],
+        metadadosAusentes: Array.isArray(cruzSnap.metadadosAusentes) ? JSON.parse(JSON.stringify(cruzSnap.metadadosAusentes)) : []
+      },
+      rastreabilidade: rastSnap,
+      fontes: JSON.parse(JSON.stringify(normalizarFontes(o.fontes))),
+      configuracoes: normCtx.configuracoes,
+      contextHash
+    };
+    const snapshotHash = hashPlanoSimples(snapshotAprovado);
+    deepFreeze(snapshotAprovado);
+
     const novo = {
       status: 'aprovado',
       aprovadoPor: quem,
       aprovadoEm: em,
       motivoRevisao: String(o.observacao || '').trim(),
-      hashAprovado: hashPlanoSimples(snap),
-      versaoAprovada: snap,
-      planoAtual: JSON.parse(JSON.stringify(snap)),
-      historico: [...(base.historico || []), { em, acao: 'aprovado', por: quem }]
+      hashAprovado: hashPlano,
+      contextHashAprovado: contextHash,
+      snapshotHash,
+      versaoAprovada: snapPlano,
+      snapshotAprovado,
+      planoAtual: JSON.parse(JSON.stringify(snapPlano)),
+      historico: [...(base.historico || []), { em, acao: 'aprovado', por: quem, contextHash, snapshotHash }]
     };
     return { ok: true, estado: novo };
+  }
+
+  function verificarValidadeSnapshotEditorial(estadoEditorial, contextoAtual) {
+    if (!estadoEditorial || estadoEditorial.status !== 'aprovado') {
+      const msg = estadoEditorial && estadoEditorial.status === 'desatualizado'
+        ? (estadoEditorial.motivoRevisao || 'Aprovação invalidada por alteração de contexto; confira e aprove novamente.')
+        : 'Portão editorial bloqueado: o plano precisa estar explicitamente aprovado pelo professor antes de gerar pedidos de produção.';
+      return { valid: false, reason: msg, invalidated: estadoEditorial && estadoEditorial.status === 'desatualizado' };
+    }
+    const snap = estadoEditorial.snapshotAprovado;
+    if (!snap || !snap.plano) {
+      return { valid: false, reason: 'Snapshot de aprovação ausente; aprove o plano novamente.', invalidated: true };
+    }
+    const planoHashAtual = hashPlanoSimples(snap.plano);
+    if (planoHashAtual !== estadoEditorial.hashAprovado || planoHashAtual !== snap.hashPlano) {
+      return { valid: false, reason: 'Integridade violada: hash do plano no snapshot diverge do registro aprovado.', invalidated: true };
+    }
+    if (estadoEditorial.snapshotHash && hashPlanoSimples(snap) !== estadoEditorial.snapshotHash) {
+      return { valid: false, reason: 'Integridade violada: snapshot de aprovação foi alterado após a aprovação.', invalidated: true };
+    }
+    if (contextoAtual) {
+      const ctxHashAtual = construirContextoHash(contextoAtual);
+      if (estadoEditorial.contextHashAprovado && ctxHashAtual !== estadoEditorial.contextHashAprovado) {
+        return {
+          valid: false,
+          reason: 'Contexto alterado após aprovação (ano, bimestre, objetivos, currículo, MRD ou fontes). Gere nova conferência e aprovação.',
+          invalidated: true
+        };
+      }
+    }
+    return { valid: true, reason: null, invalidated: false };
   }
 
   function devolverOuRejeitarPlano(estado, opts) {
@@ -881,19 +1069,17 @@
 
   function gerarFilaProducao(estadoEditorial, opts) {
     const o = opts || {};
-    if (!estadoEditorial || estadoEditorial.status !== 'aprovado' || !estadoEditorial.versaoAprovada) {
-      return {
-        ok: false,
-        error: 'Portão editorial bloqueado: o plano precisa estar explicitamente aprovado pelo professor antes de gerar pedidos de produção.'
-      };
+    const check = verificarValidadeSnapshotEditorial(estadoEditorial, o.contextoAtual);
+    if (!check.valid) {
+      return { ok: false, error: check.reason };
     }
-    const plano = estadoEditorial.versaoAprovada;
+    const snap = estadoEditorial.snapshotAprovado;
+    const plano = snap.plano;
     const aulas = Array.isArray(plano.aulas) ? plano.aulas : [];
     if (!aulas.length) return { ok: false, error: 'O plano aprovado não possui aulas para gerar pedidos.' };
 
-    const cruz = o.cruzamentoMrd || null;
-    const mrdRefs = Array.isArray(o.mrdReferencias) ? o.mrdReferencias : [];
-    const rast = o.rastreabilidade || gerarRastreabilidadePlano(plano, cruz, mrdRefs);
+    /* Consome exclusivamente o snapshot aprovado (nunca contexto mutável atual) */
+    const rast = snap.rastreabilidade || gerarRastreabilidadePlano(plano, snap.cruzamentoMrd, snap.mrd ? snap.mrd.referenciasSelecionadas : []);
     const tiposSolicitados = Array.isArray(o.tipos) && o.tipos.length
       ? o.tipos.filter((t) => TIPOS_PEDIDO_PRODUCAO[t])
       : ['apostila_unidade', 'apresentacao_unidade', 'slides', ...(o.incluirVideoCurto ? ['video_curto'] : [])];
@@ -918,7 +1104,7 @@
       const refsUnid = [];
       const seenRef = new Set();
       rastUnid.forEach((ra) => (ra.origens || []).forEach((orig) => {
-        const k = orig.obra + '::' + orig.secao + '::' + orig.objetivoCurricular;
+        const k = String(orig.obra) + '::' + String(orig.secao) + '::' + String(orig.objetivoCurricular);
         if (seenRef.has(k)) return;
         seenRef.add(k);
         refsUnid.push({
@@ -929,7 +1115,8 @@
           objetivoCurricular: orig.objetivoCurricular,
           habilidadeBncc: orig.habilidadeBncc,
           evidencia: orig.evidencia,
-          classificacaoEpistemologica: orig.classificacaoEpistemologica
+          classificacaoEpistemologica: orig.classificacaoEpistemologica,
+          pendenciaConfirmacaoDocente: Boolean(orig.pendenciaConfirmacaoDocente)
         });
       }));
 
@@ -947,7 +1134,12 @@
           tipoRotulo: TIPOS_PEDIDO_PRODUCAO[tipo],
           status: 'pendente',
           planoHash: estadoEditorial.hashAprovado,
-          aprovadoPor: estadoEditorial.aprovadoPor,
+          snapshotHash: estadoEditorial.snapshotHash,
+          contextHash: estadoEditorial.contextHashAprovado,
+          ano: snap.ano,
+          bimestre: snap.bimestre,
+          versaoCurricular: snap.versaoCurricular,
+          aprovadoPor: snap.aprovadoPor,
           objetivosCurriculares: objsUnid,
           bnccCodigos: bnccUnid,
           aulasPlanejadas: aulasUnid.map((a) => ({ numero: a.numero, titulo: a.titulo, objetivos: a.objetivos || [] })),
@@ -966,8 +1158,15 @@
         schema: 'mathlab.fila-producao/1',
         geradoEm: new Date().toISOString(),
         planoHash: estadoEditorial.hashAprovado,
-        aprovadoPor: estadoEditorial.aprovadoPor,
-        aprovadoEm: estadoEditorial.aprovadoEm,
+        snapshotHash: estadoEditorial.snapshotHash,
+        contextHash: estadoEditorial.contextHashAprovado,
+        ano: snap.ano,
+        bimestre: snap.bimestre,
+        versaoCurricular: snap.versaoCurricular,
+        mrdVersao: snap.mrd ? snap.mrd.versao : null,
+        mrdHash: snap.mrd ? snap.mrd.hash : null,
+        aprovadoPor: snap.aprovadoPor,
+        aprovadoEm: snap.aprovadoEm,
         totalPedidos: pedidos.length,
         pedidos,
         rastreabilidade: rast
@@ -994,5 +1193,5 @@
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });

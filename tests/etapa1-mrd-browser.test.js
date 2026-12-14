@@ -110,8 +110,34 @@ test('Playwright E2E Etapa 1: fluxo completo MRD global -> Planejar -> Portao ->
     try {
       await page.setInputFiles('#mrd-global-file', tmpExportPath);
       await page.waitForSelector('text=Obra Sintetica 6o ano Volume 4');
+
+      // Verifica persistencia sem duplicacao integral no localStorage e algoritmo SHA-256
+      const persistCheck = await page.evaluate(() => {
+        const ls = JSON.parse(localStorage.getItem('mathlab.mrd.global.v1') || 'null');
+        return {
+          cacheSchema: ls && ls.cacheSchema,
+          hasCatalogInLs: Boolean(ls && ls.catalog),
+          algo: ls && ls.hashAlgorithm
+        };
+      });
+      assert.equal(persistCheck.cacheSchema, 'mathlab.mrd.cache-meta/1');
+      assert.equal(persistCheck.hasCatalogInLs, false);
+      assert.equal(persistCheck.algo, 'SHA-256');
+
+      // Filtro por Volume 4 mantem a obra detectada pelas secoes (Correcao 1)
+      await page.click('button[data-a="mrdvolfilter"][data-v="Volume 4"]');
+      await page.waitForSelector('text=Obra Sintetica 6o ano Volume 4');
+      await page.selectOption('select[data-a="mrdconfirmvol"][data-id="MRD-MAT-2099-0010"]', 'Volume 4');
+      await page.click('button[data-a="mrdvolfilter"][data-v=""]');
+
       await page.click('details summary:has-text("Seções reais")');
       await page.click('input[data-a="mrdtogglesec"]');
+
+      // Recarrega navegador e confirma restauracao via IndexedDB + selecao preservada
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.click('#grp-organizar');
+      await page.click('[data-t="mrd"]');
+      await page.waitForSelector('text=Obra Sintetica 6o ano Volume 4');
     } finally {
       if (fs.existsSync(tmpExportPath)) fs.unlinkSync(tmpExportPath);
     }
@@ -155,13 +181,55 @@ test('Playwright E2E Etapa 1: fluxo completo MRD global -> Planejar -> Portao ->
     await page.fill('#bim-aprov-por', 'Prof. Alessandro');
     await page.click('[data-a="bimaprovar"]');
     await page.waitForSelector('#bim-editorial-status');
+
+    // Alterar bimestre apos aprovacao invalida o snapshot e bloqueia a fila (Correcao 2)
+    await page.selectOption('#bim-bi', '3');
+    await page.waitForFunction(() => {
+      const st = document.querySelector('#bim-editorial-status')?.textContent || '';
+      const btn = document.querySelector('[data-a="bimgerarfila"]');
+      return st.includes('invalidada') && btn && btn.disabled;
+    });
+    await page.selectOption('#bim-bi', '4');
+    await page.click('[data-a="bimvalidar"]');
+    await page.click('[data-a="bimaprovar"]');
+
     await page.click('[data-a="bimgerarfila"]');
     await page.waitForSelector('text=PED-001');
 
-    // 17. Registrar lancamento estruturado no Diario
+    // Plano por Unidades E2E integrado com MRD global
+    await page.click('[data-t="plano"]');
+    await page.waitForSelector('text=MRD global: versão');
+    const bpJson = JSON.stringify({
+      schema: 'mathlab.blueprint/1',
+      title: 'Geometria Espacial E2E',
+      discipline: 'Matemática',
+      level: '6º ano EF',
+      topic: 'Poliedros',
+      duration: '2 aulas',
+      objectives: ['EF06MA17'],
+      units: [{ id: 'u1', title: 'Sólidos e planificações', goal: 'Identificar poliedros', blockTypes: ['conceito', 'atividade'], mustCover: ['Faces'], dependsOn: [] }],
+      limitations: []
+    });
+    await page.fill('#pl-resp', bpJson);
+    await page.click('[data-a="importplan"]');
+    await page.fill('#pl-quem', 'Prof. Alessandro');
+    await page.click('[data-a="approveplan"]');
+    await page.fill('#pl-ures', JSON.stringify({
+      schema: 'mathlab.unit/1',
+      unitId: 'u1',
+      blocks: [{ type: 'conceito', title: 'Poliedros', content: 'Sólidos limitados por polígonos.' }],
+      forNextUnit: { terms: ['Poliedro'], notation: [], assumed: [] },
+      limitations: []
+    }));
+    await page.click('[data-a="applyunit"]');
+    await page.waitForSelector('text=1 blocos até agora');
+
+    // 17. Registrar lancamento estruturado no Diario (distinguindo planejado vs utilizado)
     await page.click('#grp-organizar');
     await page.click('[data-t="diario"]');
     await page.click('[data-a="novodiario"]');
+    const mrdUtilValInicial = await page.inputValue('#dr-mrd-refs');
+    assert.equal(mrdUtilValInicial, '');
     await page.fill('#dr-tema', 'Solidos geometricos e planificacoes');
     await page.fill('#dr-atividades', 'Construcao de planificacoes em papel');
     await page.click('[data-a="adddiario"]');

@@ -1784,10 +1784,29 @@
 
   function buildBlueprintRequest(r) {
     r = r || {};
+    const mrdRefs = Array.isArray(r.mrdReferencias) ? r.mrdReferencias : [];
+    const cruz = r.mrdCruzamento || null;
+    const mrdBlock = [];
+    if (mrdRefs.length) {
+      mrdBlock.push('');
+      mrdBlock.push('REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD (versão: ' + (r.mrdVersion || 'não informada') + '; somente metadados, sem inventar páginas ou trechos):');
+      mrdRefs.forEach((ref) => {
+        const pags = ref.pages && ref.pages.start != null ? ('p. ' + ref.pages.start + (ref.pages.end != null && ref.pages.end !== ref.pages.start ? ' a ' + ref.pages.end : '')) : 'páginas não informadas';
+        const habs = Array.isArray(ref.declaredSkills) && ref.declaredSkills.length ? ref.declaredSkills.join(', ') : 'sem habilidade BNCC declarada';
+        mrdBlock.push('- Obra: ' + (ref.title || ref.workId) + ' | Volume: ' + (ref.volume || 'não informado') + ' | Seção: ' + (ref.sectionTitle || 'obra completa') + ' | ' + pags + ' | BNCC: ' + habs);
+      });
+      if (cruz && Array.isArray(cruz.divergenciasSequencia) && cruz.divergenciasSequencia.length) {
+        mrdBlock.push('DIVERGÊNCIAS DE SEQUÊNCIA/BIMESTRE NA MRD (registrar em limitations se não resolvidas): ' + cruz.divergenciasSequencia.join(' ; '));
+      }
+      if (cruz && Array.isArray(cruz.objetivosSemSecao) && cruz.objetivosSemSecao.length) {
+        mrdBlock.push('LACUNAS SEM SEÇÃO CORRESPONDENTE NA MRD: ' + cruz.objetivosSemSecao.map((x) => x.codigoObjetivo).join(', '));
+      }
+    }
     return [
       'Monte o PLANO (não o material) de uma apostila. Ainda não escreva o conteúdo das aulas.',
       'Disciplina: ' + (r.discipline || '[informe]'), 'Etapa: ' + (r.level || '[informe]'), 'Tema: ' + (r.topic || '[informe]'), 'Duração: ' + (r.duration || '[informe]'),
       r.objectives ? 'Objetivos desejados: ' + r.objectives : null,
+      ...mrdBlock,
       '',
       'Responda SOMENTE com um bloco de código JSON no formato ' + BLUEPRINT_SCHEMA + ':',
       '{"schema":"' + BLUEPRINT_SCHEMA + '","title":"","discipline":"","level":"","topic":"","duration":"","epistemicType":"formal|empirica|interpretativa|historica|linguistica|pratica|geral","objectives":["..."],',
@@ -1795,6 +1814,28 @@
       ' "limitations":["o que este plano não cobre"]}',
       'Regras: de 2 a 8 unidades, ids curtos sem espaço (u1, u2...), ordem didática, cada unidade com objetivo verificável. Não inclua aprovação nem validação: quem aprova o plano é o professor, no site.',
     ].filter((x) => x !== null).join('\n');
+  }
+
+  function hashBlueprintContexto(ctx) {
+    if (!ctx || typeof ctx !== 'object') return '';
+    const refs = Array.isArray(ctx.mrdReferencias)
+      ? ctx.mrdReferencias.map((r) => ({
+          workId: r.workId || null,
+          sectionTitle: r.sectionTitle || null,
+          volume: r.volume || null,
+          declaredSkills: Array.isArray(r.declaredSkills) ? r.declaredSkills.slice() : []
+        }))
+      : [];
+    const base = JSON.stringify({
+      mrdVersion: ctx.mrdVersion || null,
+      mrdHash: ctx.mrdHash || null,
+      ano: ctx.ano ?? null,
+      bimestre: ctx.bimestre ?? null,
+      versaoCurricular: ctx.versaoCurricular || null,
+      refs
+    });
+    let h = 0x811c9dc5; for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
   }
 
   function hashBlueprint(bp) {
@@ -1815,7 +1856,7 @@
       schema: BLUEPRINT_SCHEMA, id: String(o.id || uid('plano')), title: String(o.title || o.topic || '').trim(), discipline: String(o.discipline || '').trim(), level: String(o.level || '').trim(),
       topic: String(o.topic || '').trim(), duration: String(o.duration || '').trim(), epistemicType: EPISTEMIC[o.epistemicType] ? o.epistemicType : detectType(o.discipline),
       objectives: arr(o.objectives), units, limitations: arr(o.limitations),
-      aprovacao: { aprovado: false, aprovadoPor: '', data: '', hash: '' }, progress: {}, material: null,
+      aprovacao: { aprovado: false, aprovadoPor: '', data: '', hash: '', contextHash: '' }, snapshotAprovado: null, progress: {}, material: null,
     };
   }
 
@@ -1835,23 +1876,46 @@
     function arr2(x) { return Array.isArray(x) ? x : []; }
   }
 
-  function estadoBlueprint(bp) {
+  function estadoBlueprint(bp, currentCtx) {
     const a = (bp && bp.aprovacao) || {};
     const completa = a.aprovado === true && String(a.aprovadoPor || '').trim() && String(a.data || '').trim();
     if (!completa) return { aprovado: false, desatualizado: false, texto: 'Plano aguardando aprovação do professor' };
     if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
+    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
+      return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    }
     return { aprovado: true, desatualizado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
 
   // Aprovar é ação humana explícita: exige nome de pessoa e data. Nome de ferramenta ou de IA é recusado.
-  function approveBlueprint(bp, nome, dataISO) {
+  function approveBlueprint(bp, nome, dataISO, ctxOpts) {
     nome = String(nome || '').trim();
     if (!nome) return { ok: false, error: 'Informe quem está aprovando o plano.' };
     if (ATOR_AUTOMATICO.test(nome)) return { ok: false, error: 'A aprovação precisa ser de uma pessoa, não de "' + nome + '".' };
     if (!bp.units.length) return { ok: false, error: 'O plano não tem unidades.' };
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
     const novo = clone(bp);
-    novo.aprovacao = { aprovado: true, aprovadoPor: nome, data: String(dataISO || new Date().toISOString().slice(0, 10)), hash: hashBlueprint(novo) };
+    const ctx = ctxOpts || {};
+    const ctxHash = hashBlueprintContexto(ctx);
+    const dataAprov = String(dataISO || new Date().toISOString().slice(0, 10));
+    const bpHash = hashBlueprint(novo);
+    const mrdRefs = Array.isArray(ctx.mrdReferencias) ? clone(ctx.mrdReferencias) : [];
+    novo.aprovacao = { aprovado: true, aprovadoPor: nome, data: dataAprov, hash: bpHash, contextHash: ctxHash };
+    novo.snapshotAprovado = {
+      schema: 'mathlab.blueprint-snapshot/1',
+      aprovadoPor: nome,
+      data: dataAprov,
+      blueprintHash: bpHash,
+      contextHash: ctxHash,
+      ano: ctx.ano ?? null,
+      bimestre: ctx.bimestre ?? null,
+      versaoCurricular: ctx.versaoCurricular || null,
+      mrdVersion: ctx.mrdVersion || null,
+      mrdHash: ctx.mrdHash || null,
+      mrdHashAlgorithm: ctx.mrdHashAlgorithm || null,
+      mrdReferencias: mrdRefs,
+      cruzamentoMrd: ctx.mrdCruzamento ? clone(ctx.mrdCruzamento) : null
+    };
     return { ok: true, blueprint: novo };
   }
 
@@ -1877,13 +1941,19 @@
     return out;
   }
 
-  function buildUnitRequest(bp) {
-    const e = estadoBlueprint(bp);
-    if (!e.aprovado) return { ok: false, error: e.desatualizado ? 'A aprovação do plano está desatualizada. Aprove de novo.' : 'Aprove o plano antes de gerar unidades.' };
+  function buildUnitRequest(bp, currentCtx) {
+    const e = estadoBlueprint(bp, currentCtx);
+    if (!e.aprovado) return { ok: false, error: e.desatualizado ? (e.texto + '. Aprove de novo.') : 'Aprove o plano antes de gerar unidades.' };
     const u = proximaUnidade(bp);
     if (!u) return { ok: false, error: 'Todas as unidades já foram geradas.' };
     const i = bp.units.indexOf(u);
     const ac = i > 0 ? estadoAcumulado(bp, i) : null;
+    const snap = bp.snapshotAprovado || {};
+    const mrdRefs = Array.isArray(snap.mrdReferencias) ? snap.mrdReferencias : [];
+    const mrdLinhas = mrdRefs.length
+      ? ['Referências MRD congeladas na aprovação (use apenas metadados autorizados; não invente páginas):',
+        ...mrdRefs.map((r) => '- ' + (r.title || r.workId) + (r.sectionTitle ? ' / ' + r.sectionTitle : '') + (r.volume ? ' (' + r.volume + ')' : ''))]
+      : [];
     const carry = ac && (ac.terms.length || ac.notation.length || ac.assumed.length || ac.usados.length)
       ? ['Estado acumulado das unidades 1 a ' + i + ' (use exatamente estes termos e notações; não redefina o que já foi ensinado):',
         ac.terms.length ? 'Termos já definidos: ' + ac.terms.join('; ') : null,
@@ -1897,6 +1967,7 @@
       u.mustCover.length ? 'Cobrir obrigatoriamente: ' + u.mustCover.join('; ') : null,
       u.blockTypes.length ? 'Tipos de bloco previstos: ' + u.blockTypes.join(', ') : null,
       'Plano completo, só para você saber o lugar desta unidade (NÃO escreva as outras): ' + bp.units.map((x, k) => (k + 1) + '. ' + x.title).join(' | '),
+      ...mrdLinhas,
       ...carry, '',
       'Responda SOMENTE com um bloco de código JSON no formato ' + UNIT_SCHEMA + ':',
       '{"schema":"' + UNIT_SCHEMA + '","unitId":"' + u.id + '","blocks":[{"type":"conceito","title":"","content":"","callout":null}],"forNextUnit":{"terms":["termos definidos aqui"],"notation":["notação adotada"],"assumed":["o que já foi ensinado"]},"limitations":[]}',
@@ -1905,9 +1976,9 @@
     return { ok: true, texto, unitId: u.id };
   }
 
-  function applyUnit(bp, text) {
-    const e = estadoBlueprint(bp);
-    if (!e.aprovado) return { ok: false, error: 'Aprove o plano antes de aplicar unidades.' };
+  function applyUnit(bp, text, currentCtx) {
+    const e = estadoBlueprint(bp, currentCtx);
+    if (!e.aprovado) return { ok: false, error: e.desatualizado ? (e.texto + '. Aprove de novo.') : 'Aprove o plano antes de aplicar unidades.' };
     const r = parseModelJson(text); if (!r.ok) return r;
     const d = r.data; const warnings = [];
     if (d.schema !== UNIT_SCHEMA) return { ok: false, error: 'A resposta não é uma unidade (esperado "' + UNIT_SCHEMA + '").' };
@@ -1922,15 +1993,56 @@
     const nk2 = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     blocos.filter((b) => b.type === 'conceito').forEach((b) => { const o = ac.origem[nk2(b.title)]; if (o) warnings.push('O conceito "' + String(b.title).trim() + '" já foi definido na unidade ' + o + '. Confira se a unidade ' + esperada.id + ' não repete a definição.'); });
     const novo = clone(bp);
-    if (!novo.material) novo.material = normalize({ title: novo.title, discipline: novo.discipline, level: novo.level, topic: novo.topic, duration: novo.duration, epistemicType: novo.epistemicType, objectives: novo.objectives, blocks: [], meta: { generatedBy: 'plano-por-unidades', planId: novo.id } });
+    const snap = novo.snapshotAprovado || {};
+    const mrdRefs = Array.isArray(snap.mrdReferencias) ? clone(snap.mrdReferencias) : [];
+    if (!novo.material) {
+      novo.material = normalize({
+        title: novo.title, discipline: novo.discipline, level: novo.level, topic: novo.topic,
+        duration: novo.duration, epistemicType: novo.epistemicType, objectives: novo.objectives,
+        blocks: [],
+        meta: {
+          generatedBy: 'plano-por-unidades',
+          planId: novo.id,
+          planSnapshotHash: (novo.aprovacao && novo.aprovacao.hash) || null,
+          mrdVersion: snap.mrdVersion || null,
+          mrdReferences: mrdRefs
+        }
+      });
+    } else if (mrdRefs.length) {
+      novo.material.meta = Object.assign({}, novo.material.meta || {}, { mrdVersion: snap.mrdVersion || null, mrdReferences: mrdRefs });
+    }
     const nb = normalize({ blocks: blocos }).blocks.map((b, k) => Object.assign(b, { id: esperada.id + '_b' + (k + 1) }));
     novo.material.blocks = novo.material.blocks.concat(nb);
     if (Array.isArray(d.limitations)) d.limitations.map(String).map((x) => x.trim()).filter((x) => x && !novo.material.limitations.includes(x)).forEach((x) => novo.material.limitations.push(x));
     const fn = d.forNextUnit && typeof d.forNextUnit === 'object' ? d.forNextUnit : {};
     const l = (x) => (Array.isArray(x) ? x.map(String).map((t) => t.trim()).filter(Boolean) : []);
-    novo.progress[esperada.id] = { at: new Date().toISOString(), blocks: nb.length, forNext: { terms: l(fn.terms), notation: l(fn.notation), assumed: l(fn.assumed) } };
+    novo.progress[esperada.id] = { at: new Date().toISOString(), blocks: nb.length, forNext: { terms: l(fn.terms), notation: l(fn.notation), assumed: l(fn.assumed), mrdRefsCount: mrdRefs.length } };
     ['revisao', 'references', 'aprovacao'].forEach((k) => { if (k in d) warnings.push('Ignorei "' + k + '" na resposta: unidades só trazem blocos, passagem adiante e limitações.'); });
     return { ok: true, blueprint: novo, unitId: esperada.id, added: nb.length, warnings, completo: !proximaUnidade(novo) };
+  }
+
+  function exportarRastreabilidadeBlueprint(bp) {
+    if (!bp || typeof bp !== 'object') return null;
+    const snap = bp.snapshotAprovado || {};
+    return {
+      schema: 'mathlab.rastreabilidade-blueprint/1',
+      geradoEm: new Date().toISOString(),
+      planId: bp.id,
+      titulo: bp.title,
+      aprovado: Boolean(bp.aprovacao && bp.aprovacao.aprovado),
+      aprovadoPor: (bp.aprovacao && bp.aprovacao.aprovadoPor) || null,
+      blueprintHash: (bp.aprovacao && bp.aprovacao.hash) || hashBlueprint(bp),
+      contextHash: (bp.aprovacao && bp.aprovacao.contextHash) || null,
+      mrdVersion: snap.mrdVersion || null,
+      mrdReferences: Array.isArray(snap.mrdReferencias) ? clone(snap.mrdReferencias) : [],
+      unidades: (bp.units || []).map((u) => ({
+        id: u.id,
+        title: u.title,
+        goal: u.goal,
+        gerada: Boolean(bp.progress && bp.progress[u.id]),
+        blocos: (bp.progress && bp.progress[u.id] && bp.progress[u.id].blocks) || 0
+      }))
+    };
   }
 
   /* ---------- exportação ---------- */
@@ -2931,5 +3043,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });

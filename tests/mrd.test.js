@@ -120,3 +120,112 @@ test('detectarVolumes6Ano identifica volumes presentes, registra ausentes e marc
  assert.equal(det.encontrados[0].ordemInferida,true);
  assert.equal(det.encontrados[0].requerConfirmacaoProfessor,true);
 });
+
+test('Correção 1: detecção e filtro de volumes usam classificação unificada e distinguem estados', async () => {
+ const storage = createMemStorage(false);
+ const svc = MRD.createMrdService({ storage, disableIndexedDb: true });
+ const exp = {
+  schema: 'mathlab.biblioteca-export/1',
+  geradoEm: '2026-12-14',
+  versaoCatalogo: '2026-12-14-vol',
+  aviso: 'Sintético',
+  obras: [
+   { id: 'W-SEC-4', titulo: 'Matemática 6º ano', anoEscolar: '6º ano', secoes: [{ titulo: 'Figuras geométricas espaciais', paginaInicio: 2, paginaFim: 8 }], limites: [] },
+   { id: 'W-CONFL', titulo: 'Matemática 6º ano Volume 1', anoEscolar: '6º ano', secoes: [{ titulo: 'Figuras geométricas espaciais', paginaInicio: 10, paginaFim: 20 }], limites: [] },
+   { id: 'W-COL-3', titulo: 'Matemática 6º ano', colecao: 'Coleção Didática Volume 3', anoEscolar: '6º ano', secoes: [{ titulo: 'Números decimais e porcentagem', paginaInicio: 30, paginaFim: 40 }], limites: [] },
+   { id: 'W-SEM-EVID', titulo: 'Caderno de Apoio 6º ano', anoEscolar: '6º ano', secoes: [{ titulo: 'Revisão geral', paginaInicio: 1, paginaFim: 5 }], limites: [] },
+   { id: 'W-AUSENTE', titulo: 'Guia 6º ano', anoEscolar: '6º ano', secoes: [], limites: [] }
+  ]
+ };
+ await svc.importExport(exp);
+ const det = MRD.detectarVolumes6Ano(exp.obras);
+ assert.ok(det.encontrados.some((e) => e.volume === 4 && e.obras.some((o) => o.id === 'W-SEC-4')));
+ const filt4 = svc.listWorks({ volume: 'Volume 4' });
+ assert.ok(filt4.some((o) => o.id === 'W-SEC-4' && o._volumeClassificacao.estado === 'inferido_conteudo'));
+ assert.ok(filt4.some((o) => o.id === 'W-CONFL' && o._volumeClassificacao.conflitoMetadados === true));
+
+ const filt3 = svc.listWorks({ volume: 'Volume 3' });
+ assert.ok(filt3.some((o) => o.id === 'W-COL-3' && o._volumeClassificacao.estado === 'declarado_metadados'));
+
+ const all = svc.listWorks();
+ assert.equal(all.find((o) => o.id === 'W-SEM-EVID')._volumeClassificacao.estado, 'sem_evidencia_suficiente');
+ assert.equal(all.find((o) => o.id === 'W-AUSENTE')._volumeClassificacao.estado, 'ausente');
+
+ const conf = svc.confirmarVolumeObra('W-SEC-4', 'Volume 4');
+ assert.equal(conf.ok, true);
+ assert.equal(conf.classificacao.estado, 'confirmado_professor');
+});
+
+test('Correção 3: IndexedDB armazena catálogo completo e localStorage recebe apenas metadados mínimos', async () => {
+ const storage = createMemStorage(false);
+ let idbStore = null;
+ const mockIdb = {
+  async get() { return idbStore ? JSON.parse(JSON.stringify(idbStore)) : null; },
+  async set(v) { idbStore = JSON.parse(JSON.stringify(v)); return true; },
+  async clear() { idbStore = null; return true; }
+ };
+ const svc = MRD.createMrdService({ storage, indexedDbBackend: mockIdb });
+ const exp = sample();
+ const res = await svc.importExport(exp);
+ assert.equal(res.ok, true);
+ assert.equal(res.status.storageMode, 'indexeddb');
+ assert.ok(idbStore && Array.isArray(idbStore.catalog.obras));
+ const lsRaw = JSON.parse(storage.getItem(MRD.STORAGE_KEY));
+ assert.equal(lsRaw.cacheSchema, MRD.CACHE_META_SCHEMA);
+ assert.equal(lsRaw.catalog, undefined);
+
+ // Falha de IndexedDB bloqueia sucesso falso da importação
+ const failingIdb = {
+  async get() { return null; },
+  async set() { throw new Error('QuotaExceededError'); },
+  async clear() { return true; }
+ };
+ const svcFailIdb = MRD.createMrdService({ storage: createMemStorage(false), indexedDbBackend: failingIdb });
+ const failRes = await svcFailIdb.importExport(exp);
+ assert.equal(failRes.ok, false);
+ assert.match(failRes.error, /IndexedDB/);
+ assert.ok(svcFailIdb.getStatus().persistenceError);
+
+ // Precedência: cache com referência mais nova não sobrescreve catálogo íntegro do IndexedDB
+ storage.setItem(MRD.STORAGE_KEY, JSON.stringify({ cacheSchema: MRD.CACHE_META_SCHEMA, recordVersion: 3, hash: 'sha256-' + '0'.repeat(64), importedAt: '2027-01-01T00:00:00.000Z' }));
+ const svcHyd = MRD.createMrdService({ storage, indexedDbBackend: mockIdb });
+ const stHyd = await svcHyd.hydrate();
+ assert.equal(stHyd.disponivel, true);
+ assert.equal(stHyd.hash, res.status.hash);
+
+ // Limpeza integral
+ await svcHyd.clearLibrary();
+ assert.equal(idbStore, null);
+ assert.equal(storage.getItem(MRD.STORAGE_KEY), null);
+});
+
+test('Correção 4 e 11: hash canônico diferencia SHA-256 vs FNV e fronteira rejeita caminhos internos e PDFs', async () => {
+ const storage = createMemStorage(false);
+ const svc = MRD.createMrdService({ storage, disableIndexedDb: true });
+ const d1 = sample();
+ const d2 = { obras: d1.obras, aviso: d1.aviso, versaoCatalogo: d1.versaoCatalogo, geradoEm: d1.geradoEm, schema: d1.schema };
+ assert.equal(await MRD.computeExportHash(d1), await MRD.computeExportHash(d2));
+
+ const fb = await MRD.computeExportHashDetailed(d1, { forceFallback: true });
+ assert.match(fb.value, /^fnv-/);
+ assert.equal(fb.isCryptographic, false);
+ assert.match(fb.algorithm, /FNV-1a-64/);
+
+ const impFb = await svc.importExport(d1, { forceFallback: true });
+ assert.equal(impFb.ok, true);
+ assert.equal(impFb.status.isCryptographicHash, false);
+ const div = await svc.verifyIntegrity({ forceFallback: false });
+ assert.equal(div.ok, false);
+ assert.match(div.error, /Algoritmo/);
+
+ for (const bad of [
+  d => { d.obras[0].referencia = 'C:\\Privado\\livro.pdf'; },
+  d => { d.obras[0].referencia = '/Users/prof/privado.pdf'; },
+  d => { d.obras[0].referencia = 'http://127.0.0.1:8080/interno'; },
+  d => { d.obras[0].secoes[0].titulo = 'data:application/pdf;base64,AAAA'; }
+ ]) {
+  const copy = sample();
+  bad(copy);
+  assert.equal(MRD.validateExport(copy).ok, false);
+ }
+});

@@ -292,14 +292,28 @@ test('portão editorial bloqueia fila antes de aprovação e gera pedidos por un
   const reprov = P.aprovarPlanoEditorial(ed, { plano, aprovadoPor: '' });
   assert.equal(reprov.ok, false);
 
-  const aprov = P.aprovarPlanoEditorial(ed, { plano, aprovadoPor: 'Prof. Alessandro' });
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 4 });
+  const aprov = P.aprovarPlanoEditorial(ed, {
+    plano,
+    aprovadoPor: 'Prof. Alessandro',
+    ano: 6,
+    bimestre: 4,
+    versaoCurricular: '2027-v1',
+    objetivos: objs,
+    mrdVersion: '2026-12-14',
+    mrdHash: 'sha256-abc',
+    mrdReferencias: refs,
+    cruzamentoMrd: cr
+  });
   assert.equal(aprov.ok, true);
   assert.equal(aprov.estado.status, 'aprovado');
+  assert.ok(aprov.estado.snapshotAprovado && Object.isFrozen(aprov.estado.snapshotAprovado));
 
-  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 4 });
   const fg = P.gerarFilaProducao(aprov.estado, {
-    cruzamentoMrd: cr,
-    mrdReferencias: refs,
+    contextoAtual: {
+      ano: 6, bimestre: 4, versaoCurricular: '2027-v1', objetivos: objs,
+      mrdVersion: '2026-12-14', mrdHash: 'sha256-abc', mrdReferencias: refs, minutosPorAula: 50
+    },
     incluirVideoCurto: true,
     motionDisponivel: true,
     isolabVinculos: [{ sceneId: 'cena-demo', objetivoId: 'OBJ-013', status: 'aprovado' }]
@@ -319,4 +333,101 @@ test('portão editorial bloqueia fila antes de aprovação e gera pedidos por un
 
   const json = P.exportarFilaProducaoJson(upd.fila);
   assert.equal(json.rastreabilidade.schema, 'mathlab.rastreabilidade-plano/1');
+});
+
+test('Correção 2: invalidação automática por alteração de ano, bimestre, MRD, currículo, fontes ou hash adulterado', () => {
+  const objs = [{ id: 'OBJ-013', ano: 6, bimestre: 4, descricao: 'Figuras geométricas espaciais', bnccCodigos: ['EF06MA17'] }];
+  const refs = [{ workId: 'W1', title: 'Livro Vol. 4', volume: 'Volume 4', sectionTitle: 'Figuras geométricas espaciais', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] }];
+  const plano = {
+    schema: P.SCHEMA, ano: 6, bimestre: 4, minutosPorAula: 50,
+    metodologias: [{ id: 'M1', pais: 'Singapura', nome: 'CPA', referencias: [{ autores: 'A', titulo: 'T', ano: '2020' }], verificado: true }],
+    aulas: [{ numero: 1, unidade: 'U1', titulo: 'Planificações', objetivos: ['OBJ-013'], bnccCodigos: ['EF06MA17'], metodologias: ['M1'], dua: { engajamento: 'a', representacao: 'b', acaoExpressao: 'c' }, avaliacaoFormativa: 'sim' }],
+    lacunas: []
+  };
+  const baseCtx = { ano: 6, bimestre: 4, versaoCurricular: '2027-v1', objetivos: objs, mrdVersion: 'v1', mrdHash: 'sha256-1', mrdReferencias: refs, fontes: [{ id: 'F1', tipo: 'guia_sp_2027', nome: 'Guia' }], minutosPorAula: 50 };
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 4 });
+  const aprov = P.aprovarPlanoEditorial(P.criarEstadoEditorialPlano(plano), Object.assign({}, baseCtx, { plano, aprovadoPor: 'Prof. Alessandro', cruzamentoMrd: cr }));
+  assert.equal(aprov.ok, true);
+
+  for (const mutCtx of [
+    Object.assign({}, baseCtx, { ano: 7 }),
+    Object.assign({}, baseCtx, { bimestre: 3 }),
+    Object.assign({}, baseCtx, { versaoCurricular: '2027-v2' }),
+    Object.assign({}, baseCtx, { mrdVersion: 'v2' }),
+    Object.assign({}, baseCtx, { mrdReferencias: [] }),
+    Object.assign({}, baseCtx, { fontes: [{ id: 'F1', tipo: 'guia_sp_2027', nome: 'Guia Alterado' }] })
+  ]) {
+    const chk = P.verificarValidadeSnapshotEditorial(aprov.estado, mutCtx);
+    assert.equal(chk.valid, false);
+    assert.equal(chk.invalidated, true);
+    const bloqueio = P.gerarFilaProducao(aprov.estado, { contextoAtual: mutCtx });
+    assert.equal(bloqueio.ok, false);
+  }
+
+  // Hash divergente bloqueia geração da fila
+  const adulterado = Object.assign({}, aprov.estado, { hashAprovado: 'pln-0000000000000000' });
+  assert.equal(P.gerarFilaProducao(adulterado, { contextoAtual: baseCtx }).ok, false);
+
+  // Edição do plano após aprovação invalida
+  const editado = P.editarPlanoEditorial(aprov.estado, Object.assign({}, plano, { minutosPorAula: 45 }), 'Ajuste');
+  assert.equal(editado.status, 'rascunho');
+  assert.equal(P.gerarFilaProducao(editado, { contextoAtual: baseCtx }).ok, false);
+});
+
+test('Correção 5: rastreabilidade nunca atribui referência MRD sem evidência e mantém campos nulos', () => {
+  const plano = { aulas: [{ numero: 1, titulo: 'Aula sem match', objetivos: ['OBJ-999'], bnccCodigos: ['EF06MA99'] }] };
+  const refsNaoRelacionadas = [{ workId: 'W-IRR', title: 'Obra Não Relacionada', volume: 'Volume 1', sectionTitle: 'Sistema Decimal', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, declaredSkills: ['EF06MA01'] }];
+  const cruzSemMatch = P.cruzarObjetivosComMrd([{ id: 'OBJ-999', descricao: 'Tema diferente', bnccCodigos: ['EF06MA99'] }], refsNaoRelacionadas, { ano: 6, bimestre: 4 });
+  const rast = P.gerarRastreabilidadePlano(plano, cruzSemMatch, refsNaoRelacionadas);
+  const orig = rast.aulas[0].origens[0];
+  assert.equal(orig.obra, null);
+  assert.equal(orig.volume, null);
+  assert.equal(orig.secao, null);
+  assert.equal(orig.paginas, null);
+  assert.equal(orig.classificacaoEpistemologica, 'inconclusivo');
+  assert.equal(orig.pendenciaConfirmacaoDocente, true);
+
+  const rastSemRef = P.gerarRastreabilidadePlano(plano, null, []);
+  assert.equal(rastSemRef.aulas[0].origens[0].obra, null);
+  assert.equal(rastSemRef.aulas[0].origens[0].classificacaoEpistemologica, 'ausencia_de_referencia');
+});
+
+test('Plano por Unidades integra MRD no pedido, snapshot, invalidação e exportação de rastreabilidade', () => {
+  const C = require('../js/core.js');
+  const refs = [{ workId: 'W1', title: 'Obra Sintética', volume: 'Volume 4', sectionTitle: 'Figuras espaciais', pages: { start: 2, end: 8 }, declaredSkills: ['EF06MA17'] }];
+  const ctx = { ano: 6, bimestre: 4, versaoCurricular: '2027-v1', mrdVersion: 'v1', mrdHash: 'sha256-1', mrdReferencias: refs };
+  const req = C.buildBlueprintRequest(Object.assign({ discipline: 'Matemática', level: '6º ano EF', topic: 'Geometria', duration: '4 aulas' }, ctx));
+  assert.match(req, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
+  assert.match(req, /Obra Sintética/);
+
+  const imp = C.importBlueprint(JSON.stringify({
+    schema: C.BLUEPRINT_SCHEMA, title: 'Geometria 6o ano', discipline: 'Matemática', level: '6º ano EF', topic: 'Geometria', duration: '4 aulas',
+    objectives: ['EF06MA17'],
+    units: [{ id: 'u1', title: 'Sólidos', goal: 'Identificar poliedros', blockTypes: ['conceito', 'atividade'], mustCover: ['Planificações'], dependsOn: [] }],
+    limitations: []
+  }));
+  assert.equal(imp.ok, true);
+  const aprov = C.approveBlueprint(imp.blueprint, 'Prof. Alessandro', '2026-12-14', ctx);
+  assert.equal(aprov.ok, true);
+  assert.equal(aprov.blueprint.snapshotAprovado.mrdReferencias.length, 1);
+
+  // Mudança no contexto MRD invalida Plano por Unidades aprovado
+  const ctxMudou = Object.assign({}, ctx, { mrdReferencias: [] });
+  assert.equal(C.estadoBlueprint(aprov.blueprint, ctxMudou).desatualizado, true);
+  assert.equal(C.buildUnitRequest(aprov.blueprint, ctxMudou).ok, false);
+
+  const uReq = C.buildUnitRequest(aprov.blueprint, ctx);
+  assert.equal(uReq.ok, true);
+  assert.match(uReq.texto, /Obra Sintética/);
+
+  const applied = C.applyUnit(aprov.blueprint, JSON.stringify({
+    schema: C.UNIT_SCHEMA, unitId: 'u1',
+    blocks: [{ type: 'conceito', title: 'Poliedros', content: 'Faces, vértices e arestas.' }],
+    forNextUnit: { terms: ['Poliedro'], notation: [], assumed: [] }, limitations: []
+  }), ctx);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.blueprint.material.meta.mrdReferences[0].workId, 'W1');
+  const rastBp = C.exportarRastreabilidadeBlueprint(applied.blueprint);
+  assert.equal(rastBp.schema, 'mathlab.rastreabilidade-blueprint/1');
+  assert.equal(rastBp.mrdReferences[0].workId, 'W1');
 });
