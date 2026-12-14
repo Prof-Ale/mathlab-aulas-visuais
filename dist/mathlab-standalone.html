@@ -5384,20 +5384,27 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (!completa) return { aprovado: false, desatualizado: false, adulterado: false, texto: 'Plano aguardando aprovação do professor' };
     if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
     const snap = bp && bp.snapshotAprovado;
-    if (snap && typeof snap === 'object') {
-      if (snap.plano && hashBlueprint(snap.plano) !== a.hash) {
-        return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
-      }
-      if (a.snapshotHash) {
-        const semHash = Object.assign({}, snap);
-        delete semHash.snapshotHash;
-        if (hashDeterministico64(semHash) !== a.snapshotHash) {
-          return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
-        }
-      }
+    if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação inválida: snapshot de aprovação ausente. Aprove o plano novamente.' };
     }
-    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
-      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    if (snap.schema !== 'mathlab.blueprint-snapshot/1' || !snap.plano || typeof snap.plano !== 'object' || !snap.blueprintHash || !snap.snapshotHash || !a.snapshotHash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Aprovação inválida: snapshot de aprovação incompleto. Aprove o plano novamente.' };
+    }
+    if (snap.blueprintHash !== a.hash || hashBlueprint(snap.plano) !== a.hash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
+    }
+    const semHash = Object.assign({}, snap);
+    delete semHash.snapshotHash;
+    if (snap.snapshotHash !== a.snapshotHash || hashDeterministico64(semHash) !== a.snapshotHash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
+    }
+    if (currentCtx) {
+      if (currentCtx.contextoCompleto === false) {
+        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Contexto curricular incompleto (' + (currentCtx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos') + ').' };
+      }
+      if (a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
+        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+      }
     }
     return { aprovado: true, desatualizado: false, adulterado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
@@ -5409,8 +5416,11 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (ATOR_AUTOMATICO.test(nome)) return { ok: false, error: 'A aprovação precisa ser de uma pessoa, não de "' + nome + '".' };
     if (!bp.units.length) return { ok: false, error: 'O plano não tem unidades.' };
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
-    const novo = clone(bp);
     const ctx = ctxOpts || {};
+    if (ctx.contextoCompleto === false) {
+      return { ok: false, error: 'Contexto curricular incompleto: ' + (ctx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos válidos antes de aprovar.') };
+    }
+    const novo = clone(bp);
     const normCtx = normalizarContextoBlueprint(ctx);
     const ctxHash = hashDeterministico64(normCtx);
     const dataAprov = String(dataISO || new Date().toISOString().slice(0, 10));
@@ -13766,11 +13776,18 @@ ${escopoNota}
     const bimRaw = S.form && S.form.currBim ? Number(S.form.currBim) : null;
     const anoNum = anoRaw && Number.isFinite(anoRaw) ? anoRaw : null;
     const bimNum = bimRaw && bimRaw >= 1 && bimRaw <= 4 ? bimRaw : null;
-    const contextoCompleto = Boolean(anoNum && bimNum);
-    const objetivos = (contextoCompleto && reg && reg.curriculum && P)
+    const versaoCurricular = reg && reg.curriculum && typeof reg.curriculum.versaoCurricular === 'string' && reg.curriculum.versaoCurricular.trim()
+      ? reg.curriculum.versaoCurricular.trim()
+      : null;
+    const objetivos = (anoNum && bimNum && reg && reg.curriculum && P)
       ? P.objetivosDoBimestre(reg.curriculum, anoNum, bimNum)
       : [];
     const habilidades = Array.from(new Set(objetivos.flatMap((o) => Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [])));
+    let contextoMotivo = null;
+    if (!anoNum || !bimNum) contextoMotivo = 'informe ano/série e bimestre';
+    else if (!versaoCurricular) contextoMotivo = 'versão curricular ausente na base local';
+    else if (!objetivos.length) contextoMotivo = 'objetivos curriculares vazios para o ano e bimestre selecionados';
+    const contextoCompleto = Boolean(anoNum && bimNum && versaoCurricular && objetivos.length > 0);
     const mrdCruzamento = (contextoCompleto && P && mrdReferencias.length && objetivos.length)
       ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: bimNum })
       : null;
@@ -13778,7 +13795,8 @@ ${escopoNota}
       ano: anoNum,
       bimestre: bimNum,
       contextoCompleto,
-      versaoCurricular: reg && reg.curriculum ? reg.curriculum.versaoCurricular : null,
+      contextoMotivo,
+      versaoCurricular,
       objetivos,
       habilidades,
       mrdDisponivel: Boolean(st.disponivel),
@@ -13811,10 +13829,10 @@ ${escopoNota}
         '</select></div>' +
       '</div>' +
       (ctx.contextoCompleto
-        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
+        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
             (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
           ').</div>'
-        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: informe ano/série e bimestre. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
+        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
         ? '<p class="muted">Referências incluídas no pedido: ' + ctx.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
         : '') +

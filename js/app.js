@@ -596,11 +596,18 @@
     const bimRaw = S.form && S.form.currBim ? Number(S.form.currBim) : null;
     const anoNum = anoRaw && Number.isFinite(anoRaw) ? anoRaw : null;
     const bimNum = bimRaw && bimRaw >= 1 && bimRaw <= 4 ? bimRaw : null;
-    const contextoCompleto = Boolean(anoNum && bimNum);
-    const objetivos = (contextoCompleto && reg && reg.curriculum && P)
+    const versaoCurricular = reg && reg.curriculum && typeof reg.curriculum.versaoCurricular === 'string' && reg.curriculum.versaoCurricular.trim()
+      ? reg.curriculum.versaoCurricular.trim()
+      : null;
+    const objetivos = (anoNum && bimNum && reg && reg.curriculum && P)
       ? P.objetivosDoBimestre(reg.curriculum, anoNum, bimNum)
       : [];
     const habilidades = Array.from(new Set(objetivos.flatMap((o) => Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [])));
+    let contextoMotivo = null;
+    if (!anoNum || !bimNum) contextoMotivo = 'informe ano/série e bimestre';
+    else if (!versaoCurricular) contextoMotivo = 'versão curricular ausente na base local';
+    else if (!objetivos.length) contextoMotivo = 'objetivos curriculares vazios para o ano e bimestre selecionados';
+    const contextoCompleto = Boolean(anoNum && bimNum && versaoCurricular && objetivos.length > 0);
     const mrdCruzamento = (contextoCompleto && P && mrdReferencias.length && objetivos.length)
       ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: bimNum })
       : null;
@@ -608,7 +615,8 @@
       ano: anoNum,
       bimestre: bimNum,
       contextoCompleto,
-      versaoCurricular: reg && reg.curriculum ? reg.curriculum.versaoCurricular : null,
+      contextoMotivo,
+      versaoCurricular,
       objetivos,
       habilidades,
       mrdDisponivel: Boolean(st.disponivel),
@@ -641,10 +649,10 @@
         '</select></div>' +
       '</div>' +
       (ctx.contextoCompleto
-        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
+        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
             (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
           ').</div>'
-        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: informe ano/série e bimestre. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
+        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
         ? '<p class="muted">Referências incluídas no pedido: ' + ctx.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
         : '') +

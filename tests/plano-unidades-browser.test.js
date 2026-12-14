@@ -109,8 +109,17 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
 
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext();
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      window.__copiedTexts = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (t) => { window.__copiedTexts.push(String(t)); },
+          readText: async () => window.__copiedTexts[window.__copiedTexts.length - 1] || ''
+        },
+        configurable: true
+      });
+    });
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
 
@@ -147,13 +156,13 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
     await page.fill('#pl-top', 'Geometria Espacial');
     await page.fill('#pl-dur', '4 aulas');
     await page.click('[data-a="copyplanreq"]');
-    const reqPlanoText = await page.evaluate(async () => {
-      try { return await navigator.clipboard.readText(); } catch (_) { return ''; }
-    });
-    if (reqPlanoText) {
-      assert.match(reqPlanoText, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
-      assert.match(reqPlanoText, /Figuras geometricas espaciais/);
-    }
+    const reqPlanoText = await page.evaluate(() => window.__copiedTexts[window.__copiedTexts.length - 1] || '');
+    assert.ok(reqPlanoText.length > 50, 'Pedido de plano deve ser capturado integralmente');
+    assert.match(reqPlanoText, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
+    assert.match(reqPlanoText, /Obra Sintetica Geometria 6o ano Volume 4/);
+    assert.match(reqPlanoText, /Figuras geometricas espaciais/);
+    assert.match(reqPlanoText, /EF06MA17/);
+    assert.match(reqPlanoText, /mathlab\.blueprint\/1/);
 
     // Caso negativo: JSON invalido na importacao de plano
     await page.fill('#pl-resp', '{"invalido":true}');
@@ -185,22 +194,26 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
 
     // 16-22. Gerar pedido da primeira unidade, verificar referencias congeladas, aplicar unidade 1 e conferir rastreabilidade
     await page.click('[data-a="copyunitreq"]');
-    const reqUnidadeText = await page.evaluate(async () => {
-      try { return await navigator.clipboard.readText(); } catch (_) { return ''; }
-    });
-    if (reqUnidadeText) {
-      assert.match(reqUnidadeText, /Referências MRD congeladas na aprovação/);
-      assert.match(reqUnidadeText, /Obra Sintetica Geometria 6o ano Volume 4/);
-    }
+    const reqUnidadeText = await page.evaluate(() => window.__copiedTexts[window.__copiedTexts.length - 1] || '');
+    assert.ok(reqUnidadeText.length > 50, 'Pedido da unidade deve ser capturado integralmente');
+    assert.match(reqUnidadeText, /Referências MRD congeladas na aprovação/);
+    assert.match(reqUnidadeText, /Obra Sintetica Geometria 6o ano Volume 4/);
+    assert.match(reqUnidadeText, /Figuras geometricas espaciais/);
+    assert.match(reqUnidadeText, /Unidade "u1"/);
 
-    // Caso negativo: unidade fora da sequencia (u2 antes de u1)
+    // Caso negativo: unidade fora da sequencia (u2 antes de u1) nao altera progresso nem blocos
     await page.fill('#pl-ures', JSON.stringify({
       schema: 'mathlab.unit/1',
       unitId: 'u2',
       blocks: [{ type: 'conceito', title: 'Planificação', content: 'Fora de ordem.' }]
     }));
     await page.click('[data-a="applyunit"]');
-    await page.waitForSelector('text=1 blocos até agora', { state: 'detached' }).catch(() => {});
+    const estadoAposRejeicao = await page.evaluate(() => {
+      const bp = window.__mathlab.lib().plans[0];
+      return { progressKeys: Object.keys(bp.progress || {}), material: bp.material };
+    });
+    assert.deepEqual(estadoAposRejeicao.progressKeys, []);
+    assert.equal(estadoAposRejeicao.material, null);
 
     // Aplicar u1 valida
     await page.fill('#pl-ures', JSON.stringify({
@@ -218,8 +231,15 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
       return window.MathLabCore.exportarRastreabilidadeBlueprint(lib.plans[0]);
     });
     assert.equal(rast.schema, 'mathlab.rastreabilidade-blueprint/1');
+    assert.equal(rast.mrdVersion, '2026-12-14-v1');
     assert.equal(rast.mrdReferences[0].workId, 'MRD-MAT-2099-0021');
+    assert.equal(rast.mrdReferences[0].sectionTitle, 'Figuras geometricas espaciais');
     assert.equal(rast.unidades[0].gerada, true);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('[data-a="dlplanrast"]')
+    ]);
+    assert.match(download.suggestedFilename(), /^rastreabilidade-plano-.*\.json$/);
 
     // 23-24. Recarregar aplicacao e conferir persistencia
     await page.reload({ waitUntil: 'networkidle' });

@@ -486,3 +486,58 @@ test('Achado A: snapshot do Plano por Unidades invalida em alterações de metad
   assert.equal(stAdul.adulterado, true);
   assert.equal(C.buildUnitRequest(bpAdul, ctx).ok, false);
 });
+
+test('Ressalva 1 e 3: aprovação sem snapshot válido é recusada e contexto curricular incompleto bloqueia aprovação', () => {
+  const C = require('../js/core.js');
+  const imp = C.importBlueprint(JSON.stringify({
+    schema: C.BLUEPRINT_SCHEMA, title: 'Plano Legado', discipline: 'Matemática', level: '6º ano EF', topic: 'Frações', duration: '2 aulas',
+    objectives: ['EF06MA07'],
+    units: [{ id: 'u1', title: 'Frações', goal: 'Compreender frações', blockTypes: ['conceito'], mustCover: ['Representação'], dependsOn: [] }],
+    limitations: []
+  }));
+  const base = imp.blueprint;
+
+  // Plano legado sem aprovação permanece não aprovado sem atribuição artificial
+  const estLegado = C.estadoBlueprint(base);
+  assert.equal(estLegado.aprovado, false);
+  assert.equal(estLegado.desatualizado, false);
+
+  // Aprovação com snapshot ausente, nulo ou incompleto é inválida e bloqueia unidade
+  const aprovReal = C.approveBlueprint(base, 'Prof. Alessandro', '2026-12-14', {
+    ano: 6, bimestre: 2, versaoCurricular: '2027-v1', objetivos: [{ id: 'OBJ-004', bnccCodigos: ['EF06MA07'] }], contextoCompleto: true
+  }).blueprint;
+
+  for (const mut of [
+    (b) => { delete b.snapshotAprovado; },
+    (b) => { b.snapshotAprovado = null; },
+    (b) => { b.snapshotAprovado = { schema: 'mathlab.blueprint-snapshot/1' }; },
+    (b) => { b.snapshotAprovado.plano.units[0].goal = 'Alterado'; },
+    (b) => { b.aprovacao.snapshotHash = 'fnv64-0000000000000000'; }
+  ]) {
+    const copia = JSON.parse(JSON.stringify(aprovReal));
+    mut(copia);
+    const est = C.estadoBlueprint(copia);
+    assert.equal(est.aprovado, false);
+    assert.equal(est.desatualizado, true);
+    assert.equal(C.buildUnitRequest(copia).ok, false);
+    assert.equal(C.applyUnit(copia, JSON.stringify({ schema: C.UNIT_SCHEMA, unitId: 'u1', blocks: [{ type: 'conceito', title: 'X', content: 'Y' }] })).ok, false);
+  }
+
+  // Contexto curricular incompleto (objetivos vazios ou versão ausente) bloqueia aprovação
+  const rVazio = C.approveBlueprint(base, 'Prof. Alessandro', '2026-12-14', {
+    ano: 6, bimestre: 2, versaoCurricular: '2027-v1', objetivos: [], contextoCompleto: false, contextoMotivo: 'objetivos curriculares vazios'
+  });
+  assert.equal(rVazio.ok, false);
+  assert.match(rVazio.error, /objetivos curriculares vazios/);
+
+  const rSemVersao = C.approveBlueprint(base, 'Prof. Alessandro', '2026-12-14', {
+    ano: 6, bimestre: 2, versaoCurricular: null, objetivos: [{ id: 'OBJ-004', bnccCodigos: ['EF06MA07'] }], contextoCompleto: false, contextoMotivo: 'versão curricular ausente'
+  });
+  assert.equal(rSemVersao.ok, false);
+  assert.match(rSemVersao.error, /versão curricular ausente/);
+
+  // Alteração de contexto após aprovação com contexto incompleto invalida
+  const estIncomp = C.estadoBlueprint(aprovReal, { contextoCompleto: false, contextoMotivo: 'objetivos curriculares vazios' });
+  assert.equal(estIncomp.aprovado, false);
+  assert.equal(estIncomp.desatualizado, true);
+});

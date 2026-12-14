@@ -47,4 +47,5 @@ Fechamento corretivo integral da PR #100 (Fase A), resolvendo os achados iniciai
 
 ## 6. Limitacoes Remanescentes e Parecer Final
 - No ambiente Windows local, o Playwright nao esta instalado; os testes E2E de navegador sao executados integralmente no Chromium do GitHub Actions.
-- **Parecer da Fase A:** Concluida e pronta para auditoria independente antes da autorizacao da Fase B (Eixo 10). PR #100 mantida aberta e sem merge.
+- As ressalvas complementares (aprovacao sem snapshot, E2E incondicional do Plano por Unidades, integridade curricular com objetivos/versao e IndexedDB real em navegador) foram incorporadas e documentadas em `docs/auditoria-complementar-pr100.md` e `docs/evidencias-complementares-pr100.md`.
+- **Parecer da Fase A:** Concluida e pronta para nova auditoria independente antes da autorizacao da Fase B (Eixo 10). PR #100 mantida aberta e sem merge.

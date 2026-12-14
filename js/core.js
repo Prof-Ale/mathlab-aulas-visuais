@@ -1950,20 +1950,27 @@
     if (!completa) return { aprovado: false, desatualizado: false, adulterado: false, texto: 'Plano aguardando aprovação do professor' };
     if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
     const snap = bp && bp.snapshotAprovado;
-    if (snap && typeof snap === 'object') {
-      if (snap.plano && hashBlueprint(snap.plano) !== a.hash) {
-        return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
-      }
-      if (a.snapshotHash) {
-        const semHash = Object.assign({}, snap);
-        delete semHash.snapshotHash;
-        if (hashDeterministico64(semHash) !== a.snapshotHash) {
-          return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
-        }
-      }
+    if (!snap || typeof snap !== 'object' || Array.isArray(snap)) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação inválida: snapshot de aprovação ausente. Aprove o plano novamente.' };
     }
-    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
-      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    if (snap.schema !== 'mathlab.blueprint-snapshot/1' || !snap.plano || typeof snap.plano !== 'object' || !snap.blueprintHash || !snap.snapshotHash || !a.snapshotHash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Aprovação inválida: snapshot de aprovação incompleto. Aprove o plano novamente.' };
+    }
+    if (snap.blueprintHash !== a.hash || hashBlueprint(snap.plano) !== a.hash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
+    }
+    const semHash = Object.assign({}, snap);
+    delete semHash.snapshotHash;
+    if (snap.snapshotHash !== a.snapshotHash || hashDeterministico64(semHash) !== a.snapshotHash) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
+    }
+    if (currentCtx) {
+      if (currentCtx.contextoCompleto === false) {
+        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Contexto curricular incompleto (' + (currentCtx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos') + ').' };
+      }
+      if (a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
+        return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+      }
     }
     return { aprovado: true, desatualizado: false, adulterado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
@@ -1975,8 +1982,11 @@
     if (ATOR_AUTOMATICO.test(nome)) return { ok: false, error: 'A aprovação precisa ser de uma pessoa, não de "' + nome + '".' };
     if (!bp.units.length) return { ok: false, error: 'O plano não tem unidades.' };
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
-    const novo = clone(bp);
     const ctx = ctxOpts || {};
+    if (ctx.contextoCompleto === false) {
+      return { ok: false, error: 'Contexto curricular incompleto: ' + (ctx.contextoMotivo || 'informe ano, bimestre, versão curricular e objetivos válidos antes de aprovar.') };
+    }
+    const novo = clone(bp);
     const normCtx = normalizarContextoBlueprint(ctx);
     const ctxHash = hashDeterministico64(normCtx);
     const dataAprov = String(dataISO || new Date().toISOString().slice(0, 10));
