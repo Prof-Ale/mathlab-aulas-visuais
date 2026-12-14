@@ -108,7 +108,7 @@ html = html.replace(
   '<script src="assets/vendor/katex/katex.min.js"></script>',
   () => '<script>\n' + safeInlineScript(rd('assets/vendor/katex/katex.min.js')) + '\n</script>'
 );
-for (const s of ['js/racional.js', 'js/auditar-v2.js', 'js/portfolio.js', 'js/catalogo-mathlab.js', 'js/illustrated-engine.js', 'js/core.js', 'js/pptx.js', 'js/dominios.js', 'js/livro.js', 'js/video.js', 'js/motion.js', 'js/mrd.js', 'js/planejamento.js', 'js/video-render.js', 'js/fontes.js', 'js/curriculum-engine.js', 'js/dua-diretrizes.js', 'js/pedagogical-engine.js', 'js/editorial-engine.js', 'js/traceability.js', 'js/quality-engine.js', 'js/curriculo-sp-2027.js', 'js/editorial-prompt.js', 'js/editorial-audit-ext.js', 'js/app.js']) {
+for (const s of JSON.parse(rd('manifest.json')).modulos) { // lista única: manifest.json (index.html e standalone nunca divergem)
   let source = rd(s);
   if (s === 'js/app.js') source = source.replaceAll("import('./motion-runtime.js')", "import('mathlab-motion/runtime')");
   html = html.replace('<script src="' + s + '"></script>', () => '<script>\n' + safeInlineScript(source) + '\n</script>');

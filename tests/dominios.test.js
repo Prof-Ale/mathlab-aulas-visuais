@@ -66,7 +66,7 @@ test('a prática exige segurança e o histórico exige fontes', () => {
 test('integração: script carregado no site e no standalone, e a tela usa o pacote', () => {
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
   assert.ok(html.indexOf('js/core.js') < html.indexOf('js/dominios.js') && html.indexOf('js/dominios.js') < html.indexOf('js/app.js'));
-  assert.match(fs.readFileSync(__dirname + '/../tools/build-standalone.js', 'utf8'), /js\/dominios\.js/);
+  assert.ok(JSON.parse(fs.readFileSync(__dirname + '/../manifest.json', 'utf8')).modulos.includes('js/dominios.js'), 'manifest lista js/dominios.js (build deriva do manifest)');
   const app = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
   for (const k of ['cardDominio', 'dominioAud', 'copydomainreq', 'importdomain']) assert.ok(app.includes(k), k);
 });
