@@ -1154,6 +1154,38 @@
   }
   const REVISAO_VAZIA = () => ({ aprovado: false, revisadoPor: '', data: '', hash: '' });
 
+  /* Referência da Biblioteca MRD (meta.mrdReferences) → references[] do material.
+     Só metadados bibliográficos autorizados: obra, seção e páginas. Nenhum
+     identificador interno (workId, Drive) entra na referência legível, e o
+     nível de acesso é honesto: 'metadados', nunca leitura integral. Aceita o
+     formato do Estúdio Motion ({title,bibliographicReference,pages:{start,end},
+     declaredSkills}) e o formato resumido ({reference,pages:[início,fim],skills}). */
+  function mrdReferenceToMaterial(r) {
+    if (!r || typeof r !== 'object') return null;
+    const biblio = String(r.bibliographicReference || r.reference || '').trim();
+    const title = String(r.title || '').trim() || biblio;
+    if (!title) return null;
+    const pages = Array.isArray(r.pages) ? { start: r.pages[0], end: r.pages[1] } : (r.pages && typeof r.pages === 'object' ? r.pages : {});
+    const pageTxt = Number.isFinite(pages.start)
+      ? 'p. ' + pages.start + (Number.isFinite(pages.end) && pages.end !== pages.start ? '–' + pages.end : '')
+      : '';
+    const skills = (Array.isArray(r.declaredSkills) ? r.declaredSkills : Array.isArray(r.skills) ? r.skills : [])
+      .map(String).filter(Boolean);
+    const venue = [
+      biblio && biblio !== title ? biblio : String(r.publisher || '').trim(),
+      r.sectionTitle ? 'Seção: ' + String(r.sectionTitle).trim() : '',
+      pageTxt,
+      skills.length ? 'Habilidades declaradas pela obra: ' + skills.join(', ') : '',
+      'Biblioteca MRD (somente metadados; não é validação curricular automática)',
+    ].filter(Boolean).join(' · ');
+    return {
+      authors: String(r.authors || '').trim(),
+      title,
+      year: r.year != null && String(r.year).trim() ? String(r.year).trim() : '',
+      venue, doi: '', url: '', accessLevel: 'metadados', verified: false,
+    };
+  }
+
   function normalize(o) {
     o = o && typeof o === 'object' ? o : {};
     const arr = (x) => (Array.isArray(x) ? x.map(String).filter((s) => s.trim()) : typeof x === 'string' && x.trim() ? x.split(/\n+/).map((s) => s.trim()).filter(Boolean) : []);
@@ -1231,6 +1263,16 @@
       if (!r || typeof r !== 'object') return;
       m.references.push({ authors: String(r.authors || ''), title: String(r.title || ''), year: String(r.year || ''), venue: String(r.venue || ''), doi: String(r.doi || ''), url: String(r.url || ''),
         accessLevel: String(r.accessLevel || 'nao-verificado'), verified: !!r.verified });
+    });
+    /* A origem bibliográfica MRD precisa aparecer onde o professor lê
+       (references[] → slide/bloco de referências em HTML e PPTX), não só em
+       meta. Mescla sem duplicar: reimportar o material não repete a entrada. */
+    const mrdRefs = o.meta && Array.isArray(o.meta.mrdReferences) ? o.meta.mrdReferences : [];
+    mrdRefs.forEach((r) => {
+      const ref = mrdReferenceToMaterial(r);
+      if (!ref) return;
+      const key = (x) => (x.title + '|' + x.venue).toLowerCase().replace(/\s+/g, ' ').trim();
+      if (!m.references.some((x) => key(x) === key(ref))) m.references.push(ref);
     });
     if (o.poster && typeof o.poster === 'object') {
       const p = o.poster;
@@ -2843,5 +2885,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
 });

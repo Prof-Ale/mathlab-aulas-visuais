@@ -48,7 +48,15 @@ function drawQuadraticGraph(ctx, graph, progress) {
   const xMin=finite(graph.xMin,-5), xMax=finite(graph.xMax,5);
   const yMin=finite(graph.yMin,-5), yMax=finite(graph.yMax,10);
   const width=finite(graph.width,1680), height=finite(graph.height,760);
-  const viewport=createViewport({width,height,xMin,xMax,yMin,yMax,padding:{left:100,right:60,top:130,bottom:70}});
+  /* Invariante Motion Lab: 7:3 entre px/unidade em x e em y (original
+     x=280, y=120). Letterbox da área do gráfico dentro da caixa, via
+     margens do viewport, sem mudar matemática, limites ou tempos. */
+  const pad={left:100,right:60,top:130,bottom:70};
+  const boxW=width-pad.left-pad.right, boxH=height-pad.top-pad.bottom;
+  const unitY=Math.min(boxH/(yMax-yMin),boxW/((xMax-xMin)*7/3)), unitX=unitY*7/3;
+  const plotW=unitX*(xMax-xMin), plotH=unitY*(yMax-yMin);
+  const left=pad.left+(boxW-plotW)/2, top=pad.top+(boxH-plotH)/2;
+  const viewport=createViewport({width,height,xMin,xMax,yMin,yMax,padding:{left,right:width-left-plotW,top,bottom:height-top-plotH}});
   drawGrid(ctx,viewport,{stepX:1,stepY:1,color:COLORS.grid,lineWidth:1});
   drawAxes(ctx,viewport,{color:COLORS.ink,lineWidth:2,tickFont:18});
   const points=sampleFunction(x=>a*x*x+b*x+c,xMin,xMax,361).map(p=>viewport.toScreen(p.x,p.y));

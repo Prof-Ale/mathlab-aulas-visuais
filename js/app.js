@@ -1636,26 +1636,30 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   function saveMotionMaterial(openSlides) {
     const m=S.motion, project=m.project;
     if(!project || !window.MathLabMotion){toast('Valide um projeto Motion Lab antes de salvar.',true);return;}
-    const result=window.MathLabMotion.toMaterial(project);
+    const selected=motionSelectedMrd();
+    const section=selected?selected.sec:null;
+    /* A referência MRD selecionada entra pelo adaptador: fica em
+       meta.mrdReferences (proveniência) e o normalize a mapeia para
+       references[], que é onde HTML/PPTX leem. Sem identificadores internos
+       na referência legível. */
+    const mrdReferences=selected?[{
+      exportSchema:'mathlab.biblioteca-export/1',
+      workId:selected.obra.id,
+      title:selected.obra.titulo,
+      bibliographicReference:selected.obra.referencia||null,
+      year:selected.obra.anoPublicacao??null,
+      publisher:selected.obra.editora||null,
+      sectionTitle:section?section.titulo:null,
+      pages:section?{start:section.paginaInicio??null,end:section.paginaFim??null}:null,
+      declaredSkills:section&&Array.isArray(section.habilidadesBncc)?section.habilidadesBncc.slice():[],
+      note:'Metadados de referência importados pelo professor. Não equivalem a validação curricular automática.'
+    }]:[];
+    const result=window.MathLabMotion.toMaterial(project,{mrdReferences});
     if(!result.ok){toast(result.error||'Não foi possível converter o projeto em material.',true);return;}
     const material=result.material;
     material.meta=material.meta||{};
     material.meta.motionLab=Object.assign({},material.meta.motionLab,{renderStatus:m.runtime?'previewed':'not-rendered'});
     if(m.runtime) material.limitations=(material.limitations||[]).filter(x=>!/não executa nem renderiza a animação/i.test(x));
-    const selected=motionSelectedMrd();
-    if(selected){
-      const section=selected.sec;
-      material.meta.mrdReferences=[{
-        exportSchema:'mathlab.biblioteca-export/1',
-        workId:selected.obra.id,
-        title:selected.obra.titulo,
-        bibliographicReference:selected.obra.referencia||null,
-        sectionTitle:section?section.titulo:null,
-        pages:section?{start:section.paginaInicio??null,end:section.paginaFim??null}:null,
-        declaredSkills:section&&Array.isArray(section.habilidadesBncc)?section.habilidadesBncc.slice():[],
-        note:'Metadados de referência importados pelo professor. Não equivalem a validação curricular automática.'
-      }];
-    }
     const p=newProject(material.title,material.discipline,material.level);
     const rec=addMaterial(p,material,'Animação criada no MathLab Motion Lab 0.1.0');
     openMat(p.id,rec.id);

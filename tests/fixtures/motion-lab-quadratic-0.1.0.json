@@ -268,28 +268,28 @@
     "checks": [
       {
         "name": "Coerência matemática entre expressão e pontos notáveis",
-        "status": "not-run",
-        "evidence": "Pendente de execução automatizada específica do projeto de intercâmbio."
+        "status": "passed",
+        "evidence": "Testes automatizados do exemplo verificam raízes (1, 0) e (3, 0), vértice (2, −1), intercepto (0, 3), eixo de simetria x = 2 e curva igual a f(x) amostrada (tests/responsive-layout.test.js); os coeficientes a = 1, b = −4, c = 3 deste projeto coincidem com examples/funcao-quadratica/model.js."
       },
       {
         "name": "Conformidade estrutural com JSON Schema 0.1.0",
-        "status": "not-run",
-        "evidence": "Validador JavaScript implementado; execução CI em andamento."
+        "status": "passed",
+        "evidence": "Este arquivo é validado pelo JSON Schema Draft 2020-12 com Ajv e formatos habilitados (tests/schema-conformance.test.js) e pelo validador JavaScript (tests/project-validator.test.js), executados via npm test no CI."
       },
       {
         "name": "Inspeção visual do projeto importado",
         "status": "not-run",
-        "evidence": "Pendente."
+        "evidence": "Pendente de conferência visual no navegador (Estúdio Motion Lab, HTML temporizado e PowerPoint) após a importação."
       },
       {
         "name": "Inspeção de acessibilidade no contexto de importação",
         "status": "not-run",
-        "evidence": "Pendente."
+        "evidence": "Pendente; inclui verificar nas saídas importadas os marcadores visualmente distintos das raízes prometidos nas notas de acessibilidade."
       }
     ],
     "limitations": [
       "Este arquivo representa o contrato de intercâmbio, não substitui os módulos executáveis do exemplo original.",
-      "A importação no MathLab Aulas Visuais ainda não foi implementada."
+      "A importação no MathLab Aulas Visuais está implementada (Estúdio Motion Lab), mas não equivale à aprovação matemática, pedagógica ou curricular: a conferência humana continua obrigatória, e o PowerPoint usa slides temporizados, não um Canvas editável."
     ]
   }
 }
