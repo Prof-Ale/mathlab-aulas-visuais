@@ -2,7 +2,7 @@
 
 **Repositorio:** `Prof-Ale/mathlab-aulas-visuais`
 **Branch de trabalho:** `feat/eixo-10-isolab-integracao`
-**Base homologada:** PR #100 (`feat/mrd-central`, commit `f3a6f86e0350facdfc3da2d8621ca8012ad1553e`, mantida aberta sem merge)
+**Base homologada:** PR #100 (`feat/mrd-central`, commit `f3a6f86e0350facdfc3da2d8621ca8012ad1553e`, integrada em `main` pelo merge commit `ece5015308c6fe10eb387f1aa7bec5759ec64251`)
 **Commit inicial do Eixo 10:** `df6f639633e240c08226ea979a0a2e0a5237bc13`
 **Idioma:** Portugues do Brasil
 
