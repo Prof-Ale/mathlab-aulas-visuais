@@ -45,7 +45,7 @@
     } catch (e) { return null; }
   }
   function clearAutosave() { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) { /* ignora */ } }
-  const FORM_DEFAULTS = { estilo: 'equilibrado', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', aiState: '', externalConfirmed: false, domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' }, currAno: '', currBim: '', currBusca: '', currObjIds: [], currCustom: { documento: '', habilidades: '', codigos: '', fonte: '' }, duaDiretrizes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], duaNotas: '' };
+  const FORM_DEFAULTS = { estilo: 'equilibrado', interiorStyle: 'editorial', inclusivo: true, personagem: 'nao', author: C.DEFAULT_AUTHOR, discipline: '', level: '', topic: '', duration: '1 aula de 50 minutos', objectives: '', type: 'auto', contentProfile: 'completo', sections: C.PROFILE_SECTIONS.completo.slice(), stageOverride: 'auto', registro: 'escolar', destinatario: 'estudante', target: '', pasted: '', lastPedido: '', aiState: '', externalConfirmed: false, domainId: '', domainResp: '', srcSel: [], srcDraft: { title: '', authors: '', year: '', venue: '', url: '', text: '', access: 'PARTIAL' }, currAno: '', currBim: '', currBusca: '', currObjIds: [], currCustom: { documento: '', habilidades: '', codigos: '', fonte: '' }, duaDiretrizes: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], duaNotas: '' };
   function loadFormDraft() {
     try {
       const raw = JSON.parse(localStorage.getItem(FORM_DRAFT_KEY) || 'null');
@@ -1137,8 +1137,14 @@
   }
   function estiloHtml(f) {
     const seg = (campo, val, itens, lblId) => '<div class="seg" role="radiogroup"' + (lblId ? ' aria-labelledby="' + lblId + '"' : '') + '>' + itens.map((x) => '<button type="button" role="radio" aria-checked="' + (val === x[0]) + '" class="' + (val === x[0] ? 'on' : '') + '" data-a="crset" data-c="' + campo + '" data-v="' + x[0] + '"><b>' + x[1] + '</b><small>' + x[2] + '</small></button>').join('') + '</div>';
-    return '<div class="cr-estilo"><span id="cr-estilo-lbl" class="field-label">Estilo da apostila</span>' +
+    return '<div class="cr-estilo"><span id="cr-estilo-lbl" class="field-label">Tom textual da apostila</span>' +
       seg('estilo', f.estilo || 'equilibrado', [['ludico', 'Lúdico', 'Exemplos concretos do dia a dia'], ['equilibrado', 'Equilibrado', 'Claro e rigoroso'], ['academico', 'Acadêmico', 'Técnico e formal']], 'cr-estilo-lbl') +
+      '<div style="margin-top:10px"><span id="cr-visual-lbl" class="field-label">Estilo visual (capa e miolo)</span>' +
+      seg('interiorStyle', f.interiorStyle || 'editorial', [
+        ['editorial', 'Editorial Clean', 'Visual sóbrio com emblema da área e caixas suaves'],
+        ['ludico', 'Lúdico / HQ', 'Fundo creme, título com contorno e caixas numeradas'],
+        ['caderno', 'Caderno ilustrado', 'Pauta azul, fonte manuscrita e ilustrações vetoriais automáticas']
+      ], 'cr-visual-lbl') + '</div>' +
       '<div class="cr-estilo-linha"><div><span id="cr-pers-lbl" class="field-label">Personagem Prof. Alê</span>' +
       seg('personagem', f.personagem || 'nao', [['sim', 'Usar avatar', 'Caixa do autor, infográfico e balões (sem avatar na Capa Clean)'], ['nao', 'Sem personagem', 'Visual editorial limpo']], 'cr-pers-lbl') + '</div></div></div>';
   }
@@ -1604,33 +1610,83 @@
       '<p class="muted">' + (cfg.perfil === 'processo_seletivo' ? 'Processo seletivo: trajetória, competências com evidências e até 3 práticas por turma. Peça para o Claude montar o portfolio.json com seus dados.' : cfg.perfil === 'pos_graduacao' ? 'Pós-graduação: fundamentação, questão de investigação e reflexão em cada prática. As referências são suas; o MathLab não cria citações.' : 'Portfólio escolar: cobertura curricular, linha do período, avaliações e evolução, para direção e coordenação.') +
       (cfg.perfil !== 'escolar' && !S.portCfg ? ' Sem o portfolio.json, as seções de trajetória, competências e fundamentação saem vazias e o gerador avisa.' : '') + '</p>';
   }
+  function criarDiarioVazio() {
+    const ano = new Date().getFullYear();
+    return {
+      schema_versao: 'diario.1',
+      estrutura_versao: 'etapa1-captura-estruturada/1',
+      ano_letivo: ano,
+      professor: (S.form && S.form.author) || C.DEFAULT_AUTHOR,
+      escola: '',
+      area: (S.form && S.form.discipline) || '',
+      periodos: [
+        { id: 'b1', nome: '1º bimestre', inicio: ano + '-02-01', fim: ano + '-04-30' },
+        { id: 'b2', nome: '2º bimestre', inicio: ano + '-05-01', fim: ano + '-07-15' },
+        { id: 'b3', nome: '3º bimestre', inicio: ano + '-07-16', fim: ano + '-09-30' },
+        { id: 'b4', nome: '4º bimestre', inicio: ano + '-10-01', fim: ano + '-12-20' }
+      ],
+      turmas: [{ id: 'turma-1', nome: 'Turma 1', etapa: 'ef2', habilidades_previstas: [] }],
+      habilidades: [],
+      entradas: [],
+      avaliacoes: []
+    };
+  }
   function vDiario() {
     const P = window.MathLabPortfolio;
     if (!S._portLoaded) { S._portLoaded = true; loadPort(); }
-    const betaNotice = '<div class="find warn" style="margin:0 0 12px">⚠️ <b>Beta (em evolução):</b> faça backup antes de usar como registro oficial.</div>';
+    const betaNotice = '<div class="find warn" style="margin:0 0 12px"><b>Beta (em evolução):</b> faça backup antes de usar como registro oficial.</div>';
     if (!S.diario) {
-      return '<div class="card empty">' + betaNotice + '<h2>Diário de Aula & Portfólio Docente <span class="beta-tag">Beta</span></h2><p>Registre suas aulas e avaliações e gere um portfólio em A4 com cobertura curricular por habilidade, evolução e privacidade garantida.</p>' +
-        '<div class="btns" style="justify-content:center"><button class="b gold" data-a="demodiario">Carregar exemplo de diário</button>' +
+      return '<div class="card empty">' + betaNotice + '<h2>Diário de Aula & Portfólio Docente <span class="beta-tag">Beta</span></h2><p>Registre aulas de forma estruturada (preparado para o Portfólio Docente 2027), sem preenchimento inventado, e gere o portfólio em A4 com privacidade garantida.</p>' +
+        '<div class="btns" style="justify-content:center"><button class="b gold" type="button" data-a="novodiario">Iniciar diário real (em branco)</button><button class="b ghost" data-a="demodiario">Carregar exemplo de diário</button>' +
         '<label class="b ghost" style="display:inline-block;margin:0;cursor:pointer">Importar arquivo do diário<input type="file" accept=".json,application/json" data-a="importdiario" style="display:none"></label></div></div>';
     }
     const d = S.diario, cfg = portCfg(d), ach = P.verificar(d, cfg);
     const nb = ach.filter((x) => x.nivel === 'bloqueante').length;
     const htmlPort = nb ? '' : P.montarHtml(d, cfg);
-    return '<div class="card">' + betaNotice + '<div class="btns" style="justify-content:space-between"><h2 style="margin:0">Diário & Portfólio <span class="beta-tag">Beta</span> — ' + esc(d.professor || C.DEFAULT_AUTHOR) + '</h2>' +
+    const svc = mrdSvc();
+    const mrdRefs = svc ? svc.getSelectedReferences() : [];
+    const bimAtual = bimLoad();
+    const unidadeSug = S.form && S.form.topic ? S.form.topic : (bimAtual && bimAtual.fila && bimAtual.fila.pedidos && bimAtual.fila.pedidos[0] ? bimAtual.fila.pedidos[0].unidade : '');
+    const mrdSug = mrdRefs.map((r) => r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : '')).join('; ');
+    const matSug = S.draft ? S.draft.title : '';
+    return '<div class="card">' + betaNotice + '<div class="btns" style="justify-content:space-between"><h2 style="margin:0">Diário & Portfólio <span class="beta-tag">Beta</span> - ' + esc(d.professor || C.DEFAULT_AUTHOR) + '</h2>' +
       '<div class="btns"><button class="b ghost sm" data-a="dldiario">Baixar diario.json</button><label class="b ghost sm" style="display:inline-block;margin:0;cursor:pointer">Importar JSON<input type="file" accept=".json,application/json" data-a="importdiario" style="display:none"></label></div></div>' +
       '<p class="muted">' + d.turmas.length + ' turma(s) · ' + d.entradas.length + ' registro(s) · ' + (d.avaliacoes || []).length + ' avaliação(ões)</p>' +
-      (ach.length ? '<div style="margin:8px 0">' + ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : 'warn') + '">' + (x.nivel === 'bloqueante' ? '⛔' : '⚠️') + ' <b>' + esc(x.regra) + '</b>: ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
+      (ach.length ? '<div style="margin:8px 0">' + ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : 'warn') + '"><b>' + esc(x.regra) + '</b>: ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
       perfilSelectHtml(cfg) +
-      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>📘 Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>📖 Baixar para folhear (flipbook)</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>🖨️ Imprimir / salvar PDF</button></div>' +
+      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>Baixar para folhear (flipbook)</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>Imprimir / salvar PDF</button></div>' +
       '<p class="muted">PDF acessível (marcado, com estrutura e marcadores): use <code>node tools/portfolio.mjs diario.json portfolio.json --pacote pasta</code>, que gera HTML, flipbook e PDF juntos. O PDF do navegador (Imprimir) não garante a marcação para leitor de tela.</p></div>' +
-      '<div class="card"><h3>Novo registro no diário</h3><div class="row"><div><label for="dr-data">Data</label><input id="dr-data" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
-      '<div><label for="dr-turma">Turma</label><select id="dr-turma">' + d.turmas.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.nome) + '</option>').join('') + '</select></div>' +
-      '<div><label for="dr-tipo">Tipo</label><select id="dr-tipo"><option value="aula">Aula</option><option value="retomada">Retomada</option><option value="avaliacao">Avaliação</option><option value="projeto">Projeto</option></select></div>' +
-      '<div><label for="dr-hab">Habilidades (vírgula)</label><input id="dr-hab" placeholder="Ex.: EF06MA08"></div></div>' +
+      '<div class="card"><h3>Novo registro estruturado no diário</h3>' +
+      '<p class="muted">Preencha apenas o que efetivamente ocorreu em aula. Campos deixados vazios permanecem vazios, sem geração automática.</p>' +
+      '<div class="row">' +
+        '<div><label for="dr-data">Data</label><input id="dr-data" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>' +
+        '<div><label for="dr-turma">Turma</label><select id="dr-turma">' + d.turmas.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.nome) + '</option>').join('') + '</select></div>' +
+        '<div><label for="dr-ano-escolar">Ano escolar</label><input id="dr-ano-escolar" value="' + esc((S.form && S.form.level) || '') + '" placeholder="Ex.: 6º ano EF"></div>' +
+        '<div><label for="dr-comp">Componente curricular</label><input id="dr-comp" value="' + esc((S.form && S.form.discipline) || d.area || '') + '" placeholder="Ex.: Matemática"></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-tipo">Tipo</label><select id="dr-tipo"><option value="aula">Aula</option><option value="retomada">Retomada</option><option value="avaliacao">Avaliação</option><option value="projeto">Projeto</option></select></div>' +
+        '<div><label for="dr-unidade">Unidade ou planejamento relacionado</label><input id="dr-unidade" value="' + esc(unidadeSug) + '" placeholder="Ex.: Unidade 1 - Frações"></div>' +
+        '<div><label for="dr-hab">Habilidades BNCC (vírgula)</label><input id="dr-hab" placeholder="Ex.: EF06MA08"></div>' +
+        '<div><label for="dr-obj">Objetivos trabalhados (vírgula)</label><input id="dr-obj" placeholder="Ex.: OBJ-004, OBJ-005"></div>' +
+      '</div>' +
       '<label for="dr-tema">Tema da aula</label><input id="dr-tema" placeholder="Ex.: Frações equivalentes na reta numérica">' +
-      '<label for="dr-resumo">Resumo / evidência</label><textarea id="dr-resumo" rows="2"></textarea>' +
-      '<label for="dr-refl">Reflexão docente (opcional)</label><textarea id="dr-refl" rows="2"></textarea>' +
+      '<div class="row">' +
+        '<div><label for="dr-atividades">Atividades realizadas</label><textarea id="dr-atividades" rows="2" placeholder="Descreva as atividades efetivamente conduzidas"></textarea></div>' +
+        '<div><label for="dr-evidencias">Evidências de aprendizagem</label><textarea id="dr-evidencias" rows="2" placeholder="Registre produções, resoluções ou falas observadas"></textarea></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-dificuldades">Dificuldades observadas</label><textarea id="dr-dificuldades" rows="2" placeholder="Opcional"></textarea></div>' +
+        '<div><label for="dr-intervencoes">Intervenções pedagógicas</label><textarea id="dr-intervencoes" rows="2" placeholder="Opcional"></textarea></div>' +
+      '</div>' +
+      '<div class="row">' +
+        '<div><label for="dr-encaminhamentos">Encaminhamentos</label><input id="dr-encaminhamentos" placeholder="Próximos passos ou retomadas"></div>' +
+        '<div><label for="dr-materiais">Materiais utilizados</label><input id="dr-materiais" value="' + esc(matSug) + '" placeholder="Ex.: Apostila Unidade 1, slides"></div>' +
+      '</div>' +
+      '<label for="dr-mrd-refs">Referências MRD relacionadas</label><input id="dr-mrd-refs" value="' + esc(mrdSug) + '" placeholder="Preenchido automaticamente apenas se houver seleção ativa na Biblioteca MRD">' +
+      '<label for="dr-refl">Observações reflexivas (opcional)</label><textarea id="dr-refl" rows="2"></textarea>' +
       '<div class="btns"><button class="b gold" data-a="adddiario">+ Adicionar ao diário</button></div></div>' +
+      (d.entradas.length ? '<div class="card"><h3>Registros gravados (' + d.entradas.length + ')</h3>' + d.entradas.slice().reverse().slice(0, 10).map((en) => '<div class="list-item" style="display:block;padding:8px;margin:6px 0"><b>' + esc(en.data) + ' · ' + esc(en.tema) + '</b> <span class="pill">' + esc(en.tipo) + '</span>' + (en.unidade_relacionada ? ' <span class="muted">(' + esc(en.unidade_relacionada) + ')</span>' : '') + (en.resumo ? '<br><span class="muted">' + esc(en.resumo) + '</span>' : '') + '</div>').join('') + '</div>' : '') +
       (htmlPort ? '<div class="card"><h3>Prévia do Portfólio Docente (A4)</h3><iframe title="Prévia do portfólio" style="width:100%;height:72vh;border:0;border-radius:10px;background:#eef1f6" srcdoc="' + esc(htmlPort) + '"></iframe></div>' : '');
   }
 
@@ -2360,7 +2416,10 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
       const structured = hasStructuredCurriculum(S.form.discipline);
       if (!m.author && S.form.author) m.author = S.form.author;
-      m.poster = Object.assign({}, m.poster, { showCharacter: S.form.personagem === 'sim' });
+      m.poster = Object.assign({}, m.poster, {
+        showCharacter: S.form.personagem === 'sim',
+        interiorStyle: (m.poster && m.poster.interiorStyle) || S.form.interiorStyle || 'editorial'
+      });
       m.meta = Object.assign({}, m.meta, {
         estilo: S.form.estilo || 'equilibrado',
         inclusivo: true,
@@ -2380,7 +2439,12 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     scaffold: () => {
       if (!S.form.topic.trim()) { toast('Preencha ao menos o tema.', true); return; }
-      const m = C.scaffold(S.form); const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
+      const m = C.scaffold(S.form);
+      m.poster = Object.assign({}, m.poster, {
+        showCharacter: S.form.personagem === 'sim',
+        interiorStyle: S.form.interiorStyle || 'editorial'
+      });
+      const p = (S.form.target && proj(S.form.target)) || newProject(m.discipline || m.title, m.discipline, m.level);
       const rec = addMaterial(p, m, 'Esqueleto offline'); openMat(p.id, rec.id);
     },
     demo: () => { let p = lib.projects.find((x) => x.name === 'Exemplos'); if (!p) { p = newProject('Exemplos', 'Matemática', '7º ano'); } const rec = addMaterial(p, C.demo(), 'Exemplo carregado'); openMat(p.id, rec.id); },
@@ -2436,7 +2500,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rminfoart: () => { S.draft.poster.infographicArt = ''; S.draft.poster.infographicArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
-    setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.dirty = true; scheduleAutosave(); render(); },
+    setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.form.interiorStyle = el.dataset.v; saveFormDraft(); S.dirty = true; scheduleAutosave(); render(); },
     dlbook: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
     printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
     dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
@@ -2473,6 +2537,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     dlmd: () => { dl(slug(S.draft.title) + '.md', 'text/markdown', C.toMarkdown(S.draft)); markExported('markdown'); render(); },
     dljson: () => { dl(slug(S.draft.title) + '.json', 'application/json', JSON.stringify(C.normalize(S.draft), null, 2)); markExported('json'); render(); },
     dlsvg: (el) => { const b = S.draft.blocks[+el.dataset.i]; dl(slug(b.title) + '.svg', 'image/svg+xml', C.sanitizeSvg(b.svg)); },
+    novodiario: () => { S.diario = criarDiarioVazio(); saveDiario(); render(); toast('Diário estruturado iniciado sem registros fictícios.'); },
     demodiario: () => { S.diario = demoDiario(); saveDiario(); render(); toast('Exemplo de diário carregado.'); },
     importdiario: (el) => {
       const f = el.files[0]; if (!f) return;
@@ -2484,11 +2549,41 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     dldiario: () => S.diario && dl('diario-' + (S.diario.ano_letivo || '2026') + '.json', 'application/json', JSON.stringify(S.diario, null, 2)),
     adddiario: () => {
       if (!S.diario) return;
-      const tema = $('#dr-tema').value.trim(); if (!tema) { toast('Informe o tema da aula.', true); return; }
-      const habs = $('#dr-hab').value.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+      const tema = $('#dr-tema') ? $('#dr-tema').value.trim() : ''; if (!tema) { toast('Informe o tema da aula.', true); return; }
+      const splitList = (sel) => {
+        const el = $(sel);
+        return el && el.value ? el.value.split(/[,;]+/).map((s) => s.trim()).filter(Boolean) : [];
+      };
+      const val = (sel) => { const el = $(sel); return el ? String(el.value || '').trim() : ''; };
+      const habs = splitList('#dr-hab');
       habs.forEach((h) => { if (!S.diario.habilidades.some((x) => x.codigo === h)) S.diario.habilidades.push({ codigo: h, descricao: 'Habilidade ' + h, verificado: false }); });
-      S.diario.entradas.push({ id: C.uid('e'), data: $('#dr-data').value || new Date().toISOString().slice(0, 10), turma_id: $('#dr-turma').value, tipo: $('#dr-tipo').value, tema, habilidades: habs, resumo: $('#dr-resumo').value.trim(), reflexao: $('#dr-refl').value.trim(), destaque: !!$('#dr-resumo').value.trim() });
-      saveDiario(); render(); toast('Registro adicionado ao diário.');
+      const atividades = val('#dr-atividades');
+      const evidencias = val('#dr-evidencias');
+      const reflexao = val('#dr-refl');
+      const entrada = {
+        id: C.uid('e'),
+        data: val('#dr-data') || new Date().toISOString().slice(0, 10),
+        turma_id: val('#dr-turma') || (S.diario.turmas[0] && S.diario.turmas[0].id) || 'turma-1',
+        ano_escolar: val('#dr-ano-escolar'),
+        componente_curricular: val('#dr-comp'),
+        unidade_relacionada: val('#dr-unidade'),
+        objetivos_trabalhados: splitList('#dr-obj'),
+        tipo: val('#dr-tipo') || 'aula',
+        tema,
+        habilidades: habs,
+        atividades_realizadas: atividades,
+        evidencias_aprendizagem: evidencias,
+        dificuldades_observadas: val('#dr-dificuldades'),
+        intervencoes_pedagogicas: val('#dr-intervencoes'),
+        encaminhamentos: val('#dr-encaminhamentos'),
+        materiais_utilizados: splitList('#dr-materiais'),
+        referencias_mrd: splitList('#dr-mrd-refs'),
+        resumo: [atividades, evidencias].filter(Boolean).join(' | '),
+        reflexao,
+        destaque: Boolean(atividades || evidencias)
+      };
+      S.diario.entradas.push(entrada);
+      saveDiario(); render(); toast('Registro estruturado adicionado ao diário.');
     },
     dlportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) dl('portfolio-docente.html', 'text/html', P.montarHtml(S.diario, portCfg(S.diario))); },
     printportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) printHTML(P.montarHtml(S.diario, portCfg(S.diario))); },

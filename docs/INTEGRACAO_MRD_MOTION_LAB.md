@@ -38,24 +38,27 @@ Não contém PDFs, texto integral, conteúdo protegido, IDs do Drive, caminhos i
 
 ## Importação no Aulas Visuais
 
-1. Abra a aba **Criar → Motion Lab**.
-2. Em **Biblioteca MRD**, selecione **Importar exportação MRD (.json)**.
-3. Escolha o arquivo produzido pelo exportador privado.
-4. Selecione a obra e, se necessário, uma seção ou jornada.
-5. Gere o pedido técnico para a IA ou use os metadados no planejamento do material.
-6. Salve o projeto. A referência selecionada fica em `meta.mrdReferences`.
+1. Abra o grupo **Organizar** e acesse **Biblioteca MRD**.
+2. Selecione **Importar exportação MRD (.json)** uma única vez e escolha o arquivo produzido pelo exportador privado.
+3. Confira a versão, o hash de integridade e os volumes/obras disponíveis.
+4. Marque as obras, volumes ou seções desejadas.
+5. Utilize os módulos consumidores (**Motion Lab**, **Planejar bimestre**, **Plano por unidades**, **Criar** e **Apresentação**), que consultam o mesmo serviço global sem importação independente.
+6. Salve o projeto. As referências selecionadas preservam rastreabilidade em `meta.mrdReferences` e na fila de produção.
 
-A importação ocorre no navegador do professor e fica armazenada localmente no navegador. O Aulas Visuais não envia o arquivo à MRD nem consulta o Drive.
+A importação ocorre no navegador do professor via `IndexedDB` (com fallback seguro em `localStorage`) e fica armazenada localmente. O Aulas Visuais não envia o arquivo à MRD nem consulta o Drive.
 
 ## Validação de fronteira
 
-O módulo `js/mrd.js`:
+O módulo `js/mrd.js` (serviço global `MathLabMRD.service`):
 - exige `mathlab.biblioteca-export/1`;
 - permite somente os campos documentados;
 - rejeita propriedades desconhecidas;
 - rejeita nomes de campos internos, IDs e URLs do Google Drive;
 - valida tipos de páginas, tópicos, habilidades e limites;
+- calcula hash SHA-256, verifica integridade local e permite limpeza explícita;
 - rejeita conteúdo integral e dados binários.
+
+Documentação detalhada da arquitetura central: [`docs/ETAPA1_MRD_CENTRAL.md`](ETAPA1_MRD_CENTRAL.md).
 
 O limite de importação na interface é 5 MB. Uma exportação que não corresponda ao contrato é rejeitada integralmente.
 
