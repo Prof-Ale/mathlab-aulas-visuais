@@ -39,11 +39,11 @@ test('as três instruções (Skill, Gem, GPT) estão na versão do manifesto e n
   });
 });
 test('módulos de script: index.html, manifesto e build-standalone listam os mesmos, na mesma ordem', () => {
-  const html = [...ler('index.html').matchAll(/<script src="(js\/[^"]+)"/g)].map((m) => m[1]);
+  const html = [...ler('index.html').matchAll(/<script src="((?:js|data)\/[^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(html, M.modulos);
   M.modulos.forEach((m) => assert.ok(fs.existsSync(path.join(root, m)), m + ' não existe'));
   const build = ler('tools/build-standalone.js');
-  let ultimo = -1; M.modulos.forEach((m) => { const i = build.indexOf(m); assert.ok(i > ultimo, m + ' ausente ou fora de ordem no build'); ultimo = i; });
+  assert.ok(build.includes("JSON.parse(rd('manifest.json')).modulos"), 'build-standalone deve derivar a lista de módulos do manifest.json (fonte única)');
 });
 test('o standalone gerado carrega todos os módulos', () => {
   const f = path.join(root, 'dist/mathlab-standalone.html'); if (!fs.existsSync(f)) return;

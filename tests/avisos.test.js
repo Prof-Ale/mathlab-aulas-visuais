@@ -42,7 +42,7 @@ test('referência sem nível de acesso avisa e fica nao-verificado', () => {
 
 test('contractVersion fora da família 2.x é ignorado com aviso', () => {
   const o = base(); o.contractVersion = '3.0'; const r = imp(o);
-  tem(r, /não é da família 2\.x/); assert.strictEqual(r.material.contractVersion, '2.3');
+  tem(r, /não é da família 2\.x/); assert.strictEqual(r.material.contractVersion, '2.4');
 });
 
 test('claims, calculations e provenance válidos são guardados', () => {

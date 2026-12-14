@@ -1,139 +1,49 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mathlab:material:2",
-  "title": "MathLab, contrato mathlab.material/2 (versão aditiva 2.4)",
-  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema e metadados mathlab em questions; ambos opcionais e retrocompatíveis.",
+  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.4)",
+  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis.",
   "type": "object",
-  "required": [
-    "schema",
-    "title",
-    "blocks"
-  ],
+  "required": ["schema", "title", "blocks"],
   "additionalProperties": true,
   "properties": {
-    "schema": {
-      "const": "mathlab.material/2"
-    },
+    "schema": { "const": "mathlab.material/2" },
     "contractVersion": {
       "description": "Versão menor do contrato. Ausente equivale a 2.0. Subir a versão menor só quando se acrescenta campo opcional. Mudança que quebra o formato antigo exige material/3 e conversor.",
       "type": "string",
-      "pattern": "^2\\\\.\\\\d+(\\\\.\\\\d+)?$"
+      "pattern": "^2\\.\\d+(\\.\\d+)?$"
     },
-    "title": {
-      "type": "string",
-      "minLength": 1
-    },
-    "author": {
-      "type": "string"
-    },
-    "discipline": {
-      "type": "string"
-    },
-    "level": {
-      "type": "string"
-    },
-    "topic": {
-      "type": "string"
-    },
-    "duration": {
-      "type": "string"
-    },
-    "epistemicType": {
-      "enum": [
-        "formal",
-        "empirica",
-        "interpretativa",
-        "historica",
-        "linguistica",
-        "pratica",
-        "geral"
-      ]
-    },
-    "contentProfile": {
-      "type": "string"
-    },
-    "registro": {
-      "type": "string"
-    },
-    "destinatario": {
-      "type": "string"
-    },
-    "objectives": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "prerequisites": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
+    "title": { "type": "string", "minLength": 1 },
+    "author": { "type": "string" },
+    "discipline": { "type": "string" },
+    "level": { "type": "string" },
+    "topic": { "type": "string" },
+    "duration": { "type": "string" },
+    "epistemicType": { "enum": ["formal", "empirica", "interpretativa", "historica", "linguistica", "pratica", "geral"] },
+    "contentProfile": { "type": "string" },
+    "registro": { "type": "string" },
+    "destinatario": { "type": "string" },
+    "objectives": { "type": "array", "items": { "type": "string" } },
+    "prerequisites": { "type": "array", "items": { "type": "string" } },
     "limitations": {
       "description": "Declarar aqui o que NÃO foi feito (fonte não consultada, cálculo não conferido). É a contrapartida honesta de references vazio.",
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "items": { "type": "string" }
     },
-    "blocks": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/block"
-      }
-    },
+    "blocks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/block" } },
     "references": {
       "description": "Pode ser vazio. NÃO existe minItems: obrigar referência faria a IA inventar uma. Sem fonte verificada, deixe vazio e declare em limitations.",
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/reference"
-      }
+      "items": { "$ref": "#/$defs/reference" }
     },
-    "poster": {
-      "type": [
-        "object",
-        "null"
-      ],
-      "properties": {
-        "illustrationsEnabled": {
-          "type": "boolean"
-        }
-      }
-    },
-    "coverImage": {
-      "$ref": "#/$defs/image"
-    },
-    "claims": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/claim"
-      }
-    },
-    "calculations": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/calculation"
-      }
-    },
-    "provenance": {
-      "$ref": "#/$defs/provenance"
-    },
-    "revisao": {
-      "$ref": "#/$defs/revisao"
-    },
-    "meta": {
-      "type": "object"
-    },
-    "ecossistema": {
-      "description": "Integração opcional com ferramentas externas do ecossistema MathLab. Não contém conteúdo intrínseco à simulação.",
-      "type": [
-        "object",
-        "null"
-      ],
-      "additionalProperties": true
-    },
+    "poster": { "type": ["object", "null"], "properties": { "illustrationsEnabled": { "type": "boolean" } } },
+    "coverImage": { "$ref": "#/$defs/image" },
+    "claims": { "type": "array", "items": { "$ref": "#/$defs/claim" } },
+    "calculations": { "type": "array", "items": { "$ref": "#/$defs/calculation" } },
+    "provenance": { "$ref": "#/$defs/provenance" },
+    "revisao": { "$ref": "#/$defs/revisao" },
+    "meta": { "type": "object" },
+    "ecossistema": { "$ref": "#/$defs/ecossistema" },
     "questions": {
       "type": "array",
       "items": {
@@ -142,18 +52,9 @@
           "mathlab": {
             "type": "object",
             "properties": {
-              "moduloId": {
-                "type": "string"
-              },
-              "grupoIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "evidenciaEsperada": {
-                "type": "string"
-              }
+              "moduloId": { "type": "string" },
+              "grupoIds": { "type": "array", "items": { "type": "string" } },
+              "evidenciaEsperada": { "type": "string" }
             },
             "additionalProperties": false
           }
@@ -163,332 +64,178 @@
     }
   },
   "$defs": {
-    "id": {
-      "type": "string",
-      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
-    },
-    "image": {
-      "description": "Imagem opcional (PNG, JPEG ou WebP em base64, até 3 MB) com texto alternativo, transportada entre App Node e Site.",
-      "type": [
-        "object",
-        "null"
-      ],
-      "required": [
-        "mime",
-        "data"
-      ],
+    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$" },
+
+    "ecossistema": {
+      "description": "Integração opcional com módulos do ecossistema MathLab (2.4). Mediação pedagógica dependente de contexto (erroComum, perguntaDisparadora, suporteDUA) mora aqui, no Aulas Visuais; o catálogo IsoLab exporta só o que é da cena. Bloco estrito: campo não previsto é rejeitado. Só vínculos cena-objetivo com status aprovado podem ser expostos nas saídas.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
       "properties": {
-        "mime": {
-          "enum": [
-            "image/png",
-            "image/jpeg",
-            "image/webp"
-          ]
+        "isolab": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cenaId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            "passo": { "type": "integer", "minimum": 1 },
+            "catalogoVersao": { "type": "string" },
+            "conceitoChave": { "type": "string" },
+            "erroComum": { "type": "string" },
+            "perguntaDisparadora": { "type": "string" },
+            "suporteDUA": { "type": "string" },
+            "statusMediacao": { "enum": ["rascunho", "aprovado"] },
+            "vinculos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["curriculumKey", "objetivoId", "status"],
+                "properties": {
+                  "curriculumKey": { "type": "string", "pattern": "^[0-9]+\\|[0-9]+\\|OBJ-[0-9]+$" },
+                  "ano": { "type": "integer" },
+                  "bimestre": { "type": "integer", "minimum": 1, "maximum": 4 },
+                  "objetivoId": { "type": "string", "pattern": "^OBJ-[0-9]+$" },
+                  "bnccCodigos": { "type": "array", "items": { "type": "string" } },
+                  "status": { "const": "aprovado" }
+                }
+              }
+            }
+          }
         },
-        "data": {
-          "type": "string",
-          "minLength": 1
-        },
-        "alt": {
-          "type": "string"
-        },
-        "caption": {
-          "type": "string"
-        },
-        "credit": {
-          "type": "string"
-        },
-        "width": {
-          "type": "number",
-          "minimum": 1
-        },
-        "height": {
-          "type": "number",
-          "minimum": 1
+        "motionLab": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "habilitado": { "type": "boolean" } }
         }
       }
     },
+
+    "image": {
+      "description": "Imagem opcional (PNG, JPEG ou WebP em base64, até 3 MB) com texto alternativo, transportada entre App Node e Site.",
+      "type": ["object", "null"],
+      "required": ["mime", "data"],
+      "properties": {
+        "mime": { "enum": ["image/png", "image/jpeg", "image/webp"] },
+        "data": { "type": "string", "minLength": 1 },
+        "alt": { "type": "string" },
+        "caption": { "type": "string" },
+        "credit": { "type": "string" },
+        "width": { "type": "number", "minimum": 1 },
+        "height": { "type": "number", "minimum": 1 }
+      }
+    },
+
     "block": {
       "type": "object",
-      "required": [
-        "type",
-        "title",
-        "content"
-      ],
+      "required": ["type", "title", "content"],
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "type": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "content": {
-          "type": "string"
-        },
-        "svg": {
-          "type": "string"
-        },
-        "image": {
-          "$ref": "#/$defs/image"
-        },
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "svg": { "type": "string" },
+        "image": { "$ref": "#/$defs/image" },
         "illustration": {
           "type": "object",
           "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "layout": {
-              "enum": [
-                "auto",
-                "side",
-                "stacked",
-                "focus"
-              ]
-            },
-            "reviewed": {
-              "type": "boolean"
-            },
-            "reviewHash": {
-              "type": "string",
-              "maxLength": 32
-            },
-            "reviewedBy": {
-              "type": "string",
-              "maxLength": 120
-            },
-            "reviewedAt": {
-              "type": "string",
-              "format": "date-time"
-            }
+            "enabled": { "type": "boolean" },
+            "layout": { "enum": ["auto", "side", "stacked", "focus"] },
+            "reviewed": { "type": "boolean" },
+            "reviewHash": { "type": "string", "maxLength": 32 },
+            "reviewedBy": { "type": "string", "maxLength": 120 },
+            "reviewedAt": { "type": "string", "format": "date-time" }
           },
           "additionalProperties": false
         },
         "callout": {
-          "type": [
-            "object",
-            "null"
-          ],
+          "type": ["object", "null"],
           "properties": {
-            "kind": {
-              "enum": [
-                "dica",
-                "sabia",
-                "atencao",
-                "prova"
-              ]
-            },
-            "text": {
-              "type": "string"
-            }
+            "kind": { "enum": ["dica", "sabia", "atencao", "prova"] },
+            "text": { "type": "string" }
           }
         }
       }
     },
+
     "reference": {
       "type": "object",
-      "required": [
-        "title"
-      ],
+      "required": ["title"],
       "properties": {
-        "refId": {
-          "$ref": "#/$defs/id"
-        },
-        "authors": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1
-        },
-        "year": {
-          "type": "string"
-        },
-        "venue": {
-          "type": "string"
-        },
-        "doi": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        },
-        "accessLevel": {
-          "enum": [
-            "integral",
-            "parcial",
-            "resumo",
-            "metadados",
-            "localizada",
-            "nao-verificado"
-          ]
-        },
-        "verified": {
-          "type": "boolean"
-        }
+        "refId": { "$ref": "#/$defs/id" },
+        "authors": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "year": { "type": "string" },
+        "venue": { "type": "string" },
+        "doi": { "type": "string" },
+        "url": { "type": "string" },
+        "accessLevel": { "enum": ["integral", "parcial", "resumo", "metadados", "localizada", "nao-verificado"] },
+        "verified": { "type": "boolean" }
       }
     },
+
     "claim": {
       "description": "Afirmação factual com a forma como é sustentada. 'sem_fonte' é um valor legítimo e honesto; nada de inventar referência para preencher.",
       "type": "object",
-      "required": [
-        "id",
-        "kind",
-        "text",
-        "support"
-      ],
+      "required": ["id", "kind", "text", "support"],
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "blockId": {
-          "type": "string",
-          "description": "Bloco em que a afirmação aparece."
-        },
-        "kind": {
-          "enum": [
-            "definicao",
-            "fato",
-            "resultado_empirico",
-            "interpretacao",
-            "procedimento",
-            "demonstracao",
-            "calculo",
-            "alinhamento_curricular",
-            "opiniao_autoral"
-          ]
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1
-        },
+        "id": { "$ref": "#/$defs/id" },
+        "blockId": { "type": "string", "description": "Bloco em que a afirmação aparece." },
+        "kind": { "enum": ["definicao", "fato", "resultado_empirico", "interpretacao", "procedimento", "demonstracao", "calculo", "alinhamento_curricular", "opiniao_autoral"] },
+        "text": { "type": "string", "minLength": 1 },
         "support": {
           "type": "object",
-          "required": [
-            "mode"
-          ],
+          "required": ["mode"],
           "additionalProperties": false,
           "properties": {
-            "mode": {
-              "enum": [
-                "referencia",
-                "fonte_primaria",
-                "calculo",
-                "demonstracao",
-                "definicao_adotada",
-                "autoral_declarado",
-                "material_do_professor",
-                "sem_fonte"
-              ]
-            },
-            "refId": {
-              "$ref": "#/$defs/id"
-            },
-            "note": {
-              "type": "string"
-            }
+            "mode": { "enum": ["referencia", "fonte_primaria", "calculo", "demonstracao", "definicao_adotada", "autoral_declarado", "material_do_professor", "sem_fonte"] },
+            "refId": { "$ref": "#/$defs/id" },
+            "note": { "type": "string" }
           }
         }
       }
     },
+
     "calculation": {
       "type": "object",
-      "required": [
-        "id",
-        "expression",
-        "result",
-        "checkedBy"
-      ],
+      "required": ["id", "expression", "result", "checkedBy"],
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "$ref": "#/$defs/id"
-        },
-        "blockId": {
-          "type": "string"
-        },
-        "expression": {
-          "type": "string",
-          "minLength": 1
-        },
-        "result": {
-          "type": "string",
-          "minLength": 1
-        },
+        "id": { "$ref": "#/$defs/id" },
+        "blockId": { "type": "string" },
+        "expression": { "type": "string", "minLength": 1 },
+        "result": { "type": "string", "minLength": 1 },
         "checkedBy": {
           "description": "Quem conferiu. 'nao_conferido' é o valor padrão honesto. 'codigo' só se um script realmente recalculou.",
-          "enum": [
-            "nao_conferido",
-            "codigo",
-            "humano"
-          ]
+          "enum": ["nao_conferido", "codigo", "humano"]
         }
       }
     },
+
     "provenance": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "generator": {
-          "enum": [
-            "gem",
-            "skill",
-            "gpt",
-            "app-node",
-            "offline-scaffold",
-            "manual",
-            "outro"
-          ]
-        },
-        "generatorVersion": {
-          "type": "string"
-        },
-        "aiParticipated": {
-          "type": "boolean"
-        },
-        "createdAt": {
-          "type": "string"
-        },
+        "generator": { "enum": ["gem", "skill", "gpt", "app-node", "offline-scaffold", "manual", "outro"] },
+        "generatorVersion": { "type": "string" },
+        "aiParticipated": { "type": "boolean" },
+        "createdAt": { "type": "string" },
         "estadoEditorial": {
           "description": "Só os três estados automáticos podem vir de fora. Estados humanos nunca vêm no JSON importado: são derivados de 'revisao', escrita pelo site.",
-          "enum": [
-            "GERADO",
-            "VALIDADO_ESTRUTURALMENTE",
-            "AUDITADO_AUTOMATICAMENTE"
-          ]
+          "enum": ["GERADO", "VALIDADO_ESTRUTURALMENTE", "AUDITADO_AUTOMATICAMENTE"]
         }
       }
     },
+
     "revisao": {
       "description": "PROPRIEDADE DO SITE. Quem gera não escreve aqui. Se o JSON importado trouxer aprovado=true, o importador ignora e avisa.",
       "type": "object",
       "properties": {
-        "aprovado": {
-          "type": "boolean"
-        },
-        "revisadoPor": {
-          "type": "string"
-        },
-        "data": {
-          "type": "string"
-        },
-        "hash": {
-          "type": "string",
-          "description": "Hash do conteúdo no momento da validação. Mudou o conteúdo, a validação fica desatualizada."
-        },
-        "nivel": {
-          "enum": [
-            "especialista",
-            "responsavel_editorial"
-          ],
-          "description": "Opcional. Ausente com aprovado=true equivale a especialista."
-        },
-        "escopo": {
-          "type": "string"
-        }
+        "aprovado": { "type": "boolean" },
+        "revisadoPor": { "type": "string" },
+        "data": { "type": "string" },
+        "hash": { "type": "string", "description": "Hash do conteúdo no momento da validação. Mudou o conteúdo, a validação fica desatualizada." },
+        "nivel": { "enum": ["especialista", "responsavel_editorial"], "description": "Opcional. Ausente com aprovado=true equivale a especialista." },
+        "escopo": { "type": "string" }
       }
     }
   }

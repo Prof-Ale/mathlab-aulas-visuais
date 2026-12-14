@@ -2,7 +2,7 @@
 
 > **▶ [Usar agora no navegador (GitHub Pages)](https://prof-ale.github.io/mathlab-aulas-visuais/)** · **📥 [Baixar versão offline única (`dist/mathlab-standalone.html`)](https://github.com/Prof-Ale/mathlab-aulas-visuais/releases/latest)** · **Licença:** [MIT](LICENSE)
 
-**Versão do pacote:** `1.10.1` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.4`)  
+**Versão do pacote:** `1.11.0` · **Motor (`js/core.js`):** `2.0.0` · **Contrato:** `mathlab.material/2` (versão menor `2.4`)  
 *Fonte única de versão:* [`manifest.json`](manifest.json) (verificada automaticamente por `tests/manifesto.test.js`).
 
 Ambiente de **autoria docente multidisciplinar** para criar, estruturar, editar, auditar, validar e exportar aulas, apostilas visuais e cadernos didáticos para **qualquer disciplina**: não apenas Matemática.
@@ -225,7 +225,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 44 suítes em tests/
+npm test                                  # executa todas as 47 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -243,7 +243,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 44 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `illustrated-engine`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
+- **Suíte automatizada:** `npm test` executa 47 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `illustrated-engine`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`, `homologacao-integracao`, `isolab`, `standalone`). Os 2 testes end-to-end de geração de PDF em `tests/pdf.test.js` são ignorados automaticamente quando o `playwright` não está instalado.
 - **Limitações conhecidas:**
   - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
@@ -275,6 +275,7 @@ A Biblioteca MRD permanece privada. A importação aceita somente o export contr
 Documentação:
 - [Integração Motion Lab](docs/INTEGRACAO_MOTION_LAB.md)
 - [Integração Biblioteca MRD](docs/INTEGRACAO_MRD_MOTION_LAB.md)
+- [Integração IsoLab — piloto Fase 1](docs/integracao-isolab/APROVACAO_PILOTO_FASE_1.md): catálogo congelado do IsoLab 0.12.1 (60 cenas, sync em build sem fetch em runtime), contrato 2.4 com bloco `ecossistema` validado e saídas write-once (slide com deep-link, apostila A4 com QR offline, plano SEDUC-SP, roteiro de vídeo curto e card de contingência offline). Só vínculos cena-objetivo aprovados são expostos; Física fora de escopo na base de Matemática, navegável sem rebaixamento.
 
 ## MathLab Illustrated Engine
 

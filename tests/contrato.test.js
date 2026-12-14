@@ -142,7 +142,14 @@ test('contrato 2.4 preserva ecossistema e vínculo MathLab em questões no round
   const integrado = Object.assign({}, base, {
     contractVersion: '2.4',
     ecossistema: {
-      isolab: { catalogoUrl: 'https://prof-ale.github.io/mathlab-isolab/catalogo.json', catalogoVersao: '0.10.1' },
+      isolab: {
+        cenaId: 'matematica-fracoes', passo: 4, catalogoVersao: '0.12.1',
+        erroComum: 'Somar numeradores e denominadores.',
+        perguntaDisparadora: 'Quem comeu mais pizza?',
+        suporteDUA: 'Comparar área, contagem e fórmula.',
+        statusMediacao: 'rascunho',
+        vinculos: [{ curriculumKey: '6|2|OBJ-004', ano: 6, bimestre: 2, objetivoId: 'OBJ-004', bnccCodigos: ['EF06MA07'], status: 'aprovado' }]
+      },
       motionLab: { habilitado: true }
     },
     questions: [{
@@ -165,7 +172,7 @@ test('contrato 2.4 normaliza ecossistema de modo aditivo sem alterar materiais l
 
   const integrado = Object.assign({}, legado, {
     contractVersion: '2.4',
-    ecossistema: { isolab: { versao: '0.10.1', cena: 'matematica-fracoes' } },
+    ecossistema: { isolab: { versao: '0.12.1', cena: 'matematica-fracoes' } },
     questions: [{
       id: 'q1',
       texto: 'Compare 1/2 e 2/4.',
@@ -174,7 +181,8 @@ test('contrato 2.4 normaliza ecossistema de modo aditivo sem alterar materiais l
     }]
   });
   const roundTrip = JSON.parse(JSON.stringify(C.normalize(integrado)));
-  assert.deepStrictEqual(roundTrip.ecossistema, integrado.ecossistema);
+  // aliases legados (cena/versao) são normalizados para cenaId/catalogoVersao
+  assert.deepStrictEqual(roundTrip.ecossistema, { isolab: { cenaId: 'matematica-fracoes', catalogoVersao: '0.12.1' } });
   assert.deepStrictEqual(roundTrip.questions[0].mathlab, integrado.questions[0].mathlab);
   assert.equal(roundTrip.contractVersion, '2.4');
 });

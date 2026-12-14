@@ -70,7 +70,7 @@ test('é determinístico e autocontido (sem recursos externos)', () => {
 test('integração: carregado no site e no standalone, tela usa o compilador', () => {
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
   assert.ok(html.indexOf('js/dominios.js') < html.indexOf('js/livro.js') && html.indexOf('js/livro.js') < html.indexOf('js/app.js'));
-  assert.match(fs.readFileSync(__dirname + '/../tools/build-standalone.js', 'utf8'), /js\/livro\.js/);
+  assert.ok(JSON.parse(fs.readFileSync(__dirname + '/../manifest.json', 'utf8')).modulos.includes('js/livro.js'), 'manifest lista js/livro.js (build deriva do manifest)');
   const app = fs.readFileSync(__dirname + '/../js/app.js', 'utf8');
   for (const k of ['vLivro', 'compileBook', 'dlbook2']) assert.ok(app.includes(k), k);
 });

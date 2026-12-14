@@ -12,7 +12,7 @@
   "isolab": {
     "repo": "Prof-Ale/mathlab-isolab",
     "catalogUrl": "https://prof-ale.github.io/mathlab-isolab/catalogo.json",
-    "versao": "0.10.1",
+    "versao": "0.12.1",
     "totalCenas": 60
   },
   "regraChave": "ano|bimestre|objetivoId",

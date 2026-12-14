@@ -163,18 +163,27 @@
       const g=data.graph,a=svgNum(g.a,1),b=svgNum(g.b,0),cc=svgNum(g.c,0);
       const xMin=svgNum(g.xMin,-5),xMax=svgNum(g.xMax,5),yMin=svgNum(g.yMin,-5),yMax=svgNum(g.yMax,10);
       if(xMax>xMin&&yMax>yMin){
+        /* Invariante Motion Lab: 7:3 entre px/unidade em x e em y
+           (original x=280, y=120). A área do gráfico é letterboxada dentro
+           da caixa disponível para preservar a razão sem mudar a matemática,
+           os limites nem os tempos das cenas. */
         const pad={l:Math.round(w*.08),r:Math.round(w*.05),t:Math.round(h*.12),b:Math.round(h*.14)};
-        const sx=x=>pad.l+(x-xMin)/(xMax-xMin)*(w-pad.l-pad.r);
-        const sy=y=>h-pad.b-(y-yMin)/(yMax-yMin)*(h-pad.t-pad.b);
-        for(let x=Math.ceil(xMin);x<=xMax;x++){parts.push('<line x1="'+sx(x)+'" y1="'+pad.t+'" x2="'+sx(x)+'" y2="'+(h-pad.b)+'" stroke="#e5e7eb" stroke-width="2"/>');}
-        for(let y=Math.ceil(yMin);y<=yMax;y++){parts.push('<line x1="'+pad.l+'" y1="'+sy(y)+'" x2="'+(w-pad.r)+'" y2="'+sy(y)+'" stroke="#e5e7eb" stroke-width="2"/>');}
-        if(yMin<=0&&yMax>=0)parts.push('<line x1="'+pad.l+'" y1="'+sy(0)+'" x2="'+(w-pad.r)+'" y2="'+sy(0)+'" stroke="#172b4d" stroke-width="4"/>');
-        if(xMin<=0&&xMax>=0)parts.push('<line x1="'+sx(0)+'" y1="'+pad.t+'" x2="'+sx(0)+'" y2="'+(h-pad.b)+'" stroke="#172b4d" stroke-width="4"/>');
+        const boxW=w-pad.l-pad.r,boxH=h-pad.t-pad.b;
+        const unitY=Math.min(boxH/(yMax-yMin),boxW/((xMax-xMin)*7/3)),unitX=unitY*7/3;
+        const plotW=unitX*(xMax-xMin),plotH=unitY*(yMax-yMin);
+        const plot={l:pad.l+(boxW-plotW)/2,t:pad.t+(boxH-plotH)/2};
+        plot.r=plot.l+plotW;plot.b=plot.t+plotH;
+        const sx=x=>plot.l+(x-xMin)*unitX;
+        const sy=y=>plot.b-(y-yMin)*unitY;
+        for(let x=Math.ceil(xMin);x<=xMax;x++){parts.push('<line x1="'+sx(x)+'" y1="'+plot.t+'" x2="'+sx(x)+'" y2="'+plot.b+'" stroke="#e5e7eb" stroke-width="2"/>');}
+        for(let y=Math.ceil(yMin);y<=yMax;y++){parts.push('<line x1="'+plot.l+'" y1="'+sy(y)+'" x2="'+plot.r+'" y2="'+sy(y)+'" stroke="#e5e7eb" stroke-width="2"/>');}
+        if(yMin<=0&&yMax>=0)parts.push('<line x1="'+plot.l+'" y1="'+sy(0)+'" x2="'+plot.r+'" y2="'+sy(0)+'" stroke="#172b4d" stroke-width="4"/>');
+        if(xMin<=0&&xMax>=0)parts.push('<line x1="'+sx(0)+'" y1="'+plot.t+'" x2="'+sx(0)+'" y2="'+plot.b+'" stroke="#172b4d" stroke-width="4"/>');
         let d='';for(let n=0;n<=180;n++){const x=xMin+(xMax-xMin)*n/180,y=a*x*x+b*x+cc;d+=(n?'L':'M')+sx(x).toFixed(2)+' '+sy(y).toFixed(2)+' ';}
         parts.push('<path d="'+d.trim()+'" fill="none" stroke="'+svgColor(g.color,'#1769aa')+'" stroke-width="9" stroke-linecap="round"/>');
         const delta=b*b-4*a*cc;
-        if(a!==0&&delta>=0&&g.showRoots!==false){const r1=(-b-Math.sqrt(delta))/(2*a),r2=(-b+Math.sqrt(delta))/(2*a);[r1,r2].forEach((x,i)=>parts.push('<circle cx="'+sx(x)+'" cy="'+sy(0)+'" r="14" fill="#c44d36"/><text x="'+(sx(x)+18)+'" y="'+(sy(0)-18)+'" font-size="30" fill="#172b4d">x'+(i+1)+'</text>'));}
-        if(a!==0&&g.showVertex!==false){const vx=-b/(2*a),vy=a*vx*vx+b*vx+cc;parts.push('<circle cx="'+sx(vx)+'" cy="'+sy(vy)+'" r="17" fill="#d18a24"/><text x="'+(sx(vx)+20)+'" y="'+(sy(vy)-22)+'" font-size="30" fill="#172b4d">Vértice</text>');}if(a!==0&&g.showAxisOfSymmetry===true){const vx=-b/(2*a);parts.push('<line x1="'+sx(vx)+'" y1="'+pad.t+'" x2="'+sx(vx)+'" y2="'+(h-pad.b)+'" stroke="#d18a24" stroke-width="4" stroke-dasharray="16 12"/>');}
+        if(a!==0&&delta>=0&&g.showRoots!==false){const r1=(-b-Math.sqrt(delta))/(2*a),r2=(-b+Math.sqrt(delta))/(2*a);[r1,r2].forEach((x,i)=>{const cx=sx(x),cy=sy(0);const marker=i===0?'<circle cx="'+cx+'" cy="'+cy+'" r="14" fill="#c44d36"/>':'<polygon points="'+cx+','+(cy-17)+' '+(cx+17)+','+cy+' '+cx+','+(cy+17)+' '+(cx-17)+','+cy+'" fill="#c44d36"/>';parts.push(marker+'<text x="'+(cx+18)+'" y="'+(cy-18)+'" font-size="30" fill="#172b4d">x'+(i+1)+'</text>');});}
+        if(a!==0&&g.showVertex!==false){const vx=-b/(2*a),vy=a*vx*vx+b*vx+cc;parts.push('<circle cx="'+sx(vx)+'" cy="'+sy(vy)+'" r="17" fill="#d18a24"/><text x="'+(sx(vx)+20)+'" y="'+(sy(vy)-22)+'" font-size="30" fill="#172b4d">Vértice</text>');}if(a!==0&&g.showAxisOfSymmetry===true){const vx=-b/(2*a);parts.push('<line x1="'+sx(vx)+'" y1="'+plot.t+'" x2="'+sx(vx)+'" y2="'+plot.b+'" stroke="#d18a24" stroke-width="4" stroke-dasharray="16 12"/>');}
       }
     }
     if(Array.isArray(data.elements))data.elements.forEach(el=>{
@@ -202,7 +211,10 @@
     return /^[A-Za-z]/.test(x) ? x : 'scene_' + x;
   }
 
-  function toMaterial(project) {
+  function toMaterial(project, options) {
+    const mrdReferences = options && Array.isArray(options.mrdReferences)
+      ? options.mrdReferences.filter(r => isObject(r) && (nonEmpty(r.title) || nonEmpty(r.bibliographicReference) || nonEmpty(r.reference)))
+      : [];
     const check = validateProject(project);
     if (!check.valid) return { ok: false, errors: check.errors, error: check.errors.join('\n') };
     const scenes = project.scenes.slice().sort((a, b) => a.start - b.start || a.end - b.end);
@@ -262,7 +274,8 @@
         generatedBy: 'manual',
         sourceSystem: 'MathLab Motion Lab',
         motionLab: { contractVersion: CONTRACT_VERSION, projectId: project.projectId, film: C.clone(project.film), validationStatus: project.validation.status, renderStatus: 'not-rendered' },
-        motionLabProject: C.clone(project)
+        motionLabProject: C.clone(project),
+        ...(mrdReferences.length ? { mrdReferences: C.clone(mrdReferences) } : {})
       }
     });
     return {

@@ -5,7 +5,7 @@
   "motor": "2.0.0",
   "contrato": {
     "schema": "mathlab.material/2",
-    "versao": "2.3",
+    "versao": "2.4",
     "arquivo": "schema/mathlab.material.2.schema.json",
     "exemplo": "schema/exemplos/exemplo-material2-1.json"
   },
@@ -14,7 +14,8 @@
     "unidade": "mathlab.unit/1",
     "reparo": "mathlab.repair/1",
     "dominio": "mathlab.domain/1",
-    "planoBimestre": "mathlab.plano-bimestre/1"
+    "planoBimestre": "mathlab.plano-bimestre/1",
+    "videoCurto": "mathlab.video-curto/1"
   },
   "instrucoes": {
     "versao": "2.6.0",
@@ -31,6 +32,8 @@
     "js/catalogo-mathlab.js",
     "js/illustrated-engine.js",
     "data/integracao/isolab-aprovacoes.js",
+    "data/integracao/isolab-catalogo.js",
+    "js/qr-svg.js",
     "js/core.js",
     "js/pptx.js",
     "js/dominios.js",
@@ -38,6 +41,7 @@
     "js/video.js",
     "js/motion.js",
     "js/mrd.js",
+    "js/isolab.js",
     "js/planejamento.js",
     "js/video-render.js",
     "js/fontes.js",
@@ -122,5 +126,12 @@
         "revisão docente vinculada ao hash do conteúdo e versão do motor"
       ]
     }
+  },
+  "integracaoIsolab": {
+    "catalogoCongelado": "data/integracao/isolab-catalogo.js",
+    "aprovacoes": "data/integracao/isolab-aprovacoes.js",
+    "sincronizador": "tools/sincronizar-isolab.mjs",
+    "versaoIsoLab": "0.12.1",
+    "regra": "Sync em build, determinístico, sem fetch em runtime; só vínculos aprovados expostos; Física fora_de_escopo navegável."
   }
 }

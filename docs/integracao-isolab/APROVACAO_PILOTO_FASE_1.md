@@ -106,3 +106,32 @@ A verificação do catálogo identificou que a versão publicada no repositório
 
 ---
 Registro de decisão para implementação isolada. A aprovação pedagógica dos vínculos não substitui a validação técnica e curricular automatizada.
+
+## 8. Fase 1 executada em draft (2026-12-14, autorização do Prof. Alê)
+
+Rebase sobre a `main` pós-homologação MRD+Motion (v1.11.0) e conclusão da
+Fase 1 nesta branch draft, sem merge:
+
+- Pin do catálogo atualizado para IsoLab **0.12.1** (60/60
+  `conceitoChave`/`formulaPrincipal`).
+- `tools/sincronizar-isolab.mjs` determinístico (sem timestamp), dry-run por
+  padrão, rejeitando catálogo como fonte de aprovação; `--write` gera o
+  módulo congelado `data/integracao/isolab-catalogo.js`, registrado em
+  `manifest.json`, `index.html` e standalone. Zero fetch em runtime.
+- `ecossistema` com whitelist explícita no `normalize()` e schema 2.4
+  estrito: lixo é descartado, vínculo só sobrevive com `status: aprovado` e
+  chave composta coerente; nas saídas, só vínculos presentes no registro de
+  aprovações da nave-mãe são expostos.
+- Saídas write-once de uma unidade didática JSON (`js/isolab.js`): slide HTML
+  com botão deep-link `#<id>?passo=N`, apostila A4 com QR SVG offline inline
+  (`js/qr-svg.js`, sem dependências) + pergunta disparadora + diagrama
+  estático (fallback SVG injetado sob demanda), plano de aula SEDUC-SP com
+  BNCC agrupados e justificativa metodológica, roteiro JSON de vídeo curto
+  (45–60s) e card de contingência offline sob `file://`/sem rede.
+- Física permanece `fora_de_escopo` na base de Matemática, navegável e sem
+  rebaixamento; as 60 cenas entram inteiras no catálogo congelado.
+- Mediação vinda da sugestão não-oficial do piloto entra marcada
+  **rascunho** nas saídas, aguardando revisão editorial do Prof. Alê.
+
+Pendências fora desta etapa: aba visual de navegação das 60 cenas no app,
+poster sob demanda na interface e revisão editorial da mediação/plano/vídeo.

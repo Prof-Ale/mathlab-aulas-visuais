@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { execFileSync } = require('node:child_process');
 
 let chromium = null;
 try { ({ chromium } = require('playwright')); } catch (_) { /* CI instala Playwright; ambientes leves ignoram o teste. */ }
@@ -40,9 +39,11 @@ test('importação Motion Lab no navegador preserva o projeto após salvar e rea
   skip: !chromium && 'Playwright não instalado neste ambiente.',
   timeout: 120000
 }, async () => {
-  execFileSync(process.execPath, ['tools/build-standalone.js'], { cwd: root, stdio: 'inherit' });
+  /* Sem rebuild aqui: reconstruir dentro do teste mascarava o standalone
+     commitado defasado conforme a ordem de execução da suíte. A atualidade
+     do dist/ commitado é cobrada por tests/standalone.test.js. */
   const standalone = fs.readFileSync(path.join(root, 'dist', 'mathlab-standalone.html'), 'utf8');
-  assert.ok(standalone.includes('MathLabMotion') && standalone.includes('window.__mathlab'), 'standalone precisa embutir o adaptador Motion Lab e o app');
+  assert.ok(standalone.includes('MathLabMotion') && standalone.includes('window.__mathlab'), 'standalone commitado precisa embutir o adaptador Motion Lab e o app; rode npm run build e commite dist/mathlab-standalone.html');
   const { server, origin } = await serve();
   let browser;
   try {
