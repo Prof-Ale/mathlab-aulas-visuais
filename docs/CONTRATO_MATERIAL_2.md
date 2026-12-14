@@ -1,4 +1,4 @@
-# Contrato mathlab.material/2 (versão menor 2.3)
+# Contrato mathlab.material/2 (versão menor 2.4)
 
 Decisão registrada em 21/11/2026: o `mathlab.material/2` é o contrato único de transporte entre quem gera o material (Gem, Skill, GPT, App Node) e o site. Não se cria `material/3` agora. Os campos de verificação entram como opcionais dentro do `/2`.
 
@@ -19,7 +19,7 @@ O arquivo `schema/material.v2.schema.json` (`schema_versao 2.0`, chaves em portu
 3. **Nunca corrigir em silêncio.** Quando o importador corrigir, cortar ou ignorar algo, ele registra um aviso que o professor vê. (Implementação prevista na Fase 2, hoje o `normalize` ainda é silencioso.)
 4. **Sem referência inventada.** `references` pode ser vazio. A falta de fonte se declara em `limitations` e, por afirmação, com `support.mode = "sem_fonte"`.
 5. **Validação humana é do site.** `revisao` só é escrita pelo site. Se o JSON importado trouxer `aprovado: true`, o importador ignora e avisa (já implementado).
-6. **Versão.** `contractVersion` sobe a versão menor (2.1, 2.2, 2.3) quando se acrescenta campo opcional. Mudança que quebra o formato antigo exige `material/3` e um conversor `/2` para `/3`.
+6. **Versão.** `contractVersion` sobe a versão menor (2.1, 2.2, 2.3, 2.4) quando se acrescenta campo opcional. Mudança que quebra o formato antigo exige `material/3` e um conversor `/2` para `/3`.
 
 ## Campos novos da versão 2.1 (todos opcionais)
 
@@ -32,7 +32,7 @@ O arquivo `schema/material.v2.schema.json` (`schema_versao 2.0`, chaves em portu
 | `references[].refId` | Identificador para as afirmações apontarem. |
 | `revisao.nivel`, `revisao.escopo` | Nível e escopo da validação humana, escritos pelo site. |
 
-## Campos opcionais das versões 2.2 e 2.3
+## Campos opcionais das versões 2.2, 2.3 e 2.4
 
 | Campo | O que é |
 |---|---|
@@ -44,7 +44,7 @@ O arquivo `schema/material.v2.schema.json` (`schema_versao 2.0`, chaves em portu
 | `blocks[].illustration.reviewedBy` | Nome de quem revisou a figura. |
 | `blocks[].illustration.reviewedAt` | Data e hora ISO 8601 da revisão. |
 
-A ausência desses campos continua válida. O normalizador atualiza materiais antigos para a versão 2.3 quando emite a estrutura completa de controle e revisão.
+A ausência desses campos continua válida. O normalizador atualiza materiais antigos para a versão 2.4 quando emite a estrutura completa de controle e revisão. A versão 2.4 acrescenta `ecossistema` no nível superior e `questions[].mathlab`, ambos opcionais e aditivos.
 
 ## Um vocabulário de estados
 
@@ -70,4 +70,4 @@ A validação do professor no site hoje é uma só. Proposta: sem `nivel`, conta
 
 ## O que este documento não faz
 
-Este documento registra a evolução aditiva do contrato até 2.3. A revisão de uma ilustração é independente da validação humana do material completo. A geração por IA externa é assistida por prompt e anexação manual, nunca executada automaticamente pelo contrato.
+Este documento registra a evolução aditiva do contrato até 2.4. A revisão de uma ilustração é independente da validação humana do material completo. A geração por IA externa é assistida por prompt e anexação manual, nunca executada automaticamente pelo contrato.
