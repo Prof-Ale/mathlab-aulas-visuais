@@ -1875,9 +1875,9 @@
       ? c.objetivos.map((o) => ({ id: o.id || null, bnccCodigos: Array.isArray(o.bnccCodigos) ? o.bnccCodigos.slice() : [] }))
       : [];
     return {
-      ano: c.ano ?? null,
-      bimestre: c.bimestre ?? null,
-      versaoCurricular: c.versaoCurricular || null,
+      ano: c.ano != null && c.ano !== '' ? Number(c.ano) : null,
+      bimestre: c.bimestre != null && c.bimestre !== '' ? Number(c.bimestre) : null,
+      versaoCurricular: typeof c.versaoCurricular === 'string' ? c.versaoCurricular.trim() : null,
       objetivos: objs,
       mrdVersion: c.mrdVersion || null,
       mrdHash: c.mrdHash || null,
@@ -1982,6 +1982,9 @@
     }
     if (snap.blueprintHash !== a.hash || hashBlueprint(snap.plano) !== a.hash) {
       return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
+    }
+    if ((snap.planId && snap.planId !== bp.id) || snap.aprovadoPor !== a.aprovadoPor || snap.data !== a.data) {
+      return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação incompatível com a identidade ou autoria do plano' };
     }
     const semHash = Object.assign({}, snap);
     delete semHash.snapshotHash;

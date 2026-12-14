@@ -294,7 +294,29 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
     assert.ok(txEvents.aborts >= 3, 'Esperados eventos onabort reais nas transacoes IndexedDB');
     assert.ok(txEvents.errors >= 3, 'Esperados eventos onerror reais nas requisicoes abortadas');
 
-    // 4. Restaura put() e recarrega a aplicacao para confirmar estado real preservado no banco
+    // 4. Erro assincrono de operacao (ConstraintError via add em chave existente, sem abort manual nem throw sincrono)
+    await page.evaluate(() => {
+      window.__idbAsyncOpErrors = 0;
+      IDBObjectStore.prototype.put = function (val, key) {
+        const req = IDBObjectStore.prototype.add.call(this, val, key);
+        req.addEventListener('error', () => { window.__idbAsyncOpErrors += 1; });
+        return req;
+      };
+    });
+    await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await page.waitForSelector('text=Erro de persistência:');
+    await page.waitForSelector('text=Versão: idb-tx-v1');
+    const asyncErrCount = await page.evaluate(() => window.__idbAsyncOpErrors);
+    assert.ok(asyncErrCount >= 1, 'Esperado evento onerror assincrono real do IndexedDB (ConstraintError)');
+
+    // Verifica consistencia do cache minimo localStorage apos falhas
+    const lsCheck = await page.evaluate(() => JSON.parse(localStorage.getItem('mathlab.mrd.global.v1') || 'null'));
+    assert.equal(lsCheck.cacheSchema, 'mathlab.mrd.cache-meta/1');
+    assert.equal(lsCheck.version, 'idb-tx-v1');
+    assert.equal(lsCheck.selections.length, 1);
+    assert.equal(lsCheck.catalog, undefined);
+
+    // 5. Restaura put() e recarrega a aplicacao para confirmar estado real preservado no banco
     await page.evaluate(() => {
       IDBObjectStore.prototype.put = window.__origIdbPutReal;
     });
@@ -304,6 +326,15 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
     await page.waitForSelector('text=Versão: idb-tx-v1');
     await page.waitForSelector('text=Seleções ativas: 1');
     await page.waitForSelector('text=Volume 4 · Volume confirmado pelo professor');
+
+    // 6. Nova operacao apos recuperacao (importa idb-tx-v2 e confirma persistencia apos segundo reload)
+    await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await page.waitForSelector('text=Versão: idb-tx-v2');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('#grp-organizar');
+    await page.click('[data-t="mrd"]');
+    await page.waitForSelector('text=Versão: idb-tx-v2');
+    await page.waitForSelector('text=Seleções ativas: 1');
   } finally {
     if (fs.existsSync(tmpFile1)) fs.unlinkSync(tmpFile1);
     if (fs.existsSync(tmpFile2)) fs.unlinkSync(tmpFile2);

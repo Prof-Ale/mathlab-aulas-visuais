@@ -1,37 +1,39 @@
-# Fechamento Final da PR #100 - Auditoria de Contrato e Transacoes IndexedDB
+# Fechamento Final e Homologacao - PR #100
 
 **Repositorio:** `Prof-Ale/mathlab-aulas-visuais`
 **Branch:** `feat/mrd-central`
-**PR:** `#100` (aberta e sem merge)
-**Baseline anterior:** `c573c2fd6708334ef029a73b8ce1a14e98425d84` (643 testes)
+**PR:** `#100` (aberta e sem merge; branch `main` preservada)
+**Commit de referencia:** `c573c2fd6708334ef029a73b8ce1a14e98425d84`
+**Commits de fechamento:** `774dfeb` e commit atual de autoverificacao adversarial
 
 ---
 
-## 1. Contrato de Aprovacao Curricular (`js/core.js`)
+## 1. Problemas Encontrados na Revisao e Autoverificacao Adversarial
+1. `approveBlueprint()`, `estadoBlueprint()`, `buildUnitRequest()` e `applyUnit()` anteriormente nao rejeitavam `ctxOpts`/`currentCtx` ausentes ou nulos como contexto incompleto.
+2. `normalizarContextoBlueprint()` nao normalizava numericamente `ano` e `bimestre` (permitindo divergencia entre `'6'` e `6`) e `estadoBlueprint()` nao verificava `snap.planId === bp.id`, `snap.aprovadoPor === a.aprovadoPor` e `snap.data === a.data`.
+3. `tests/mrd-indexeddb-browser.test.js` precisava distinguir formalmente as tres categorias de falha em IndexedDB real: excecao sincrona na chamada de `put()`, erro assincrono de operacao (`ConstraintError` via `add()` em chave existente) e abortamento efetivo da transacao (`tx.abort()` -> `onabort`/`onerror`), alem de verificar `localStorage` e operacao nova apos recuperacao.
 
-Foram auditadas e endurecidas `validarContextoCurricularBlueprint()`, `approveBlueprint()`, `estadoBlueprint()`, `buildUnitRequest()` e `applyUnit()`:
+## 2. Correcoes Implementadas e Arquivos Alterados
+- `js/core.js`:
+  - `validarContextoCurricularBlueprint(ctx)` exige objeto nao nulo, `contextoCompleto === true`, `ano` inteiro (1 a 12), `bimestre` inteiro (1 a 4), `versaoCurricular` nao vazia e `objetivos` nao vazios com `id` valido.
+  - `normalizarContextoBlueprint(ctx)` normaliza `ano` e `bimestre` numericamente e `versaoCurricular` com `.trim()`.
+  - `estadoBlueprint(bp, currentCtx)` exige snapshot valido, identidade (`snap.planId === bp.id`), autoria (`aprovadoPor`, `data`) e validacao completa de `currentCtx`; preserva planos legados sem aprovacao.
+- `tests/plano.test.js` e `tests/planejamento.test.js`: cobertura positiva e negativa para contexto valido, omitido, nulo, `contextoCompleto` ausente/falso, ano/bimestre/versao/objetivos invalidos, alteracao de contexto, tentativa de gerar/aplicar unidade sem contexto e reutilizacao de snapshot de outro plano.
+- `tests/mrd-indexeddb-browser.test.js`: testes em Chromium com IndexedDB nativo cobrindo as tres categorias de falha (excecao sincrona, erro assincrono `ConstraintError` e abortamento real `tx.abort()`), rollback, consistencia de `localStorage`, reload e nova operacao apos recuperacao.
+- `dist/mathlab-standalone.html`: reconstruido e validado por `tests/standalone.test.js`.
 
-- `approveBlueprint()` exige obrigatoriamente `ctxOpts` nao nulo, `contextoCompleto === true`, `ano` inteiro valido (1 a 12), `bimestre` inteiro entre 1 e 4, `versaoCurricular` nao vazia e lista `objetivos` valida e nao vazia.
-- A omissao de `ctxOpts` ou envio de `null` e tratada como contexto incompleto (nunca como autorizacao implicita).
-- `estadoBlueprint()` verifica o contexto curricular tanto dentro do `snapshotAprovado` quanto no `currentCtx` informado, exigindo compatibilidade integral antes de liberar `buildUnitRequest()` e `applyUnit()`.
-- Planos legados sem aprovacao (`aprovacao.aprovado !== true`) permanecem preservados como nao aprovados sem atribuicao artificial.
-- **Cobertura de testes (`tests/planejamento.test.js` e `tests/plano.test.js`):** testados explicitamente `ctxOpts` ausente, `ctxOpts` nulo, `contextoCompleto` ausente, `contextoCompleto` falso, ano ausente/invalido, bimestre ausente/invalido, versao curricular ausente, objetivos vazios, alteracao de contexto apos aprovacao e tentativa de gerar/aplicar unidade sem contexto.
+## 3. Matriz de Requisitos e Criterios de Aceitacao
 
----
+| Criterio | Arquivo(s) | Teste(s) | Situacao |
+|---|---|---|---|
+| Contratos publicos exigem contexto curricular completo | `js/core.js` | `tests/planejamento.test.js`, `tests/plano.test.js` | Atendido |
+| Contexto ausente, nulo ou incompleto rejeitado | `js/core.js` | `tests/planejamento.test.js` | Atendido |
+| Reutilizacao de snapshot de outro plano bloqueada | `js/core.js` | `tests/planejamento.test.js` | Atendido |
+| Abortamento real de transacao IndexedDB (`onabort`/`onerror`) | `js/mrd.js`, `tests/mrd-indexeddb-browser.test.js` | `tests/mrd-indexeddb-browser.test.js` (Chromium) | Atendido |
+| Erro assincrono de operacao (`ConstraintError`) | `tests/mrd-indexeddb-browser.test.js` | `tests/mrd-indexeddb-browser.test.js` (Chromium) | Atendido |
+| Excecao sincrona de `put()` e cota | `tests/mrd-indexeddb-browser.test.js` | `tests/mrd-indexeddb-browser.test.js` (Chromium) | Atendido |
+| Rollback, cache `localStorage`, reload e operacao pos-recuperacao | `js/mrd.js`, `js/app.js` | `tests/mrd-indexeddb-browser.test.js` (Chromium) | Atendido |
+| Baseline preservada, 95 modulos e standalone consistente | `package.json`, `dist/mathlab-standalone.html` | `npm test` + `tools/verificar-catalogo.mjs` | Atendido |
 
-## 2. Transacoes Reais IndexedDB (`tests/mrd-indexeddb-browser.test.js`)
-
-Preservados integralmente os cenarios anteriores e adicionada cobertura de transacao real `readwrite` em Chromium distinguindo formalmente tres modos de falha:
-
-1. **Excecao sincrona na chamada de `put()`:** erro lancado antes do enfileiramento no IndexedDB (ex.: `QuotaExceededError` / `TransactionInactiveError` sincrono).
-2. **Erro assincrono de operacao (`req.onerror`):** falha assincrona disparada no objeto `IDBRequest` apos enfileiramento da escrita real.
-3. **Abortamento efetivo da transacao (`tx.abort()` / `tx.onabort`):** transacao `readwrite` real executando `put()` no `IDBObjectStore` seguida de abortamento no banco, aguardando eventos reais `onabort` e `onerror`, verificando preservacao dos dados anteriores no banco, rollback de selecoes e confirmacoes de volume, ausencia de sucesso falso na UI e consistencia apos `page.reload()`.
-
----
-
-## 3. Verificacao e Portao de Execucao
-
-- Todos os testes existentes preservados sem exclusoes nem skips artificiais.
-- `dist/mathlab-standalone.html` reconstruido e validado contra `HEAD`.
-- Catalogo validado com `95 modulos`.
-- Branch `main` intocada, PR #100 mantida aberta sem merge, Eixo 10 nao iniciado.
+## 4. Limitacoes Remanescentes
+- No ambiente Windows local, o pacote Playwright nao esta instalado; as suites de navegador sao executadas integralmente no Chromium do GitHub Actions.

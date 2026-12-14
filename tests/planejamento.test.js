@@ -585,4 +585,16 @@ test('Contrato estrito de aprovação curricular: bloqueia contexto omitido, nul
   assert.equal(C.applyUnit(bpAprov, unitResp, null).ok, false);
   assert.equal(C.buildUnitRequest(bpAprov, Object.assign({}, ctxOk, { bimestre: 3 })).ok, false);
   assert.equal(C.applyUnit(bpAprov, unitResp, Object.assign({}, ctxOk, { versaoCurricular: '2027-v2' })).ok, false);
+
+  // Tentativa de reutilizar snapshot antigo de outro plano falha
+  const imp2 = C.importBlueprint(JSON.stringify({
+    schema: C.BLUEPRINT_SCHEMA, id: 'plano-diferente', title: 'Contrato Estrito', discipline: 'Matemática', level: '6º ano EF', topic: 'Frações', duration: '2 aulas',
+    objectives: ['EF06MA07'],
+    units: [{ id: 'u1', title: 'Frações', goal: 'Compreender frações', blockTypes: ['conceito'], mustCover: ['Representação'], dependsOn: [] }],
+    limitations: []
+  })).blueprint;
+  imp2.aprovacao = JSON.parse(JSON.stringify(bpAprov.aprovacao));
+  imp2.snapshotAprovado = JSON.parse(JSON.stringify(bpAprov.snapshotAprovado));
+  assert.equal(C.estadoBlueprint(imp2, ctxOk).aprovado, false);
+  assert.equal(C.buildUnitRequest(imp2, ctxOk).ok, false);
 });
