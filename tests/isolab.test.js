@@ -153,6 +153,9 @@ test('saídas write-once: slide com deep-link, apostila com QR, plano, vídeo e 
   assert.ok(s.roteiroVideo.erroComumAlvo && s.roteiroVideo.conceitoChave && s.roteiroVideo.perguntaDisparadora);
   const fim = Math.max(...s.roteiroVideo.cenas.map((c) => c.fim));
   assert.equal(fim, s.roteiroVideo.duracaoAlvoSegundos);
+  assert.deepEqual(s.roteiroVideo.cenas.map((c) => [c.inicio, c.fim]), [[0, 14], [14, 29], [29, 44], [44, 52]]);
+  const erro = s.roteiroVideo.cenas.find((c) => c.papel === 'erro-comum');
+  assert.match(erro.narracao, /^Muita gente tropeça aqui: [a-zà-ÿ]/);
   assert.ok(s.cardOfflineHtml.includes('Conceito-chave') && s.cardOfflineHtml.includes('offline'));
 });
 
