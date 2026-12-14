@@ -710,7 +710,16 @@
       '</div>' +
       (saidasObj && st.saidaTipo
         ? '<details open style="margin-top:10px"><summary>Saída gerada (' + esc(st.saidaTipo) + ')</summary><pre class="code" id="iso-saida-preview">' +
-            esc(st.saidaTipo === 'slide' ? saidasObj.slideHtml.slice(0, 1200) : st.saidaTipo === 'apostila' ? saidasObj.apostilaHtml.slice(0, 1200) : st.saidaTipo === 'plano' ? saidasObj.planoSeducMarkdown : st.saidaTipo === 'video' ? JSON.stringify(saidasObj.roteiroVideo, null, 2) : saidasObj.cardOfflineHtml) +
+            esc((function () {
+              if (st.saidaTipo === 'slide' || st.saidaTipo === 'apostila') {
+                var raw = st.saidaTipo === 'slide' ? saidasObj.slideHtml : saidasObj.apostilaHtml;
+                var bodyIdx = raw.indexOf('<body');
+                return (bodyIdx >= 0 ? raw.slice(bodyIdx) : raw).slice(0, 2400);
+              }
+              if (st.saidaTipo === 'plano') return saidasObj.planoSeducMarkdown;
+              if (st.saidaTipo === 'video') return JSON.stringify(saidasObj.roteiroVideo, null, 2);
+              return saidasObj.cardOfflineHtml;
+            })()) +
           '</pre></details>'
         : '') +
       '</section>';
