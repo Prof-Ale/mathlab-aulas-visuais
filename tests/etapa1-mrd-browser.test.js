@@ -199,6 +199,8 @@ test('Playwright E2E Etapa 1: fluxo completo MRD global -> Planejar -> Portao ->
     // Plano por Unidades E2E integrado com MRD global
     await page.click('[data-t="plano"]');
     await page.waitForSelector('text=MRD global: versão');
+    await page.selectOption('#pl-curr-ano', '6');
+    await page.selectOption('#pl-curr-bim', '4');
     const bpJson = JSON.stringify({
       schema: 'mathlab.blueprint/1',
       title: 'Geometria Espacial E2E',

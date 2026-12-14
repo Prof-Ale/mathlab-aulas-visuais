@@ -888,8 +888,10 @@
       });
     }
 
-    function persistCurrentState() {
-      if (!state.catalog) return;
+    async function persistCurrentState(nextSelections, nextConfirmations) {
+      if (!state.catalog) return { ok: false, persisted: false, error: 'Nenhuma biblioteca MRD importada.' };
+      const selsToSave = nextSelections !== undefined ? nextSelections : state.selections;
+      const confsToSave = nextConfirmations !== undefined ? nextConfirmations : state.volumeConfirmations;
       const snapshot = {
         recordVersion: RECORD_VERSION,
         catalog: state.catalog,
@@ -898,81 +900,100 @@
         isCryptographicHash: state.isCryptographicHash,
         version: state.version,
         importedAt: state.importedAt,
-        selections: state.selections,
-        volumeConfirmations: state.volumeConfirmations,
+        selections: selsToSave,
+        volumeConfirmations: confsToSave,
         storageMode: state.storageMode
       };
-      if (idbBackend) {
-        writeMinimalCache(snapshot);
-        idbBackend.set(snapshot).catch((e) => {
-          state.persistenceError = 'Falha ao atualizar IndexedDB: ' + (e && e.message ? e.message : String(e));
-          state.lastError = state.persistenceError;
-        });
-      } else {
-        const fb = writeFallbackRecord(snapshot);
-        if (!fb.ok) {
-          state.persistenceError = fb.error;
-          state.lastError = fb.error;
-        }
+      const saved = await persistRecord(snapshot);
+      if (!saved.ok) {
+        state.persistenceError = saved.error;
+        state.lastError = saved.error;
+        return { ok: false, persisted: false, error: saved.error };
       }
+      state.selections = selsToSave;
+      state.volumeConfirmations = confsToSave;
+      state.storageMode = saved.mode;
+      state.persistenceError = null;
+      if (saved.warning) state.lastError = saved.warning;
+      else if (state.lastError && state.lastError.indexOf('IndexedDB') !== -1) state.lastError = null;
+      return { ok: true, persisted: true, mode: saved.mode, warning: saved.warning || null };
     }
 
-    function confirmarVolumeObra(workId, volumeLabelOrNull) {
+    async function confirmarVolumeObra(workId, volumeLabelOrNull) {
       if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
       const obra = state.catalog.obras.find((x) => x.id === workId);
       if (!obra) return fail('Obra não encontrada na biblioteca importada.');
+      const nextConfs = clone(state.volumeConfirmations || {});
       if (!volumeLabelOrNull) {
-        delete state.volumeConfirmations[workId];
+        delete nextConfs[workId];
       } else {
         const num = parseVolumeLabel(volumeLabelOrNull);
         if (!num) return fail('Informe um volume válido (Volume 1 a Volume 4).');
-        state.volumeConfirmations[workId] = 'Volume ' + num;
+        nextConfs[workId] = 'Volume ' + num;
       }
-      persistCurrentState();
-      return { ok: true, classificacao: classificarVolumeObra(obra, state.volumeConfirmations), confirmations: clone(state.volumeConfirmations) };
+      const pRes = await persistCurrentState(state.selections, nextConfs);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, classificacao: classificarVolumeObra(obra, state.volumeConfirmations) };
+      return { ok: true, persisted: true, classificacao: classificarVolumeObra(obra, state.volumeConfirmations), confirmations: clone(state.volumeConfirmations) };
     }
 
     function getVolumeConfirmations() {
       return clone(state.volumeConfirmations || {});
     }
 
-    function selectReference(workId, sectionTitle) {
+    async function selectReference(workId, sectionTitle) {
       if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
       const found = findReference(state.catalog, workId, sectionTitle || null);
       if (!found) return fail('Obra não encontrada na biblioteca importada.');
       if (sectionTitle && !found.sec) return fail('Seção não encontrada na obra selecionada.');
       const key = selectionKey(workId, sectionTitle || '');
-      if (!state.selections.some((s) => selectionKey(s.workId, s.sectionTitle || '') === key)) {
-        state.selections.push({ workId, sectionTitle: sectionTitle || null, selectedAt: new Date().toISOString() });
-        persistCurrentState();
+      if (state.selections.some((s) => selectionKey(s.workId, s.sectionTitle || '') === key)) {
+        return { ok: true, persisted: true, selections: getSelections() };
       }
-      return { ok: true, selections: getSelections() };
+      const nextSels = [...state.selections, { workId, sectionTitle: sectionTitle || null, selectedAt: new Date().toISOString() }];
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function selectVolume(volumeFilter) {
+    async function selectVolume(volumeFilter) {
       const works = listWorks({ volume: volumeFilter });
       if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
+      const nextSels = clone(state.selections);
+      const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));
       for (const w of works) {
         if (Array.isArray(w.secoes) && w.secoes.length) {
-          for (const sec of w.secoes) selectReference(w.id, sec.titulo);
+          for (const sec of w.secoes) {
+            const key = selectionKey(w.id, sec.titulo);
+            if (!seen.has(key)) {
+              seen.add(key);
+              nextSels.push({ workId: w.id, sectionTitle: sec.titulo, selectedAt: new Date().toISOString() });
+            }
+          }
         } else {
-          selectReference(w.id, null);
+          const key = selectionKey(w.id, '');
+          if (!seen.has(key)) {
+            seen.add(key);
+            nextSels.push({ workId: w.id, sectionTitle: null, selectedAt: new Date().toISOString() });
+          }
         }
       }
-      return { ok: true, selections: getSelections() };
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function removeSelection(workId, sectionTitle) {
+    async function removeSelection(workId, sectionTitle) {
       const key = selectionKey(workId, sectionTitle || '');
-      state.selections = state.selections.filter((s) => selectionKey(s.workId, s.sectionTitle || '') !== key);
-      persistCurrentState();
-      return { ok: true, selections: getSelections() };
+      const nextSels = state.selections.filter((s) => selectionKey(s.workId, s.sectionTitle || '') !== key);
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function clearSelections() {
-      state.selections = [];
-      persistCurrentState();
-      return { ok: true, selections: [] };
+    async function clearSelections() {
+      const pRes = await persistCurrentState([], state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: [] };
     }
 
     function getSelections() {

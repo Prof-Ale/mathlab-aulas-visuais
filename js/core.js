@@ -1816,32 +1816,100 @@
     ].filter((x) => x !== null).join('\n');
   }
 
-  function hashBlueprintContexto(ctx) {
-    if (!ctx || typeof ctx !== 'object') return '';
-    const refs = Array.isArray(ctx.mrdReferencias)
-      ? ctx.mrdReferencias.map((r) => ({
+  function canonicalValBp(val) {
+    if (Array.isArray(val)) return val.map(canonicalValBp);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val).sort()) {
+        if (val[k] !== undefined) out[k] = canonicalValBp(val[k]);
+      }
+      return out;
+    }
+    return val;
+  }
+
+  function canonicalJsonPlano(val) {
+    return JSON.stringify(canonicalValBp(val));
+  }
+
+  function deepFreezeBp(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    Object.freeze(obj);
+    for (const k of Object.keys(obj)) {
+      if (obj[k] && typeof obj[k] === 'object' && !Object.isFrozen(obj[k])) deepFreezeBp(obj[k]);
+    }
+    return obj;
+  }
+
+  /* Fingerprint síncrono determinístico (FNV-1a 64 bits) - sem garantia criptográfica */
+  function hashDeterministico64(obj) {
+    const base = canonicalJsonPlano(obj || {});
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < base.length; i++) {
+      const c = base.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= c + (i & 255);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return 'fnv64-' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function normalizarContextoBlueprint(ctx) {
+    const c = ctx && typeof ctx === 'object' ? ctx : {};
+    const refs = Array.isArray(c.mrdReferencias)
+      ? c.mrdReferencias.map((r) => ({
           workId: r.workId || null,
-          sectionTitle: r.sectionTitle || null,
+          title: r.title || null,
+          publisher: r.publisher || null,
+          bibliographicReference: r.bibliographicReference || null,
           volume: r.volume || null,
+          sectionTitle: r.sectionTitle || null,
+          pages: r.pages ? { start: r.pages.start ?? null, end: r.pages.end ?? null } : null,
+          bimestreDeclarado: r.bimestreDeclarado ?? null,
           declaredSkills: Array.isArray(r.declaredSkills) ? r.declaredSkills.slice() : []
         }))
       : [];
-    const base = JSON.stringify({
-      mrdVersion: ctx.mrdVersion || null,
-      mrdHash: ctx.mrdHash || null,
-      ano: ctx.ano ?? null,
-      bimestre: ctx.bimestre ?? null,
-      versaoCurricular: ctx.versaoCurricular || null,
-      refs
-    });
-    let h = 0x811c9dc5; for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(16).padStart(8, '0');
+    const objs = Array.isArray(c.objetivos)
+      ? c.objetivos.map((o) => ({ id: o.id || null, bnccCodigos: Array.isArray(o.bnccCodigos) ? o.bnccCodigos.slice() : [] }))
+      : [];
+    return {
+      ano: c.ano ?? null,
+      bimestre: c.bimestre ?? null,
+      versaoCurricular: c.versaoCurricular || null,
+      objetivos: objs,
+      mrdVersion: c.mrdVersion || null,
+      mrdHash: c.mrdHash || null,
+      mrdHashAlgorithm: c.mrdHashAlgorithm || null,
+      mrdIsCryptographic: Boolean(c.mrdIsCryptographic),
+      mrdReferencias: refs,
+      configuracoes: c.configuracoes ? canonicalValBp(c.configuracoes) : null
+    };
+  }
+
+  function hashBlueprintContexto(ctx) {
+    if (!ctx || typeof ctx !== 'object') return '';
+    return hashDeterministico64(normalizarContextoBlueprint(ctx));
   }
 
   function hashBlueprint(bp) {
-    const base = JSON.stringify({ t: bp.title, d: bp.discipline, l: bp.level, p: bp.topic, o: bp.objectives, u: (bp.units || []).map((u) => [u.id, u.title, u.goal, u.blockTypes, u.mustCover, u.dependsOn]) });
-    let h = 0x811c9dc5; for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(16).padStart(8, '0');
+    const b = bp && typeof bp === 'object' ? bp : {};
+    return hashDeterministico64({
+      schema: b.schema || BLUEPRINT_SCHEMA,
+      id: b.id || '',
+      title: b.title || '',
+      discipline: b.discipline || '',
+      level: b.level || '',
+      topic: b.topic || '',
+      duration: b.duration || '',
+      epistemicType: b.epistemicType || '',
+      objectives: Array.isArray(b.objectives) ? b.objectives : [],
+      units: (Array.isArray(b.units) ? b.units : []).map((u) => ({
+        id: u.id, title: u.title, goal: u.goal, blockTypes: u.blockTypes, mustCover: u.mustCover, dependsOn: u.dependsOn
+      })),
+      limitations: Array.isArray(b.limitations) ? b.limitations : []
+    });
   }
 
   function normalizeBlueprint(o) {
@@ -1856,7 +1924,7 @@
       schema: BLUEPRINT_SCHEMA, id: String(o.id || uid('plano')), title: String(o.title || o.topic || '').trim(), discipline: String(o.discipline || '').trim(), level: String(o.level || '').trim(),
       topic: String(o.topic || '').trim(), duration: String(o.duration || '').trim(), epistemicType: EPISTEMIC[o.epistemicType] ? o.epistemicType : detectType(o.discipline),
       objectives: arr(o.objectives), units, limitations: arr(o.limitations),
-      aprovacao: { aprovado: false, aprovadoPor: '', data: '', hash: '', contextHash: '' }, snapshotAprovado: null, progress: {}, material: null,
+      aprovacao: { aprovado: false, aprovadoPor: '', data: '', aprovadoEm: '', hash: '', contextHash: '', snapshotHash: '', hashAlgorithm: '' }, snapshotAprovado: null, progress: {}, material: null,
     };
   }
 
@@ -1879,12 +1947,25 @@
   function estadoBlueprint(bp, currentCtx) {
     const a = (bp && bp.aprovacao) || {};
     const completa = a.aprovado === true && String(a.aprovadoPor || '').trim() && String(a.data || '').trim();
-    if (!completa) return { aprovado: false, desatualizado: false, texto: 'Plano aguardando aprovação do professor' };
-    if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
-    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
-      return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    if (!completa) return { aprovado: false, desatualizado: false, adulterado: false, texto: 'Plano aguardando aprovação do professor' };
+    if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
+    const snap = bp && bp.snapshotAprovado;
+    if (snap && typeof snap === 'object') {
+      if (snap.plano && hashBlueprint(snap.plano) !== a.hash) {
+        return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
+      }
+      if (a.snapshotHash) {
+        const semHash = Object.assign({}, snap);
+        delete semHash.snapshotHash;
+        if (hashDeterministico64(semHash) !== a.snapshotHash) {
+          return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
+        }
+      }
     }
-    return { aprovado: true, desatualizado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
+    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    }
+    return { aprovado: true, desatualizado: false, adulterado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
 
   // Aprovar é ação humana explícita: exige nome de pessoa e data. Nome de ferramenta ou de IA é recusado.
@@ -1896,26 +1977,62 @@
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
     const novo = clone(bp);
     const ctx = ctxOpts || {};
-    const ctxHash = hashBlueprintContexto(ctx);
+    const normCtx = normalizarContextoBlueprint(ctx);
+    const ctxHash = hashDeterministico64(normCtx);
     const dataAprov = String(dataISO || new Date().toISOString().slice(0, 10));
+    const aprovadoEm = new Date().toISOString();
     const bpHash = hashBlueprint(novo);
-    const mrdRefs = Array.isArray(ctx.mrdReferencias) ? clone(ctx.mrdReferencias) : [];
-    novo.aprovacao = { aprovado: true, aprovadoPor: nome, data: dataAprov, hash: bpHash, contextHash: ctxHash };
-    novo.snapshotAprovado = {
+    const mrdRefs = Array.isArray(normCtx.mrdReferencias) ? clone(normCtx.mrdReferencias) : [];
+    const hashAlgorithm = 'FNV-1a-64 (sincrono deterministico, sem garantia criptografica)';
+    const snapshotBase = {
       schema: 'mathlab.blueprint-snapshot/1',
+      planId: novo.id,
+      versaoPlano: (novo.aprovacao && Number(novo.aprovacao.versaoPlano) ? Number(novo.aprovacao.versaoPlano) + 1 : 1),
+      plano: clone(novo),
       aprovadoPor: nome,
       data: dataAprov,
+      aprovadoEm,
       blueprintHash: bpHash,
       contextHash: ctxHash,
-      ano: ctx.ano ?? null,
-      bimestre: ctx.bimestre ?? null,
-      versaoCurricular: ctx.versaoCurricular || null,
-      mrdVersion: ctx.mrdVersion || null,
-      mrdHash: ctx.mrdHash || null,
-      mrdHashAlgorithm: ctx.mrdHashAlgorithm || null,
+      hashAlgorithm,
+      ano: normCtx.ano,
+      bimestre: normCtx.bimestre,
+      versaoCurricular: normCtx.versaoCurricular,
+      objetivosCurriculares: clone(normCtx.objetivos),
+      mrdVersion: normCtx.mrdVersion,
+      mrdHash: normCtx.mrdHash,
+      mrdHashAlgorithm: normCtx.mrdHashAlgorithm,
+      mrdIsCryptographic: normCtx.mrdIsCryptographic,
       mrdReferencias: mrdRefs,
-      cruzamentoMrd: ctx.mrdCruzamento ? clone(ctx.mrdCruzamento) : null
+      obrasESecoesIds: mrdRefs.map((r) => ({ workId: r.workId, sectionTitle: r.sectionTitle })),
+      volumesEPaginas: mrdRefs.map((r) => ({ workId: r.workId, volume: r.volume, pages: r.pages })),
+      habilidadesDeclaradas: Array.from(new Set(mrdRefs.flatMap((r) => r.declaredSkills || []))),
+      evidenciasELimitacoes: {
+        limitations: Array.isArray(novo.limitations) ? novo.limitations.slice() : [],
+        divergenciasSequencia: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.divergenciasSequencia) ? ctx.mrdCruzamento.divergenciasSequencia.slice() : [],
+        metadadosAusentes: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.metadadosAusentes) ? clone(ctx.mrdCruzamento.metadadosAusentes) : []
+      },
+      cruzamentoMrd: ctx.mrdCruzamento ? clone(ctx.mrdCruzamento) : null,
+      classificacoesEpistemologicas: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.porObjetivo)
+        ? ctx.mrdCruzamento.porObjetivo.map((po) => ({ codigoObjetivo: po.codigoObjetivo, melhorClassificacao: po.melhorClassificacao }))
+        : [],
+      configuracoes: Object.assign({ duration: novo.duration || '', epistemicType: novo.epistemicType || '' }, normCtx.configuracoes || {})
     };
+    const snapshotHash = hashDeterministico64(snapshotBase);
+    const snapshotAprovado = Object.assign({}, snapshotBase, { snapshotHash });
+    deepFreezeBp(snapshotAprovado);
+    novo.aprovacao = {
+      aprovado: true,
+      aprovadoPor: nome,
+      data: dataAprov,
+      aprovadoEm,
+      versaoPlano: snapshotBase.versaoPlano,
+      hash: bpHash,
+      contextHash: ctxHash,
+      snapshotHash,
+      hashAlgorithm
+    };
+    novo.snapshotAprovado = snapshotAprovado;
     return { ok: true, blueprint: novo };
   }
 

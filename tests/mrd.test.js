@@ -78,8 +78,9 @@ test('serviço global MRD: importa, calcula hash, verifica integridade, selecion
  const integ=await svc.verifyIntegrity();
  assert.equal(integ.ok,true);
 
- const sel1=svc.selectReference('MRD-MAT-2025-0005','Medidas e notação científica');
+ const sel1=await svc.selectReference('MRD-MAT-2025-0005','Medidas e notação científica');
  assert.equal(sel1.ok,true);
+ assert.equal(sel1.persisted,true);
  const refs=svc.getSelectedReferences();
  assert.equal(refs.length,1);
  assert.equal(refs[0].sectionTitle,'Medidas e notação científica');
@@ -92,7 +93,7 @@ test('serviço global MRD: importa, calcula hash, verifica integridade, selecion
  assert.equal(svc2.getStatus().hash,res.status.hash);
  assert.equal(svc2.getSelections().length,1);
 
- svc2.removeSelection('MRD-MAT-2025-0005','Medidas e notação científica');
+ await svc2.removeSelection('MRD-MAT-2025-0005','Medidas e notação científica');
  assert.equal(svc2.getSelections().length,0);
 
  await svc2.clearLibrary();
@@ -151,8 +152,9 @@ test('Correção 1: detecção e filtro de volumes usam classificação unificad
  assert.equal(all.find((o) => o.id === 'W-SEM-EVID')._volumeClassificacao.estado, 'sem_evidencia_suficiente');
  assert.equal(all.find((o) => o.id === 'W-AUSENTE')._volumeClassificacao.estado, 'ausente');
 
- const conf = svc.confirmarVolumeObra('W-SEC-4', 'Volume 4');
+ const conf = await svc.confirmarVolumeObra('W-SEC-4', 'Volume 4');
  assert.equal(conf.ok, true);
+ assert.equal(conf.persisted, true);
  assert.equal(conf.classificacao.estado, 'confirmado_professor');
 });
 
@@ -197,6 +199,38 @@ test('Correção 3: IndexedDB armazena catálogo completo e localStorage recebe 
  await svcHyd.clearLibrary();
  assert.equal(idbStore, null);
  assert.equal(storage.getItem(MRD.STORAGE_KEY), null);
+});
+
+test('Achado D: falha de gravação na seleção ou confirmação de volume faz rollback e não declara persistência', async () => {
+ let idbStore = null;
+ let failSet = false;
+ const mockIdb = {
+  async get() { return idbStore ? JSON.parse(JSON.stringify(idbStore)) : null; },
+  async set(v) { if (failSet) throw new Error('TransactionInactiveError'); idbStore = JSON.parse(JSON.stringify(v)); return true; },
+  async clear() { idbStore = null; return true; }
+ };
+ const svc = MRD.createMrdService({ storage: createMemStorage(false), indexedDbBackend: mockIdb });
+ const imp = await svc.importExport(sample());
+ assert.equal(imp.ok, true);
+
+ failSet = true;
+ const rSel = await svc.selectReference('MRD-MAT-2025-0005', 'Medidas e notação científica');
+ assert.equal(rSel.ok, false);
+ assert.equal(rSel.persisted, false);
+ assert.equal(svc.getSelections().length, 0);
+ assert.ok(svc.getStatus().persistenceError);
+
+ const rConf = await svc.confirmarVolumeObra('MRD-MAT-2025-0005', 'Volume 1');
+ assert.equal(rConf.ok, false);
+ assert.equal(rConf.persisted, false);
+ assert.deepEqual(svc.getVolumeConfirmations(), {});
+
+ failSet = false;
+ const rOk = await svc.selectReference('MRD-MAT-2025-0005', 'Medidas e notação científica');
+ assert.equal(rOk.ok, true);
+ assert.equal(rOk.persisted, true);
+ assert.equal(svc.getSelections().length, 1);
+ assert.equal(svc.getStatus().persistenceError, null);
 });
 
 test('Correção 4 e 11: hash canônico diferencia SHA-256 vs FNV e fronteira rejeita caminhos internos e PDFs', async () => {

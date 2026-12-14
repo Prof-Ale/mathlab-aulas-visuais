@@ -5250,32 +5250,100 @@ function montarFlipbook(d, cfg, opts = {}) {
     ].filter((x) => x !== null).join('\n');
   }
 
-  function hashBlueprintContexto(ctx) {
-    if (!ctx || typeof ctx !== 'object') return '';
-    const refs = Array.isArray(ctx.mrdReferencias)
-      ? ctx.mrdReferencias.map((r) => ({
+  function canonicalValBp(val) {
+    if (Array.isArray(val)) return val.map(canonicalValBp);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const k of Object.keys(val).sort()) {
+        if (val[k] !== undefined) out[k] = canonicalValBp(val[k]);
+      }
+      return out;
+    }
+    return val;
+  }
+
+  function canonicalJsonPlano(val) {
+    return JSON.stringify(canonicalValBp(val));
+  }
+
+  function deepFreezeBp(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    Object.freeze(obj);
+    for (const k of Object.keys(obj)) {
+      if (obj[k] && typeof obj[k] === 'object' && !Object.isFrozen(obj[k])) deepFreezeBp(obj[k]);
+    }
+    return obj;
+  }
+
+  /* Fingerprint síncrono determinístico (FNV-1a 64 bits) - sem garantia criptográfica */
+  function hashDeterministico64(obj) {
+    const base = canonicalJsonPlano(obj || {});
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < base.length; i++) {
+      const c = base.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= c + (i & 255);
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return 'fnv64-' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+
+  function normalizarContextoBlueprint(ctx) {
+    const c = ctx && typeof ctx === 'object' ? ctx : {};
+    const refs = Array.isArray(c.mrdReferencias)
+      ? c.mrdReferencias.map((r) => ({
           workId: r.workId || null,
-          sectionTitle: r.sectionTitle || null,
+          title: r.title || null,
+          publisher: r.publisher || null,
+          bibliographicReference: r.bibliographicReference || null,
           volume: r.volume || null,
+          sectionTitle: r.sectionTitle || null,
+          pages: r.pages ? { start: r.pages.start ?? null, end: r.pages.end ?? null } : null,
+          bimestreDeclarado: r.bimestreDeclarado ?? null,
           declaredSkills: Array.isArray(r.declaredSkills) ? r.declaredSkills.slice() : []
         }))
       : [];
-    const base = JSON.stringify({
-      mrdVersion: ctx.mrdVersion || null,
-      mrdHash: ctx.mrdHash || null,
-      ano: ctx.ano ?? null,
-      bimestre: ctx.bimestre ?? null,
-      versaoCurricular: ctx.versaoCurricular || null,
-      refs
-    });
-    let h = 0x811c9dc5; for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(16).padStart(8, '0');
+    const objs = Array.isArray(c.objetivos)
+      ? c.objetivos.map((o) => ({ id: o.id || null, bnccCodigos: Array.isArray(o.bnccCodigos) ? o.bnccCodigos.slice() : [] }))
+      : [];
+    return {
+      ano: c.ano ?? null,
+      bimestre: c.bimestre ?? null,
+      versaoCurricular: c.versaoCurricular || null,
+      objetivos: objs,
+      mrdVersion: c.mrdVersion || null,
+      mrdHash: c.mrdHash || null,
+      mrdHashAlgorithm: c.mrdHashAlgorithm || null,
+      mrdIsCryptographic: Boolean(c.mrdIsCryptographic),
+      mrdReferencias: refs,
+      configuracoes: c.configuracoes ? canonicalValBp(c.configuracoes) : null
+    };
+  }
+
+  function hashBlueprintContexto(ctx) {
+    if (!ctx || typeof ctx !== 'object') return '';
+    return hashDeterministico64(normalizarContextoBlueprint(ctx));
   }
 
   function hashBlueprint(bp) {
-    const base = JSON.stringify({ t: bp.title, d: bp.discipline, l: bp.level, p: bp.topic, o: bp.objectives, u: (bp.units || []).map((u) => [u.id, u.title, u.goal, u.blockTypes, u.mustCover, u.dependsOn]) });
-    let h = 0x811c9dc5; for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h.toString(16).padStart(8, '0');
+    const b = bp && typeof bp === 'object' ? bp : {};
+    return hashDeterministico64({
+      schema: b.schema || BLUEPRINT_SCHEMA,
+      id: b.id || '',
+      title: b.title || '',
+      discipline: b.discipline || '',
+      level: b.level || '',
+      topic: b.topic || '',
+      duration: b.duration || '',
+      epistemicType: b.epistemicType || '',
+      objectives: Array.isArray(b.objectives) ? b.objectives : [],
+      units: (Array.isArray(b.units) ? b.units : []).map((u) => ({
+        id: u.id, title: u.title, goal: u.goal, blockTypes: u.blockTypes, mustCover: u.mustCover, dependsOn: u.dependsOn
+      })),
+      limitations: Array.isArray(b.limitations) ? b.limitations : []
+    });
   }
 
   function normalizeBlueprint(o) {
@@ -5290,7 +5358,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       schema: BLUEPRINT_SCHEMA, id: String(o.id || uid('plano')), title: String(o.title || o.topic || '').trim(), discipline: String(o.discipline || '').trim(), level: String(o.level || '').trim(),
       topic: String(o.topic || '').trim(), duration: String(o.duration || '').trim(), epistemicType: EPISTEMIC[o.epistemicType] ? o.epistemicType : detectType(o.discipline),
       objectives: arr(o.objectives), units, limitations: arr(o.limitations),
-      aprovacao: { aprovado: false, aprovadoPor: '', data: '', hash: '', contextHash: '' }, snapshotAprovado: null, progress: {}, material: null,
+      aprovacao: { aprovado: false, aprovadoPor: '', data: '', aprovadoEm: '', hash: '', contextHash: '', snapshotHash: '', hashAlgorithm: '' }, snapshotAprovado: null, progress: {}, material: null,
     };
   }
 
@@ -5313,12 +5381,25 @@ function montarFlipbook(d, cfg, opts = {}) {
   function estadoBlueprint(bp, currentCtx) {
     const a = (bp && bp.aprovacao) || {};
     const completa = a.aprovado === true && String(a.aprovadoPor || '').trim() && String(a.data || '').trim();
-    if (!completa) return { aprovado: false, desatualizado: false, texto: 'Plano aguardando aprovação do professor' };
-    if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
-    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
-      return { aprovado: false, desatualizado: true, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    if (!completa) return { aprovado: false, desatualizado: false, adulterado: false, texto: 'Plano aguardando aprovação do professor' };
+    if (a.hash !== hashBlueprint(bp)) return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: o plano mudou depois de aprovado' };
+    const snap = bp && bp.snapshotAprovado;
+    if (snap && typeof snap === 'object') {
+      if (snap.plano && hashBlueprint(snap.plano) !== a.hash) {
+        return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: o plano congelado diverge do hash aprovado' };
+      }
+      if (a.snapshotHash) {
+        const semHash = Object.assign({}, snap);
+        delete semHash.snapshotHash;
+        if (hashDeterministico64(semHash) !== a.snapshotHash) {
+          return { aprovado: false, desatualizado: true, adulterado: true, texto: 'Snapshot de aprovação adulterado: integridade dos metadados violada' };
+        }
+      }
     }
-    return { aprovado: true, desatualizado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
+    if (currentCtx && a.contextHash && a.contextHash !== hashBlueprintContexto(currentCtx)) {
+      return { aprovado: false, desatualizado: true, adulterado: false, texto: 'Aprovação desatualizada: contexto MRD ou curricular mudou após aprovação' };
+    }
+    return { aprovado: true, desatualizado: false, adulterado: false, texto: 'Plano aprovado por ' + String(a.aprovadoPor).trim() + ' em ' + fmtData(a.data) };
   }
 
   // Aprovar é ação humana explícita: exige nome de pessoa e data. Nome de ferramenta ou de IA é recusado.
@@ -5330,26 +5411,62 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (bp.units.some((u) => !u.title || !u.goal)) return { ok: false, error: 'Há unidades sem título ou sem objetivo. Complete antes de aprovar.' };
     const novo = clone(bp);
     const ctx = ctxOpts || {};
-    const ctxHash = hashBlueprintContexto(ctx);
+    const normCtx = normalizarContextoBlueprint(ctx);
+    const ctxHash = hashDeterministico64(normCtx);
     const dataAprov = String(dataISO || new Date().toISOString().slice(0, 10));
+    const aprovadoEm = new Date().toISOString();
     const bpHash = hashBlueprint(novo);
-    const mrdRefs = Array.isArray(ctx.mrdReferencias) ? clone(ctx.mrdReferencias) : [];
-    novo.aprovacao = { aprovado: true, aprovadoPor: nome, data: dataAprov, hash: bpHash, contextHash: ctxHash };
-    novo.snapshotAprovado = {
+    const mrdRefs = Array.isArray(normCtx.mrdReferencias) ? clone(normCtx.mrdReferencias) : [];
+    const hashAlgorithm = 'FNV-1a-64 (sincrono deterministico, sem garantia criptografica)';
+    const snapshotBase = {
       schema: 'mathlab.blueprint-snapshot/1',
+      planId: novo.id,
+      versaoPlano: (novo.aprovacao && Number(novo.aprovacao.versaoPlano) ? Number(novo.aprovacao.versaoPlano) + 1 : 1),
+      plano: clone(novo),
       aprovadoPor: nome,
       data: dataAprov,
+      aprovadoEm,
       blueprintHash: bpHash,
       contextHash: ctxHash,
-      ano: ctx.ano ?? null,
-      bimestre: ctx.bimestre ?? null,
-      versaoCurricular: ctx.versaoCurricular || null,
-      mrdVersion: ctx.mrdVersion || null,
-      mrdHash: ctx.mrdHash || null,
-      mrdHashAlgorithm: ctx.mrdHashAlgorithm || null,
+      hashAlgorithm,
+      ano: normCtx.ano,
+      bimestre: normCtx.bimestre,
+      versaoCurricular: normCtx.versaoCurricular,
+      objetivosCurriculares: clone(normCtx.objetivos),
+      mrdVersion: normCtx.mrdVersion,
+      mrdHash: normCtx.mrdHash,
+      mrdHashAlgorithm: normCtx.mrdHashAlgorithm,
+      mrdIsCryptographic: normCtx.mrdIsCryptographic,
       mrdReferencias: mrdRefs,
-      cruzamentoMrd: ctx.mrdCruzamento ? clone(ctx.mrdCruzamento) : null
+      obrasESecoesIds: mrdRefs.map((r) => ({ workId: r.workId, sectionTitle: r.sectionTitle })),
+      volumesEPaginas: mrdRefs.map((r) => ({ workId: r.workId, volume: r.volume, pages: r.pages })),
+      habilidadesDeclaradas: Array.from(new Set(mrdRefs.flatMap((r) => r.declaredSkills || []))),
+      evidenciasELimitacoes: {
+        limitations: Array.isArray(novo.limitations) ? novo.limitations.slice() : [],
+        divergenciasSequencia: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.divergenciasSequencia) ? ctx.mrdCruzamento.divergenciasSequencia.slice() : [],
+        metadadosAusentes: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.metadadosAusentes) ? clone(ctx.mrdCruzamento.metadadosAusentes) : []
+      },
+      cruzamentoMrd: ctx.mrdCruzamento ? clone(ctx.mrdCruzamento) : null,
+      classificacoesEpistemologicas: ctx.mrdCruzamento && Array.isArray(ctx.mrdCruzamento.porObjetivo)
+        ? ctx.mrdCruzamento.porObjetivo.map((po) => ({ codigoObjetivo: po.codigoObjetivo, melhorClassificacao: po.melhorClassificacao }))
+        : [],
+      configuracoes: Object.assign({ duration: novo.duration || '', epistemicType: novo.epistemicType || '' }, normCtx.configuracoes || {})
     };
+    const snapshotHash = hashDeterministico64(snapshotBase);
+    const snapshotAprovado = Object.assign({}, snapshotBase, { snapshotHash });
+    deepFreezeBp(snapshotAprovado);
+    novo.aprovacao = {
+      aprovado: true,
+      aprovadoPor: nome,
+      data: dataAprov,
+      aprovadoEm,
+      versaoPlano: snapshotBase.versaoPlano,
+      hash: bpHash,
+      contextHash: ctxHash,
+      snapshotHash,
+      hashAlgorithm
+    };
+    novo.snapshotAprovado = snapshotAprovado;
     return { ok: true, blueprint: novo };
   }
 
@@ -8984,8 +9101,10 @@ function montarFlipbook(d, cfg, opts = {}) {
       });
     }
 
-    function persistCurrentState() {
-      if (!state.catalog) return;
+    async function persistCurrentState(nextSelections, nextConfirmations) {
+      if (!state.catalog) return { ok: false, persisted: false, error: 'Nenhuma biblioteca MRD importada.' };
+      const selsToSave = nextSelections !== undefined ? nextSelections : state.selections;
+      const confsToSave = nextConfirmations !== undefined ? nextConfirmations : state.volumeConfirmations;
       const snapshot = {
         recordVersion: RECORD_VERSION,
         catalog: state.catalog,
@@ -8994,81 +9113,100 @@ function montarFlipbook(d, cfg, opts = {}) {
         isCryptographicHash: state.isCryptographicHash,
         version: state.version,
         importedAt: state.importedAt,
-        selections: state.selections,
-        volumeConfirmations: state.volumeConfirmations,
+        selections: selsToSave,
+        volumeConfirmations: confsToSave,
         storageMode: state.storageMode
       };
-      if (idbBackend) {
-        writeMinimalCache(snapshot);
-        idbBackend.set(snapshot).catch((e) => {
-          state.persistenceError = 'Falha ao atualizar IndexedDB: ' + (e && e.message ? e.message : String(e));
-          state.lastError = state.persistenceError;
-        });
-      } else {
-        const fb = writeFallbackRecord(snapshot);
-        if (!fb.ok) {
-          state.persistenceError = fb.error;
-          state.lastError = fb.error;
-        }
+      const saved = await persistRecord(snapshot);
+      if (!saved.ok) {
+        state.persistenceError = saved.error;
+        state.lastError = saved.error;
+        return { ok: false, persisted: false, error: saved.error };
       }
+      state.selections = selsToSave;
+      state.volumeConfirmations = confsToSave;
+      state.storageMode = saved.mode;
+      state.persistenceError = null;
+      if (saved.warning) state.lastError = saved.warning;
+      else if (state.lastError && state.lastError.indexOf('IndexedDB') !== -1) state.lastError = null;
+      return { ok: true, persisted: true, mode: saved.mode, warning: saved.warning || null };
     }
 
-    function confirmarVolumeObra(workId, volumeLabelOrNull) {
+    async function confirmarVolumeObra(workId, volumeLabelOrNull) {
       if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
       const obra = state.catalog.obras.find((x) => x.id === workId);
       if (!obra) return fail('Obra não encontrada na biblioteca importada.');
+      const nextConfs = clone(state.volumeConfirmations || {});
       if (!volumeLabelOrNull) {
-        delete state.volumeConfirmations[workId];
+        delete nextConfs[workId];
       } else {
         const num = parseVolumeLabel(volumeLabelOrNull);
         if (!num) return fail('Informe um volume válido (Volume 1 a Volume 4).');
-        state.volumeConfirmations[workId] = 'Volume ' + num;
+        nextConfs[workId] = 'Volume ' + num;
       }
-      persistCurrentState();
-      return { ok: true, classificacao: classificarVolumeObra(obra, state.volumeConfirmations), confirmations: clone(state.volumeConfirmations) };
+      const pRes = await persistCurrentState(state.selections, nextConfs);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, classificacao: classificarVolumeObra(obra, state.volumeConfirmations) };
+      return { ok: true, persisted: true, classificacao: classificarVolumeObra(obra, state.volumeConfirmations), confirmations: clone(state.volumeConfirmations) };
     }
 
     function getVolumeConfirmations() {
       return clone(state.volumeConfirmations || {});
     }
 
-    function selectReference(workId, sectionTitle) {
+    async function selectReference(workId, sectionTitle) {
       if (!state.catalog) return fail('Nenhuma biblioteca MRD importada.');
       const found = findReference(state.catalog, workId, sectionTitle || null);
       if (!found) return fail('Obra não encontrada na biblioteca importada.');
       if (sectionTitle && !found.sec) return fail('Seção não encontrada na obra selecionada.');
       const key = selectionKey(workId, sectionTitle || '');
-      if (!state.selections.some((s) => selectionKey(s.workId, s.sectionTitle || '') === key)) {
-        state.selections.push({ workId, sectionTitle: sectionTitle || null, selectedAt: new Date().toISOString() });
-        persistCurrentState();
+      if (state.selections.some((s) => selectionKey(s.workId, s.sectionTitle || '') === key)) {
+        return { ok: true, persisted: true, selections: getSelections() };
       }
-      return { ok: true, selections: getSelections() };
+      const nextSels = [...state.selections, { workId, sectionTitle: sectionTitle || null, selectedAt: new Date().toISOString() }];
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function selectVolume(volumeFilter) {
+    async function selectVolume(volumeFilter) {
       const works = listWorks({ volume: volumeFilter });
       if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
+      const nextSels = clone(state.selections);
+      const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));
       for (const w of works) {
         if (Array.isArray(w.secoes) && w.secoes.length) {
-          for (const sec of w.secoes) selectReference(w.id, sec.titulo);
+          for (const sec of w.secoes) {
+            const key = selectionKey(w.id, sec.titulo);
+            if (!seen.has(key)) {
+              seen.add(key);
+              nextSels.push({ workId: w.id, sectionTitle: sec.titulo, selectedAt: new Date().toISOString() });
+            }
+          }
         } else {
-          selectReference(w.id, null);
+          const key = selectionKey(w.id, '');
+          if (!seen.has(key)) {
+            seen.add(key);
+            nextSels.push({ workId: w.id, sectionTitle: null, selectedAt: new Date().toISOString() });
+          }
         }
       }
-      return { ok: true, selections: getSelections() };
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function removeSelection(workId, sectionTitle) {
+    async function removeSelection(workId, sectionTitle) {
       const key = selectionKey(workId, sectionTitle || '');
-      state.selections = state.selections.filter((s) => selectionKey(s.workId, s.sectionTitle || '') !== key);
-      persistCurrentState();
-      return { ok: true, selections: getSelections() };
+      const nextSels = state.selections.filter((s) => selectionKey(s.workId, s.sectionTitle || '') !== key);
+      const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    function clearSelections() {
-      state.selections = [];
-      persistCurrentState();
-      return { ok: true, selections: [] };
+    async function clearSelections() {
+      const pRes = await persistCurrentState([], state.volumeConfirmations);
+      if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
+      return { ok: true, persisted: true, selections: [] };
     }
 
     function getSelections() {
@@ -13620,35 +13758,63 @@ ${escopoNota}
 
   function planoMrdContexto() {
     const svc = mrdSvc();
-    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null };
+    const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
     const reg = window.MathLabCurriculumData;
     const P = window.MathLabPlanejamento;
-    const anoMatch = /\b([6-9])\s*[ºo°]?\s*ano|\b(1|2|3)\s*[ªa°]?\s*s[eé]rie/i.exec(String((S.form && S.form.level) || ''));
-    const anoNum = anoMatch ? (anoMatch[1] ? Number(anoMatch[1]) : Number(anoMatch[2]) + 9) : null;
-    const objetivos = (reg && reg.curriculum && P && anoNum) ? P.objetivosDoBimestre(reg.curriculum, anoNum, 1) : [];
-    const mrdCruzamento = (P && mrdReferencias.length && objetivos.length)
-      ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: 1 })
+    const anoRaw = S.form && S.form.currAno ? Number(S.form.currAno) : null;
+    const bimRaw = S.form && S.form.currBim ? Number(S.form.currBim) : null;
+    const anoNum = anoRaw && Number.isFinite(anoRaw) ? anoRaw : null;
+    const bimNum = bimRaw && bimRaw >= 1 && bimRaw <= 4 ? bimRaw : null;
+    const contextoCompleto = Boolean(anoNum && bimNum);
+    const objetivos = (contextoCompleto && reg && reg.curriculum && P)
+      ? P.objetivosDoBimestre(reg.curriculum, anoNum, bimNum)
+      : [];
+    const habilidades = Array.from(new Set(objetivos.flatMap((o) => Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [])));
+    const mrdCruzamento = (contextoCompleto && P && mrdReferencias.length && objetivos.length)
+      ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: anoNum, bimestre: bimNum })
       : null;
     return {
       ano: anoNum,
-      bimestre: null,
+      bimestre: bimNum,
+      contextoCompleto,
       versaoCurricular: reg && reg.curriculum ? reg.curriculum.versaoCurricular : null,
+      objetivos,
+      habilidades,
       mrdDisponivel: Boolean(st.disponivel),
       mrdVersion: st.version || null,
       mrdHash: st.hash || null,
       mrdHashAlgorithm: st.hashAlgorithm || null,
+      mrdIsCryptographic: Boolean(st.isCryptographicHash),
       mrdReferencias,
-      mrdCruzamento
+      mrdCruzamento,
+      configuracoes: {
+        interiorStyle: (S.form && S.form.interiorStyle) || 'editorial',
+        duration: (S.form && S.form.duration) || ''
+      }
     };
   }
 
   function vPlano() {
     const f = S.form, plans = lib.plans || [], bp = curPlan(), ctx = planoMrdContexto();
+    const anosOpts = [[6, '6º ano EF'], [7, '7º ano EF'], [8, '8º ano EF'], [9, '9º ano EF'], [10, '1ª série EM'], [11, '2ª série EM'], [12, '3ª série EM']];
     let h = '<div class="card"><h2>Plano por unidades</h2><p class="muted">Para materiais grandes: primeiro o plano, que você aprova; depois uma unidade por vez, sempre dentro do que foi aprovado.</p>' +
       '<div class="ae-heading" style="margin-bottom:8px"><span class="pill ' + (ctx.mrdDisponivel ? 'ok' : 'warn') + '">' +
         (ctx.mrdDisponivel ? ('MRD global: versão ' + esc(ctx.mrdVersion || 'não informada') + ' · ' + ctx.mrdReferencias.length + ' referência(s) selecionada(s)') : 'MRD global não importada') +
       '</span><button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Selecionar na Biblioteca MRD</button></div>' +
+      '<div class="row">' +
+        '<div><label for="pl-curr-ano">Ano ou série curricular</label><select id="pl-curr-ano" data-form="currAno"><option value="">Selecione o ano</option>' +
+          anosOpts.map(([v, l]) => '<option value="' + v + '"' + (String(f.currAno || '') === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') +
+        '</select></div>' +
+        '<div><label for="pl-curr-bim">Bimestre</label><select id="pl-curr-bim" data-form="currBim"><option value="">Selecione o bimestre</option>' +
+          [1, 2, 3, 4].map((b) => '<option value="' + b + '"' + (String(f.currBim || '') === String(b) ? ' selected' : '') + '>' + b + 'º bimestre</option>').join('') +
+        '</select></div>' +
+      '</div>' +
+      (ctx.contextoCompleto
+        ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
+            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
+          ').</div>'
+        : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: informe ano/série e bimestre. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
         ? '<p class="muted">Referências incluídas no pedido: ' + ctx.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
         : '') +
@@ -13660,9 +13826,9 @@ ${escopoNota}
     h += '</div>';
     if (!bp) return h;
     const e = C.estadoBlueprint(bp, ctx), prox = C.proximaUnidade(bp);
-    h += '<div class="card" id="card-plano"><h3>' + esc(bp.title) + '</h3><p><span class="pill ' + (e.aprovado ? 'ok' : 'warn') + '" id="plano-estado">' + esc(e.texto) + '</span></p>' +
+    h += '<div class="card" id="card-plano"><h3>' + esc(bp.title) + '</h3><p><span class="pill ' + (e.aprovado ? 'ok' : e.adulterado ? 'bad' : 'warn') + '" id="plano-estado">' + esc(e.texto) + '</span></p>' +
       (bp.snapshotAprovado && bp.snapshotAprovado.mrdReferencias && bp.snapshotAprovado.mrdReferencias.length
-        ? '<p class="muted">Proveniência MRD congelada na aprovação (' + esc(bp.snapshotAprovado.blueprintHash || '') + '): ' + bp.snapshotAprovado.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
+        ? '<p class="muted">Proveniência MRD congelada na aprovação (' + esc(bp.snapshotAprovado.snapshotHash || bp.snapshotAprovado.blueprintHash || '') + '): ' + bp.snapshotAprovado.mrdReferencias.map((r) => esc(r.title + (r.sectionTitle ? ' / ' + r.sectionTitle : ''))).join(' · ') + '</p>'
         : '') +
       '<ol class="units">' + bp.units.map((u, i) => {
         const feito = bp.progress && bp.progress[u.id];
@@ -15745,22 +15911,23 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       saveMotionState(); render();
       toast('Dados locais da Biblioteca MRD removidos deste navegador.', false);
     },
-    mrdclearSel: () => {
+    mrdclearSel: async () => {
       const svc = mrdSvc();
       if (!svc) return;
-      svc.clearSelections();
+      const r = await svc.clearSelections();
+      if (!r.ok) { render(); toast(r.error || 'Falha ao limpar seleções.', true); return; }
       S.motion.mrdWork = ''; S.motion.mrdSection = '';
       saveMotionState(); render();
       toast('Seleções da Biblioteca MRD limpas.', false);
     },
     mrdvolfilter: (el) => { S.mrdVol = el.dataset.v || ''; render(); },
-    mrdselwork: (el) => {
+    mrdselwork: async (el) => {
       const svc = mrdSvc();
       if (!svc) return;
       const id = el.dataset.id;
       const has = svc.getSelections().some((s) => s.workId === id && !s.sectionTitle);
-      if (has) svc.removeSelection(id, null);
-      else svc.selectReference(id, null);
+      const r = has ? await svc.removeSelection(id, null) : await svc.selectReference(id, null);
+      if (!r.ok) toast(r.error || 'Falha ao persistir seleção no IndexedDB.', true);
       render();
     },
   };
@@ -15785,8 +15952,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (el.dataset.a === 'mrdtogglesec') {
       const svc = mrdSvc();
       if (svc) {
-        if (el.checked) svc.selectReference(el.dataset.id, el.dataset.sec);
-        else svc.removeSelection(el.dataset.id, el.dataset.sec);
+        const r = el.checked ? await svc.selectReference(el.dataset.id, el.dataset.sec) : await svc.removeSelection(el.dataset.id, el.dataset.sec);
+        if (!r.ok) toast(r.error || 'Falha ao persistir seleção no IndexedDB.', true);
         render();
       }
       return;
@@ -15794,8 +15961,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (el.dataset.a === 'mrdconfirmvol') {
       const svc = mrdSvc();
       if (svc) {
-        const r = svc.confirmarVolumeObra(el.dataset.id, el.value || null);
-        if (!r.ok) toast(r.error, true);
+        const r = await svc.confirmarVolumeObra(el.dataset.id, el.value || null);
+        if (!r.ok) toast(r.error || 'Falha ao persistir confirmação de volume.', true);
         else toast(el.value ? ('Volume confirmado pelo professor: ' + el.value) : 'Classificação automática restaurada.', false);
         render();
       }

@@ -431,3 +431,58 @@ test('Plano por Unidades integra MRD no pedido, snapshot, invalidação e export
   assert.equal(rastBp.schema, 'mathlab.rastreabilidade-blueprint/1');
   assert.equal(rastBp.mrdReferences[0].workId, 'W1');
 });
+
+test('Achado A: snapshot do Plano por Unidades invalida em alterações de metadados, ordem, hash, ano/bimestre e adulteração', () => {
+  const C = require('../js/core.js');
+  const refA = { workId: 'W1', title: 'Obra A', volume: 'Volume 4', sectionTitle: 'Sec A', pages: { start: 2, end: 8 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA17'] };
+  const refB = { workId: 'W2', title: 'Obra B', volume: 'Volume 4', sectionTitle: 'Sec B', pages: { start: 10, end: 15 }, bimestreDeclarado: 4, declaredSkills: ['EF06MA18'] };
+  const ctx = {
+    ano: 6, bimestre: 4, versaoCurricular: '2027-v1',
+    objetivos: [{ id: 'OBJ-013', bnccCodigos: ['EF06MA17'] }],
+    mrdVersion: 'v1', mrdHash: 'sha256-' + 'a'.repeat(64), mrdHashAlgorithm: 'SHA-256', mrdIsCryptographic: true,
+    mrdReferencias: [refA, refB], configuracoes: { interiorStyle: 'editorial', duration: '4 aulas' }
+  };
+  const imp = C.importBlueprint(JSON.stringify({
+    schema: C.BLUEPRINT_SCHEMA, title: 'Geometria 6o ano', discipline: 'Matemática', level: '6º ano EF', topic: 'Geometria', duration: '4 aulas',
+    objectives: ['EF06MA17'],
+    units: [{ id: 'u1', title: 'Sólidos', goal: 'Identificar poliedros', blockTypes: ['conceito'], mustCover: ['Faces'], dependsOn: [] }],
+    limitations: []
+  }));
+  const aprov = C.approveBlueprint(imp.blueprint, 'Prof. Alessandro', '2026-12-14', ctx);
+  assert.equal(aprov.ok, true);
+  assert.equal(aprov.blueprint.snapshotAprovado.ano, 6);
+  assert.equal(aprov.blueprint.snapshotAprovado.bimestre, 4);
+  assert.match(aprov.blueprint.snapshotAprovado.hashAlgorithm, /FNV-1a-64/);
+  assert.ok(Object.isFrozen(aprov.blueprint.snapshotAprovado));
+
+  const cloneCtx = () => JSON.parse(JSON.stringify(ctx));
+  const mutacoes = [
+    (c) => { c.mrdReferencias[0].title = 'Obra A Alterada'; },
+    (c) => { c.mrdReferencias[0].sectionTitle = 'Sec A2'; },
+    (c) => { c.mrdReferencias[0].volume = 'Volume 3'; },
+    (c) => { c.mrdReferencias[0].pages = { start: 3, end: 9 }; },
+    (c) => { c.mrdReferencias[0].declaredSkills = ['EF06MA99']; },
+    (c) => { c.mrdReferencias = [c.mrdReferencias[1], c.mrdReferencias[0]]; },
+    (c) => { c.mrdHash = 'sha256-' + 'b'.repeat(64); },
+    (c) => { c.mrdVersion = 'v2'; },
+    (c) => { c.ano = 7; },
+    (c) => { c.bimestre = 3; },
+    (c) => { c.versaoCurricular = '2027-v2'; }
+  ];
+  for (const mut of mutacoes) {
+    const cMut = cloneCtx();
+    mut(cMut);
+    const st = C.estadoBlueprint(aprov.blueprint, cMut);
+    assert.equal(st.aprovado, false);
+    assert.equal(st.desatualizado, true);
+    assert.equal(C.buildUnitRequest(aprov.blueprint, cMut).ok, false);
+  }
+
+  // Adulteração direta do snapshot
+  const bpAdul = JSON.parse(JSON.stringify(aprov.blueprint));
+  bpAdul.snapshotAprovado.ano = 9;
+  const stAdul = C.estadoBlueprint(bpAdul, ctx);
+  assert.equal(stAdul.aprovado, false);
+  assert.equal(stAdul.adulterado, true);
+  assert.equal(C.buildUnitRequest(bpAdul, ctx).ok, false);
+});
