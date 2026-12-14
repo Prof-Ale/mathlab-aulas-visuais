@@ -8908,6 +8908,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       : (opts.disableIndexedDb ? null : createHandleBackend());
     const staleDays = Number(opts.staleDays) > 0 ? Number(opts.staleDays) : DEFAULT_STALE_DAYS;
     const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+    let memoryHandleRecord = null;
 
     let state = {
       catalog: null,
@@ -9268,9 +9269,10 @@ function montarFlipbook(d, cfg, opts = {}) {
           hasHandle: true
         };
         state.linkedFile = linkedMeta;
+        memoryHandleRecord = Object.assign({ handle }, linkedMeta);
         if (handleBackend) {
           try {
-            await handleBackend.set(Object.assign({ handle }, linkedMeta));
+            await handleBackend.set(memoryHandleRecord);
           } catch (_) { /* ignora caso o ambiente não serialize FileSystemFileHandle */ }
         }
         return Object.assign({}, res, { linkedFile: clone(linkedMeta) });
@@ -9284,16 +9286,18 @@ function montarFlipbook(d, cfg, opts = {}) {
 
     async function reopenFromSavedHandle(runOpts) {
       const rOpts = runOpts || {};
-      if (!handleBackend) {
+      if (!handleBackend && !memoryHandleRecord) {
         return fail('Vínculo persistente de arquivo indisponível neste ambiente.', { errorCode: 'handle_indisponivel' });
       }
-      let saved;
-      try {
-        saved = await handleBackend.get();
-      } catch (e) {
-        state.lastErrorCode = 'falha_conexao';
-        state.lastError = 'Não foi possível consultar o vínculo salvo da biblioteca: ' + (e && e.message ? e.message : String(e));
-        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      let saved = memoryHandleRecord;
+      if (!saved && handleBackend) {
+        try {
+          saved = await handleBackend.get();
+        } catch (e) {
+          state.lastErrorCode = 'falha_conexao';
+          state.lastError = 'Não foi possível consultar o vínculo salvo da biblioteca: ' + (e && e.message ? e.message : String(e));
+          return fail(state.lastError, { errorCode: 'falha_conexao' });
+        }
       }
       if (!saved || !saved.handle) {
         return fail('Nenhum arquivo MRD conectado anteriormente.', { errorCode: 'handle_indisponivel' });
@@ -9579,6 +9583,7 @@ function montarFlipbook(d, cfg, opts = {}) {
 
     async function clearLibrary() {
       let err = null;
+      memoryHandleRecord = null;
       if (idbBackend) {
         try { await idbBackend.clear(); } catch (e) { err = e && e.message ? e.message : 'Erro ao limpar IndexedDB.'; }
       }
@@ -14202,7 +14207,7 @@ ${escopoNota}
         ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Sincronizado em: ' + esc(st.geradoEm || st.importedAt || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
           '<p class="muted" style="margin-top:6px">Hash de integridade (' + esc(st.hashAlgorithm || 'desconhecido') + (st.isCryptographicHash ? '' : ' - sem garantia criptográfica') + '): <code>' + esc(st.hash || 'não calculado') + '</code></p>' +
           (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
-        : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD conectada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
+        : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD importada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
       '</section>';
 
     if (!st.disponivel) return h;

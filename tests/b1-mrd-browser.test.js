@@ -96,18 +96,18 @@ test('B1 E2E: painel unificado MRD, File System Access, fallback, erros amigavei
   await page.waitForSelector('[data-mrd-state="importacao_concluida"]');
   assert.match(await page.innerText('#mrd-unified-state'), /1 obra\(s\) e 1 seção\(ões\)/);
 
-  // 2. Reload offline -> snapshot persistido em IndexedDB como disponivel
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.click('button[data-a="tab"][data-t="mrd"]');
-  await page.waitForSelector('#mrd-unified-state');
-  assert.equal(await page.getAttribute('#mrd-unified-state', 'data-mrd-state'), 'disponivel');
-
-  // 3. Reabertura com permissao revogada -> falha_conexao preservando snapshot offline
+  // 2. Reabertura com permissao revogada -> falha_conexao preservando snapshot offline
   await page.evaluate(() => { window.__mockFileState.perm = 'denied'; });
   await page.click('button[data-a="mrdsynchandle"]');
   await page.waitForSelector('[data-mrd-state="falha_conexao"]');
   const worksAfterRevoke = await page.evaluate(() => window.MathLabMRD.service.getStatus().worksCount);
   assert.equal(worksAfterRevoke, 1);
+
+  // 3. Reload offline -> snapshot persistido em IndexedDB como disponivel
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('button[data-a="tab"][data-t="mrd"]');
+  await page.waitForSelector('#mrd-unified-state');
+  assert.equal(await page.getAttribute('#mrd-unified-state', 'data-mrd-state'), 'disponivel');
 
   // 4. Envio por engano de Motion Lab, Material e arquivo corrompido via selecao manual
   await page.setInputFiles('#mrd-global-file', {

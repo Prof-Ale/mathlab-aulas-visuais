@@ -654,6 +654,7 @@
       : (opts.disableIndexedDb ? null : createHandleBackend());
     const staleDays = Number(opts.staleDays) > 0 ? Number(opts.staleDays) : DEFAULT_STALE_DAYS;
     const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+    let memoryHandleRecord = null;
 
     let state = {
       catalog: null,
@@ -1014,9 +1015,10 @@
           hasHandle: true
         };
         state.linkedFile = linkedMeta;
+        memoryHandleRecord = Object.assign({ handle }, linkedMeta);
         if (handleBackend) {
           try {
-            await handleBackend.set(Object.assign({ handle }, linkedMeta));
+            await handleBackend.set(memoryHandleRecord);
           } catch (_) { /* ignora caso o ambiente não serialize FileSystemFileHandle */ }
         }
         return Object.assign({}, res, { linkedFile: clone(linkedMeta) });
@@ -1030,16 +1032,18 @@
 
     async function reopenFromSavedHandle(runOpts) {
       const rOpts = runOpts || {};
-      if (!handleBackend) {
+      if (!handleBackend && !memoryHandleRecord) {
         return fail('Vínculo persistente de arquivo indisponível neste ambiente.', { errorCode: 'handle_indisponivel' });
       }
-      let saved;
-      try {
-        saved = await handleBackend.get();
-      } catch (e) {
-        state.lastErrorCode = 'falha_conexao';
-        state.lastError = 'Não foi possível consultar o vínculo salvo da biblioteca: ' + (e && e.message ? e.message : String(e));
-        return fail(state.lastError, { errorCode: 'falha_conexao' });
+      let saved = memoryHandleRecord;
+      if (!saved && handleBackend) {
+        try {
+          saved = await handleBackend.get();
+        } catch (e) {
+          state.lastErrorCode = 'falha_conexao';
+          state.lastError = 'Não foi possível consultar o vínculo salvo da biblioteca: ' + (e && e.message ? e.message : String(e));
+          return fail(state.lastError, { errorCode: 'falha_conexao' });
+        }
       }
       if (!saved || !saved.handle) {
         return fail('Nenhum arquivo MRD conectado anteriormente.', { errorCode: 'handle_indisponivel' });
@@ -1325,6 +1329,7 @@
 
     async function clearLibrary() {
       let err = null;
+      memoryHandleRecord = null;
       if (idbBackend) {
         try { await idbBackend.clear(); } catch (e) { err = e && e.message ? e.message : 'Erro ao limpar IndexedDB.'; }
       }
