@@ -110,6 +110,7 @@ test('Playwright E2E Etapa 1: fluxo completo MRD global -> Planejar -> Portao ->
     try {
       await page.setInputFiles('#mrd-global-file', tmpExportPath);
       await page.waitForSelector('text=Obra Sintetica 6o ano Volume 4');
+      await page.click('details summary:has-text("Seções reais")');
       await page.click('input[data-a="mrdtogglesec"]');
     } finally {
       if (fs.existsSync(tmpExportPath)) fs.unlinkSync(tmpExportPath);

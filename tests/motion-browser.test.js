@@ -134,13 +134,15 @@ test('estúdio Motion Lab integra MRD, runtime, persistência e exportação de 
     page.on('pageerror',error=>errors.push(error.message));
     page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
     await page.goto(origin+'/index.html',{waitUntil:'networkidle'});
+    await page.evaluate(()=>window.__mathlab.A.tab({dataset:{t:'mrd'}}));
+    await page.locator('#mrd-global-file').setInputFiles(path.join(__dirname,'fixtures','mrd-export-v1.json'));
+    await page.waitForSelector('text=Matemática em contextos');
     await page.evaluate(()=>window.__mathlab.A.tab({dataset:{t:'motion'}}));
     await page.locator('#ml-title').fill('Função quadrática');
     await page.locator('#ml-discipline').fill('Matemática');
     await page.locator('#ml-level').fill('1ª série EM');
     await page.locator('#ml-topic').fill('Parábola, raízes e vértice');
     await page.locator('#ml-objective').fill('Interpretar a função quadrática por meio de sua expressão algébrica e de seu gráfico.');
-    await page.locator('#ml-mrd-file').setInputFiles(path.join(__dirname,'fixtures','mrd-export-v1.json'));
     await page.locator('#ml-mrd-work').selectOption('MRD-MAT-2025-0005');
     await page.locator('#ml-mrd-section').selectOption('Medidas e notação científica');
     await page.locator('[data-a="motionPrompt"]').click();
