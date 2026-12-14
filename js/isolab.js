@@ -261,10 +261,10 @@
   /* (d) Roteiro JSON de vídeo curto (45–60s). */
   function roteiroVideo(u) {
     const cenas = [
-      { inicio: 0, fim: 8, papel: 'gancho', narracao: u.mediacao.perguntaDisparadora || ('Você já viu ' + u.cena.titulo.toLowerCase() + ' assim?'), visual: 'Cena IsoLab "' + u.cena.titulo + '" no passo 1, tela cheia.' },
-      { inicio: 8, fim: 22, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum) : 'É aqui que a maioria tropeça — olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
-      { inicio: 22, fim: 40, papel: 'conceito', narracao: u.conceitoChave, visual: 'Passo ' + u.passo + ' de ' + u.cena.totalPassos + ' da cena, com a fórmula em destaque: ' + u.formulaPrincipal },
-      { inicio: 40, fim: 52, papel: 'fechamento', narracao: 'Testa você também: abre a simulação, muda os valores e confere se a ideia se mantém.', visual: 'QR Code e endereço da cena: ' + u.link },
+      { inicio: 0, fim: 14, papel: 'gancho', narracao: u.mediacao.perguntaDisparadora || ('Você já viu ' + u.cena.titulo.toLowerCase() + ' assim?'), visual: 'Cena IsoLab "' + u.cena.titulo + '" no passo 1, tela cheia.' },
+      { inicio: 14, fim: 29, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum.charAt(0).toLowerCase() + u.mediacao.erroComum.slice(1)) : 'É aqui que a maioria tropeça — olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
+      { inicio: 29, fim: 44, papel: 'conceito', narracao: u.conceitoChave, visual: 'Passo ' + u.passo + ' de ' + u.cena.totalPassos + ' da cena, com a fórmula em destaque: ' + u.formulaPrincipal },
+      { inicio: 44, fim: 52, papel: 'fechamento', narracao: 'Testa você também: abre a simulação, muda os valores e confere se a ideia se mantém.', visual: 'QR Code e endereço da cena: ' + u.link },
     ];
     return {
       schema: 'mathlab.video-curto/1',

@@ -1,9 +1,17 @@
 # Aprovação técnica do piloto IsoLab x MathLab Aulas Visuais
 
+> **Nota histórica (2026-12-14):** as §§1–7 são o registro de decisão de
+> 2026-12-13, preservado como ata; o estado atual está na §8. A Fase 1 foi
+> mergeada na `main` pela PR #98 (merge commit `60eb28e`), com catálogo
+> IsoLab pinado em **0.12.1**. Referências antigas a branch/base e a
+> versões anteriores do IsoLab nas §§1–7 descrevem o momento do registro,
+> não o estado vigente.
+
 **Data do registro:** 2026-12-13  
 **Responsável pela decisão pedagógica:** Prof. Alê  
-**Branch de trabalho:** `feat/integracao-isolab-v1`  
-**Base da branch:** `main` em `4b5809e821411764b1a8e367a720b748492372f8`
+**Branch de trabalho (histórico):** `feat/integracao-isolab-v1`  
+**Base da branch (histórico):** `main` em `4b5809e821411764b1a8e367a720b748492372f8`  
+**Estado atual:** PR #98 mergeada em 2026-12-14 (`60eb28e`), catálogo 0.12.1
 
 ## 1. Natureza e alcance deste registro
 
