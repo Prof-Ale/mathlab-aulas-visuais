@@ -13362,6 +13362,7 @@ ${escopoNota}
   }
 
   const S = { tab: lib.projects.length ? 'biblioteca' : 'criar', pid: null, mid: null, draft: null, dirty: false, isPreviewExample: false, flowStep: 1, aiBusy: false, importError: null, libQuery: '', mrdQuery: '', mrdVol: '', showPrev: false, showVers: false, showArch: false,
+    isolab: { area: '', assunto: '', escopo: '', busca: '', selectedId: '', passo: 1, posterLoadedFor: '', erroComum: '', perguntaDisparadora: '', suporteDUA: '', aprovadoMediacao: false, aprovadoPlano: false, aprovadoRoteiro: false, saidaTipo: '' },
     curriculumFilter: { segmento: '', bimestre: '', busca: '' },
     diario: (() => { try { return JSON.parse(localStorage.getItem('mathlab.diario.v1') || 'null'); } catch (e) { return null; } })(),
     apres: { fonte: 'md', md: '', gab: false, show: false, vid: { txt: '', palavras: 115, avatar: 'nao', livre: false, res: null }, rv: { modo: 'slides', audioNome: '', busy: false, prog: 0, url: '', ext: '', erro: '' } },
@@ -13528,7 +13529,7 @@ ${escopoNota}
     criar: {
       label: 'Criar',
       desc: '<strong>Criar</strong> — monte o pedido, gere com a IA externa e importe o JSON. As abas de Revisar abrem quando houver um material.',
-      tabs: [['criar', '✨ Criar'], ['motion', '🎞️ Motion Lab'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027'], ['bimestre', '📅 Planejar bimestre']]
+      tabs: [['criar', '✨ Criar'], ['motion', '🎞️ Motion Lab'], ['isolab', 'IsoLab (60 cenas)'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027'], ['bimestre', '📅 Planejar bimestre']]
     },
     revisar: {
       label: 'Revisar',
@@ -13550,7 +13551,7 @@ ${escopoNota}
     exportar: ['Exportar', 'gera apostila para imprimir, slides para projetar e arquivo do material para continuar editando, direto no navegador.']
   };
   function groupOf(tab) {
-    if (tab === 'criar' || tab === 'motion' || tab === 'plano' || tab === 'curriculo' || tab === 'bimestre') return 'criar';
+    if (tab === 'criar' || tab === 'motion' || tab === 'isolab' || tab === 'plano' || tab === 'curriculo' || tab === 'bimestre') return 'criar';
     if (NEED.includes(tab)) return 'revisar';
     return 'organizar';
   }
@@ -13684,7 +13685,7 @@ ${escopoNota}
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, isolab: vIsoLab, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -13789,6 +13790,151 @@ ${escopoNota}
             : '<p class="muted">Sem seções estruturais declaradas nesta obra.</p>') +
         '</div>';
       }).join('') : '<p class="muted">Nenhuma obra corresponde ao filtro informado.</p>') +
+      '</section>';
+    return h;
+  }
+
+  function isoPosterCaminhoValido(fv) {
+    if (!fv || typeof fv !== 'object' || typeof fv.caminho !== 'string') return false;
+    const p = fv.caminho.trim();
+    if (!p || p.includes('..') || /^https?:|^data:|^javascript:/i.test(p)) return false;
+    return /\.(svg|png|jpe?g|webp)$/i.test(p);
+  }
+
+  function isoMaterialAlvo() {
+    const I = window.MathLabIsoLab;
+    const st = S.isolab;
+    const c = I && st.selectedId ? I.cena(st.selectedId) : null;
+    if (!c) return null;
+    const base = S.draft ? C.clone(S.draft) : C.normalize({
+      title: c.titulo,
+      discipline: c.area || 'Matemática',
+      level: 'Ensino Fundamental / Médio',
+      topic: c.assunto || c.titulo,
+      duration: '1 aula',
+      objectives: [c.conceitoChave],
+      blocks: [{ type: 'conceito', title: c.titulo, content: c.conceitoChave }]
+    });
+    const vinculos = I.vinculosAprovados(c.id).map((v) => ({ curriculumKey: v.curriculumKey }));
+    const statusMediacao = (st.aprovadoMediacao && String(st.perguntaDisparadora || '').trim()) ? 'aprovado' : 'rascunho';
+    base.ecossistema = Object.assign({}, base.ecossistema || {}, {
+      isolab: {
+        cenaId: c.id,
+        passo: st.passo,
+        conceitoChave: c.conceitoChave,
+        erroComum: st.erroComum || '',
+        perguntaDisparadora: st.perguntaDisparadora || '',
+        suporteDUA: st.suporteDUA || '',
+        statusMediacao,
+        vinculos
+      }
+    });
+    return C.normalize(base);
+  }
+
+  function vIsoLab() {
+    const I = window.MathLabIsoLab;
+    if (!I || typeof I.cenas !== 'function') return '<section class="card" role="alert"><h2>IsoLab indisponível</h2><p>O catálogo congelado do IsoLab não foi carregado.</p></section>';
+    const todas = I.cenas();
+    const aprovTotal = I.vinculosAprovados();
+    const st = S.isolab;
+    const matCount = todas.filter((x) => x.area === 'Matemática').length;
+    const fisCount = todas.filter((x) => x.area === 'Física').length;
+    const assuntos = Array.from(new Set(todas.filter((x) => !st.area || x.area === st.area).map((x) => x.assunto).filter(Boolean))).sort();
+    const q = String(st.busca || '').trim().toLowerCase();
+    const filtradas = todas.filter((c) => {
+      if (st.area && c.area !== st.area) return false;
+      if (st.assunto && c.assunto !== st.assunto) return false;
+      if (st.escopo === 'aprovado' && c.escopoCurricular !== 'piloto-aprovado') return false;
+      if (st.escopo === 'sem_vinculo' && c.escopoCurricular === 'piloto-aprovado') return false;
+      if (q) {
+        const hay = [c.id, c.titulo, c.assunto, c.conceitoChave, c.formulaPrincipal].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const cSel = st.selectedId ? I.cena(st.selectedId) : null;
+    const passo = cSel ? Math.max(1, Math.min(cSel.totalPassos || 1, Number(st.passo) || 1)) : 1;
+    const link = cSel ? I.deepLink(cSel.id, passo) : null;
+    const vincs = cSel ? I.vinculosAprovados(cSel.id) : [];
+    const posterKey = cSel ? (cSel.id + ':' + passo) : '';
+    const posterAtivo = Boolean(cSel && st.posterLoadedFor === posterKey);
+
+    let h = '<section class="card"><h2>MathLab IsoLab (catálogo congelado)</h2>' +
+      '<p class="muted">Explore as cenas interativas de Matemática e Física sem importação manual. Cenas de Física permanecem integralmente navegáveis e fora do escopo curricular automático de Matemática.</p>' +
+      '<div class="ae-heading" id="iso-stats"><span class="pill ok">Versão ' + esc(I.catalogoVersao || '0.12.1') + '</span><span class="pill">' + todas.length + ' cenas (' + matCount + ' Matemática · ' + fisCount + ' Física)</span><span class="pill">' + aprovTotal.length + ' vínculo(s) curricular(es) aprovado(s)</span></div>' +
+      '<div class="row" style="margin-top:10px">' +
+        '<div><label for="iso-area">Área</label><select id="iso-area" data-iso-filter="area"><option value="">Todas as áreas</option><option value="Matemática"' + (st.area === 'Matemática' ? ' selected' : '') + '>Matemática (' + matCount + ')</option><option value="Física"' + (st.area === 'Física' ? ' selected' : '') + '>Física (' + fisCount + ')</option></select></div>' +
+        '<div><label for="iso-assunto">Tema ou assunto</label><select id="iso-assunto" data-iso-filter="assunto"><option value="">Todos os temas</option>' + assuntos.map((a) => '<option value="' + esc(a) + '"' + (st.assunto === a ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></div>' +
+        '<div><label for="iso-escopo">Vínculo curricular</label><select id="iso-escopo" data-iso-filter="escopo"><option value="">Todos os escopos</option><option value="aprovado"' + (st.escopo === 'aprovado' ? ' selected' : '') + '>Com vínculo aprovado</option><option value="sem_vinculo"' + (st.escopo === 'sem_vinculo' ? ' selected' : '') + '>Sem vínculo ou fora de escopo</option></select></div>' +
+        '<div><label for="iso-busca">Buscar cena, conceito ou fórmula</label><input id="iso-busca" type="search" data-iso-filter="busca" value="' + esc(st.busca || '') + '" placeholder="Ex.: frações, seno, pêndulo"></div>' +
+      '</div>' +
+      '<p class="muted" id="iso-count">Exibindo ' + filtradas.length + ' de ' + todas.length + ' cena(s).</p>' +
+      '<div id="iso-list" style="max-height:260px;overflow:auto;border:1px solid var(--bd,#dce2ec);border-radius:10px;padding:6px">' +
+      (filtradas.length ? filtradas.map((c) => {
+        const active = cSel && cSel.id === c.id;
+        const badge = c.escopoCurricular === 'piloto-aprovado' ? '<span class="pill ok">Vínculo aprovado</span>' : c.escopoCurricular === 'fora_de_escopo' ? '<span class="pill">Física · fora de escopo</span>' : '<span class="pill warn">Sem vínculo aprovado</span>';
+        return '<div class="list-item" style="justify-content:space-between;align-items:center;padding:8px;margin:4px 0' + (active ? ';outline:2px solid #0D2B5B' : '') + '">' +
+          '<div><b>' + esc(c.titulo) + '</b> <span class="muted">(' + esc(c.area) + ' · ' + esc(c.assunto || c.grupo || 'Geral') + ' · ' + c.totalPassos + ' passos)</span> ' + badge + '</div>' +
+          '<button class="b ' + (active ? 'gold' : 'ghost') + ' sm" type="button" data-a="isosel" data-id="' + esc(c.id) + '">' + (active ? 'Selecionada' : 'Abrir ficha') + '</button>' +
+        '</div>';
+      }).join('') : '<p class="muted">Nenhuma cena corresponde aos filtros informados.</p>') +
+      '</div></section>';
+
+    if (!cSel) return h;
+
+    const matPreview = isoMaterialAlvo();
+    const saidasObj = matPreview ? I.saidas(matPreview) : null;
+    const statusMed = (st.aprovadoMediacao && String(st.perguntaDisparadora || '').trim()) ? 'aprovado' : 'rascunho';
+
+    h += '<section class="card" id="iso-detail"><h3>Ficha pedagógica: ' + esc(cSel.titulo) + ' <span class="pill">' + esc(cSel.id) + '</span></h3>' +
+      '<p><b>Conceito-chave:</b> ' + esc(cSel.conceitoChave) + '</p>' +
+      '<p><b>Fórmula principal:</b> <code>' + esc(cSel.formulaPrincipal) + '</code></p>' +
+      '<div class="row">' +
+        '<div><label for="iso-passo">Passo selecionado (1 a ' + cSel.totalPassos + ')</label><input id="iso-passo" type="number" min="1" max="' + cSel.totalPassos + '" value="' + passo + '" data-iso-field="passo"></div>' +
+        '<div class="btns" style="align-items:flex-end"><button class="b ghost sm" type="button" data-a="isopasso" data-d="-1"' + (passo <= 1 ? ' disabled' : '') + '>Passo anterior</button><button class="b ghost sm" type="button" data-a="isopasso" data-d="1"' + (passo >= cSel.totalPassos ? ' disabled' : '') + '>Próximo passo</button></div>' +
+      '</div>' +
+      '<p class="muted">Deep-link determinístico: <code id="iso-deeplink">' + esc(link) + '</code></p>' +
+      (vincs.length
+        ? '<div class="find ok"><b>Vínculos curriculares aprovados (' + vincs.length + '):</b> ' + vincs.map((v) => esc(v.ano + 'º ano · ' + v.objetivoId + ' (' + (v.bnccCodigos || []).join(', ') + ')')).join(' · ') + '</div>'
+        : '<div class="find info">Sem vínculo curricular aprovado na base de Matemática (' + esc(cSel.escopoCurricular) + '). A presença no catálogo não gera aprovação automática.</div>') +
+      '<div style="margin:10px 0"><button class="b ghost sm" type="button" data-a="isoloadposter">Carregar poster / fallback sob demanda</button>' +
+      (posterAtivo
+        ? '<div id="iso-poster-box" style="margin-top:8px;padding:12px;border:1px dashed #0D2B5B;border-radius:10px">' +
+            (isoPosterCaminhoValido(cSel.fallbackVisual)
+              ? '<p><b>Fallback visual validado:</b> <code>' + esc(cSel.fallbackVisual.caminho) + '</code> (' + esc(cSel.fallbackVisual.tipo) + ', passo ' + esc(cSel.fallbackVisual.passo || passo) + ')</p>'
+              : '<p><b>Esquema sob demanda (sem imagem estática declarada):</b> ' + esc(cSel.formulaPrincipal) + ' · ' + esc(cSel.conceitoChave) + '</p>') +
+          '</div>'
+        : '<p class="muted">Nenhum poster pré-carregado no bundle inicial (carregamento sob demanda).</p>') +
+      '</div>' +
+      '<hr style="margin:12px 0"><h4>Revisão editorial explícita</h4>' +
+      '<div class="ae-heading" style="margin-bottom:8px">' +
+        '<span class="pill ' + (statusMed === 'aprovado' ? 'ok' : 'warn') + '" id="iso-status-mediacao">Mediação: ' + esc(statusMed) + '</span>' +
+        '<span class="pill ' + (st.aprovadoPlano ? 'ok' : 'warn') + '" id="iso-status-plano">Plano SEDUC-SP: ' + (st.aprovadoPlano ? 'conferido' : 'rascunho') + '</span>' +
+        '<span class="pill ' + (st.aprovadoRoteiro ? 'ok' : 'warn') + '" id="iso-status-roteiro">Roteiro de vídeo: ' + (st.aprovadoRoteiro ? 'conferido' : 'rascunho') + '</span>' +
+      '</div>' +
+      '<label for="iso-pergunta">Pergunta disparadora</label><input id="iso-pergunta" data-iso-field="perguntaDisparadora" value="' + esc(st.perguntaDisparadora || '') + '" placeholder="Pergunta para engajar a turma antes da formalização">' +
+      '<label for="iso-erro">Erro comum a enfrentar</label><input id="iso-erro" data-iso-field="erroComum" value="' + esc(st.erroComum || '') + '" placeholder="Equívoco frequente observado nos estudantes">' +
+      '<label for="iso-dua">Suporte DUA</label><input id="iso-dua" data-iso-field="suporteDUA" value="' + esc(st.suporteDUA || '') + '" placeholder="Múltiplas vias de representação e expressão">' +
+      '<div class="btns" style="margin-top:8px">' +
+        '<label><input type="checkbox" id="iso-chk-mediacao" data-iso-check="aprovadoMediacao"' + (st.aprovadoMediacao ? ' checked' : '') + '> Aprovar mediação docente</label>' +
+        '<label><input type="checkbox" id="iso-chk-plano" data-iso-check="aprovadoPlano"' + (st.aprovadoPlano ? ' checked' : '') + '> Conferir Plano SEDUC-SP</label>' +
+        '<label><input type="checkbox" id="iso-chk-roteiro" data-iso-check="aprovadoRoteiro"' + (st.aprovadoRoteiro ? ' checked' : '') + '> Conferir Roteiro de Vídeo</label>' +
+      '</div>' +
+      '<div class="btns" style="margin-top:8px">' +
+        '<button class="b gold" type="button" data-a="isoaplicar">Aplicar cena no material (contrato 2.4)</button>' +
+        '<button class="b ghost sm" type="button" data-a="isosaida" data-t="slide">Slide HTML</button>' +
+        '<button class="b ghost sm" type="button" data-a="isosaida" data-t="apostila">Apostila A4 + QR</button>' +
+        '<button class="b ghost sm" type="button" data-a="isosaida" data-t="plano">Plano SEDUC-SP</button>' +
+        '<button class="b ghost sm" type="button" data-a="isosaida" data-t="video">Roteiro JSON vídeo</button>' +
+        '<button class="b ghost sm" type="button" data-a="isosaida" data-t="card">Card offline</button>' +
+      '</div>' +
+      (saidasObj && st.saidaTipo
+        ? '<details open style="margin-top:10px"><summary>Saída gerada (' + esc(st.saidaTipo) + ')</summary><pre class="code" id="iso-saida-preview">' +
+            esc(st.saidaTipo === 'slide' ? saidasObj.slideHtml.slice(0, 1200) : st.saidaTipo === 'apostila' ? saidasObj.apostilaHtml.slice(0, 1200) : st.saidaTipo === 'plano' ? saidasObj.planoSeducMarkdown : st.saidaTipo === 'video' ? JSON.stringify(saidasObj.roteiroVideo, null, 2) : saidasObj.cardOfflineHtml) +
+          '</pre></details>'
+        : '') +
       '</section>';
     return h;
   }
@@ -15990,6 +16136,62 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (!r.ok) toast(r.error || 'Falha ao persistir seleção no IndexedDB.', true);
       render();
     },
+    isosel: (el) => {
+      const I = window.MathLabIsoLab;
+      const c = I ? I.cena(el.dataset.id) : null;
+      if (!c) return;
+      const sug = c.mediacaoSugerida || {};
+      S.isolab.selectedId = c.id;
+      S.isolab.passo = 1;
+      S.isolab.posterLoadedFor = '';
+      S.isolab.erroComum = sug.erroComum || '';
+      S.isolab.perguntaDisparadora = sug.perguntaDisparadora || '';
+      S.isolab.suporteDUA = sug.suporteDUA || '';
+      S.isolab.aprovadoMediacao = false;
+      S.isolab.aprovadoPlano = false;
+      S.isolab.aprovadoRoteiro = false;
+      S.isolab.saidaTipo = '';
+      try { if (window.history && typeof window.history.replaceState === 'function') window.history.replaceState(null, '', '#isolab=' + encodeURIComponent(c.id) + '&passo=1'); } catch (_) {}
+      render();
+    },
+    isopasso: (el) => {
+      const I = window.MathLabIsoLab;
+      const c = I && S.isolab.selectedId ? I.cena(S.isolab.selectedId) : null;
+      if (!c) return;
+      const delta = Number(el.dataset.d) || 0;
+      const next = Math.max(1, Math.min(c.totalPassos || 1, (Number(S.isolab.passo) || 1) + delta));
+      S.isolab.passo = next;
+      try { if (window.history && typeof window.history.replaceState === 'function') window.history.replaceState(null, '', '#isolab=' + encodeURIComponent(c.id) + '&passo=' + next); } catch (_) {}
+      render();
+    },
+    isoloadposter: () => {
+      const I = window.MathLabIsoLab;
+      const c = I && S.isolab.selectedId ? I.cena(S.isolab.selectedId) : null;
+      if (!c) return;
+      S.isolab.posterLoadedFor = c.id + ':' + (Number(S.isolab.passo) || 1);
+      render();
+    },
+    isoaplicar: () => {
+      const mat = isoMaterialAlvo();
+      if (!mat) { toast('Selecione uma cena do IsoLab primeiro.', true); return; }
+      if (!S.draft) {
+        const p = newProject(mat.discipline || 'Matemática', mat.discipline || 'Matemática', mat.level || '');
+        const rec = addMaterial(p, mat, 'IsoLab ' + mat.ecossistema.isolab.cenaId);
+        openMat(p.id, rec.id);
+      } else {
+        S.draft = mat;
+        S.dirty = true;
+        saveAutosaveNow();
+      }
+      render();
+      toast('Cena IsoLab aplicada ao material no contrato mathlab.material/2 (v2.4).', false);
+    },
+    isosaida: (el) => {
+      const tipo = el.dataset.t || '';
+      if (!tipo) return;
+      S.isolab.saidaTipo = tipo;
+      render();
+    },
   };
 
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el || el.type === 'checkbox' || el.type === 'file') return; if (A[el.dataset.a]) A[el.dataset.a](el, e); });
@@ -16007,6 +16209,30 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
         const up = P.atualizarEstadoPedido(b.fila, el.dataset.id, el.value);
         if (up.ok) { b.fila = up.fila; bimPersist(); render(); }
       }
+      return;
+    }
+    if (el.dataset.isoFilter) {
+      S.isolab[el.dataset.isoFilter] = el.value;
+      if (el.dataset.isoFilter === 'area') S.isolab.assunto = '';
+      render();
+      return;
+    }
+    if (el.dataset.isoCheck) {
+      S.isolab[el.dataset.isoCheck] = Boolean(el.checked);
+      render();
+      return;
+    }
+    if (el.dataset.isoField) {
+      if (el.dataset.isoField === 'passo') {
+        const I = window.MathLabIsoLab;
+        const c = I && S.isolab.selectedId ? I.cena(S.isolab.selectedId) : null;
+        const max = c ? (c.totalPassos || 1) : 1;
+        S.isolab.passo = Math.max(1, Math.min(max, Number(el.value) || 1));
+        if (c) { try { if (window.history && typeof window.history.replaceState === 'function') window.history.replaceState(null, '', '#isolab=' + encodeURIComponent(c.id) + '&passo=' + S.isolab.passo); } catch (_) {} }
+      } else {
+        S.isolab[el.dataset.isoField] = el.value;
+      }
+      render();
       return;
     }
     if (el.dataset.a === 'mrdtogglesec') {
@@ -16102,6 +16328,11 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     if (el.dataset.a === 'mrdsearch') {
       const pos = el.selectionStart; S.mrdQuery = el.value; render();
       const inp2 = $('#mrd-search'); if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }
+      return;
+    }
+    if (el.dataset.isoFilter === 'busca') {
+      const pos = el.selectionStart; S.isolab.busca = el.value; render();
+      const inp2 = $('#iso-busca'); if (inp2) { inp2.focus(); try { inp2.setSelectionRange(pos, pos); } catch (_) { /* ignora */ } }
       return;
     }
     if (el.dataset.pu) {
