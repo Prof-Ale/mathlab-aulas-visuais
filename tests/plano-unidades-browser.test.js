@@ -276,9 +276,9 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
 
     // Caso negativo: adulteracao direta do snapshot no estado persistido bloqueia
     await page.evaluate(() => {
-      const lib = window.__mathlab.lib();
+      const lib = JSON.parse(localStorage.getItem('mathlab.lib.v2') || '{}');
       lib.plans[0].snapshotAprovado.ano = 9;
-      localStorage.setItem('mathlab.v1', JSON.stringify(lib));
+      localStorage.setItem('mathlab.lib.v2', JSON.stringify(lib));
     });
     await page.reload({ waitUntil: 'networkidle' });
     await page.click('#grp-criar');
