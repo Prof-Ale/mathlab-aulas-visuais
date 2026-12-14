@@ -490,35 +490,60 @@
     const svc = mrdSvc();
     if (!svc) return '';
     const st = svc.getStatus();
+    const ui = svc.getUiState ? svc.getUiState() : null;
     const refs = svc.getSelectedReferences();
     if (!st.disponivel) {
-      return '<div class="find info" style="margin:8px 0"><b>Biblioteca MRD:</b> nenhuma exportação importada neste navegador. O módulo continua funcionando normalmente sem ela. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Abrir Biblioteca MRD</button></div>';
+      return '<div class="find info" style="margin:8px 0"><b>Biblioteca MRD:</b> nenhuma biblioteca conectada neste navegador. O módulo continua funcionando normalmente sem ela. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Conectar Biblioteca MRD</button></div>';
     }
-    return '<div class="find ok" style="margin:8px 0"><b>Biblioteca MRD compartilhada ativa</b> (' + esc(origemLabel || 'serviço global') + '): ' + st.worksCount + ' obra(s), ' + refs.length + ' referência(s) selecionada(s) · versão ' + esc(st.version || 'não informada') + '. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Gerenciar seleções</button></div>';
+    const cls = ui && (ui.state === 'desatualizada' || ui.state === 'atualizacao_disponivel') ? 'warn' : 'ok';
+    const extra = ui && ui.state === 'atualizacao_disponivel' ? ' · atualização disponível' : (ui && ui.state === 'desatualizada' ? ' · atualização recomendada' : '');
+    return '<div class="find ' + cls + '" style="margin:8px 0"><b>Biblioteca MRD compartilhada ativa</b> (' + esc(origemLabel || 'serviço global') + '): ' + st.worksCount + ' obra(s), ' + st.sectionsCount + ' seção(ões), ' + refs.length + ' referência(s) selecionada(s) · versão ' + esc(st.version || 'não informada') + esc(extra) + '. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Gerenciar biblioteca</button></div>';
   }
 
   function vMrd() {
     const svc = mrdSvc();
     if (!svc) return '<section class="card" role="alert"><h2>Biblioteca MRD indisponível</h2><p>O módulo central da MRD não foi carregado.</p></section>';
     const st = svc.getStatus();
+    const ui = svc.getUiState ? svc.getUiState() : { state: st.disponivel ? 'disponivel' : 'nao_configurada', title: st.disponivel ? 'Biblioteca disponível' : 'Biblioteca não configurada', message: '', supportsPicker: false, canUseOffline: st.disponivel, linkedFile: null };
     const cat = svc.getCatalog();
     const works = svc.listWorks({ busca: S.mrdQuery, volume: S.mrdVol });
     const sels = svc.getSelections();
     const selSet = new Set(sels.map((s) => s.workId + '::' + (s.sectionTitle || '')));
     const volumesInfo = cat && window.MathLabMRD ? window.MathLabMRD.detectarVolumes6Ano(cat.obras, svc.getVolumeConfirmations ? svc.getVolumeConfirmations() : {}) : null;
 
-    let h = '<section class="card"><h2>Biblioteca MRD (serviço global)</h2>' +
-      '<p class="muted">Importe uma única vez a exportação privada no contrato <code>mathlab.biblioteca-export/1</code>. Os metadados ficam armazenados localmente neste navegador (' + esc(st.storageMode) + ') e ficam disponíveis para Motion Lab, Planejar Bimestre, Plano por Unidades, Criar e Apresentação.</p>' +
-      '<div class="btns"><label class="b gold" for="mrd-global-file">Importar exportação MRD (.json)</label><input id="mrd-global-file" type="file" accept=".json,application/json" data-a="mrdfile" hidden>' +
-      (st.disponivel ? '<button class="b ghost" type="button" data-a="mrdverify">Verificar integridade</button><button class="b ghost" type="button" data-a="mrdclearSel"' + (sels.length ? '' : ' disabled') + '>Limpar seleções (' + sels.length + ')</button><button class="b ghost" type="button" data-a="mrdclear">Limpar biblioteca local</button>' : '') +
+    const stateClass = (ui.state === 'arquivo_invalido' || ui.state === 'versao_incompativel' || ui.state === 'falha_conexao')
+      ? 'bad'
+      : (ui.state === 'desatualizada' || ui.state === 'atualizacao_disponivel')
+        ? 'warn'
+        : (ui.state === 'disponivel' || ui.state === 'importacao_concluida')
+          ? 'ok'
+          : 'info';
+
+    let h = '<section class="card"><h2>Biblioteca MRD (painel unificado)</h2>' +
+      '<p class="muted">Conecte sua Biblioteca MRD uma única vez. Os metadados ficam salvos para uso offline neste navegador (' + esc(st.storageMode) + ') e disponíveis para Planejar Bimestre, Plano por Unidades, Motion Lab, Criar e Apresentação.</p>' +
+      '<div id="mrd-unified-state" class="find ' + stateClass + '" data-mrd-state="' + esc(ui.state) + '" role="status" style="margin:10px 0">' +
+        '<b>' + esc(ui.title) + ':</b> ' + esc(ui.message) +
+        (ui.linkedFile && ui.linkedFile.fileName ? '<div class="muted" style="margin-top:4px">Arquivo conectado: <code>' + esc(ui.linkedFile.fileName) + '</code> · permissão: ' + esc(ui.linkedFile.permissionState || 'desconhecida') + '</div>' : '') +
       '</div>' +
-      (st.persistenceError ? '<div class="find bad" role="alert"><b>Erro de persistência:</b> ' + esc(st.persistenceError) + '</div>' : '') +
-      (st.lastError && st.lastError !== st.persistenceError ? '<div class="find warn" role="status">' + esc(st.lastError) + '</div>' : '') +
+      '<div class="btns">' +
+        (ui.supportsPicker
+          ? '<button class="b gold" type="button" data-a="mrdconnect">' + esc(st.disponivel ? 'Conectar outro arquivo MRD' : 'Conectar Biblioteca MRD') + '</button>' +
+            '<label class="b ghost" for="mrd-global-file">Seleção manual (.json)</label>'
+          : '<label class="b gold" for="mrd-global-file">' + esc(st.disponivel ? 'Atualizar arquivo MRD (.json)' : 'Selecionar arquivo da Biblioteca MRD') + '</label>') +
+        '<input id="mrd-global-file" type="file" accept=".json,application/json" data-a="mrdfile" hidden>' +
+        (ui.linkedFile && ui.linkedFile.hasHandle ? '<button class="b ' + (ui.state === 'atualizacao_disponivel' ? 'gold' : 'ghost') + '" type="button" data-a="mrdsynchandle">' + esc(ui.state === 'atualizacao_disponivel' ? 'Atualizar biblioteca agora' : 'Reabrir arquivo conectado') + '</button>' : '') +
+        (st.disponivel ? '<button class="b ghost" type="button" data-a="mrdverify">Verificar integridade</button><button class="b ghost" type="button" data-a="mrdclearSel"' + (sels.length ? '' : ' disabled') + '>Limpar seleções (' + sels.length + ')</button><button class="b ghost" type="button" data-a="mrdclear">Limpar biblioteca local</button>' : '') +
+      '</div>' +
+      '<details style="margin-top:8px"><summary>Onde encontrar o arquivo da Biblioteca MRD?</summary>' +
+        '<p class="muted" style="margin-top:6px">Na pasta da sua biblioteca MRD (<code>MathLab-Biblioteca-Referencias</code>), execute a exportação autorizada e selecione o arquivo <code>mathlab-biblioteca-export.json</code> dentro de <code>exports/aulas-visuais/</code>. Após a primeira conexão, o MathLab lembra a biblioteca localmente para uso offline.</p>' +
+      '</details>' +
+      (st.persistenceError ? '<div class="find bad" role="alert" style="margin-top:8px"><b>Erro de persistência:</b> ' + esc(st.persistenceError) + '</div>' : '') +
+      (st.lastError && st.lastError !== st.persistenceError && ui.state !== 'arquivo_invalido' && ui.state !== 'versao_incompativel' && ui.state !== 'falha_conexao' ? '<div class="find warn" role="status" style="margin-top:8px">' + esc(st.lastError) + '</div>' : '') +
       (st.disponivel
-        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Gerado em: ' + esc(st.geradoEm || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
+        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Sincronizado em: ' + esc(st.geradoEm || st.importedAt || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
           '<p class="muted" style="margin-top:6px">Hash de integridade (' + esc(st.hashAlgorithm || 'desconhecido') + (st.isCryptographicHash ? '' : ' - sem garantia criptográfica') + '): <code>' + esc(st.hash || 'não calculado') + '</code></p>' +
           (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
-        : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD importada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
+        : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD conectada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
       '</section>';
 
     if (!st.disponivel) return h;
@@ -2890,6 +2915,33 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       rd.readAsText(f);
     },
     limparportcfg: () => { S.portCfg = null; S.portPerfil = 'escolar'; savePort(); render(); },
+    mrdconnect: async () => {
+      const svc = mrdSvc();
+      if (!svc || !svc.connectWithPicker) return;
+      const res = await svc.connectWithPicker();
+      if (res && res.cancelled) return;
+      if (!res || !res.ok) {
+        render();
+        toast((res && res.error) || 'Não foi possível conectar o arquivo da Biblioteca MRD.', true);
+        return;
+      }
+      S.motion.mrdWork = ''; S.motion.mrdSection = '';
+      saveMotionState(); render();
+      toast('Biblioteca MRD conectada: ' + res.status.worksCount + ' obra(s) e ' + res.status.sectionsCount + ' seção(ões).', false);
+    },
+    mrdsynchandle: async () => {
+      const svc = mrdSvc();
+      if (!svc || !svc.reopenFromSavedHandle) return;
+      const res = await svc.reopenFromSavedHandle({ requestPermission: true });
+      if (!res || !res.ok) {
+        render();
+        toast((res && res.error) || 'Falha ao reabrir o arquivo conectado da Biblioteca MRD.', true);
+        return;
+      }
+      S.motion.mrdWork = ''; S.motion.mrdSection = '';
+      saveMotionState(); render();
+      toast('Biblioteca MRD atualizada: ' + res.status.worksCount + ' obra(s) e ' + res.status.sectionsCount + ' seção(ões).', false);
+    },
     mrdverify: async () => {
       const svc = mrdSvc();
       if (!svc) return;
@@ -3045,13 +3097,13 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       const file = el.files[0];
       if (file.size > 5 * 1024 * 1024) { toast('Arquivo MRD acima do limite de 5 MB.', true); el.value = ''; return; }
       try {
-        const data = JSON.parse(await file.text());
         const svc = mrdSvc();
         if (!svc) throw new Error('Serviço MRD indisponível.');
-        const res = await svc.importExport(data);
+        const text = await file.text();
+        const res = svc.importFromText ? await svc.importFromText(text) : await svc.importExport(JSON.parse(text));
         if (!res.ok) { render(); throw new Error(res.error); }
         S.motion.mrdWork = ''; S.motion.mrdSection = ''; saveMotionState(); render();
-        toast('Exportação MRD importada: ' + res.status.worksCount + ' obras. Somente metadados autorizados foram aceitos.', false);
+        toast('Biblioteca MRD importada: ' + res.status.worksCount + ' obra(s) e ' + res.status.sectionsCount + ' seção(ões).', false);
       } catch (err) { render(); toast('Exportação MRD rejeitada: ' + err.message, true); }
       el.value = ''; return;
     }
