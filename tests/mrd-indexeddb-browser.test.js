@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 
 let chromium = null;
 try {
@@ -43,6 +44,14 @@ function serve() {
   });
 }
 
+/* Espera deterministica por condicao observavel no navegador (sem sleep):
+   textos como "Erro de persistencia:" e "Versao: idb-tx-v1" ja estao na tela
+   antes da operacao assincrona terminar, entao waitForSelector com eles
+   retorna cedo demais e a leitura seguinte corre com o evento onabort. */
+async function esperarCondicao(page, fn, arg) {
+  await page.waitForFunction(fn, arg, { timeout: 30000 });
+}
+
 function syntheticExport(version) {
   return {
     schema: 'mathlab.biblioteca-export/1',
@@ -76,8 +85,8 @@ test('Ressalva 4: IndexedDB real em navegador (falha de abertura, transacao, cot
 }, async () => {
   const { server, origin } = await serve();
   let browser;
-  const tmpFile1 = path.join(root, 'tests', '.tmp-idb-v1.json');
-  const tmpFile2 = path.join(root, 'tests', '.tmp-idb-v2.json');
+  const tmpFile1 = path.join(os.tmpdir(), 'mathlab-idb-v1-' + process.pid + '.json');
+  const tmpFile2 = path.join(os.tmpdir(), 'mathlab-idb-v2-' + process.pid + '.json');
   try {
     fs.writeFileSync(tmpFile1, JSON.stringify(syntheticExport('idb-v1')), 'utf8');
     fs.writeFileSync(tmpFile2, JSON.stringify(syntheticExport('idb-v2')), 'utf8');
@@ -114,15 +123,19 @@ test('Ressalva 4: IndexedDB real em navegador (falha de abertura, transacao, cot
     // 2. Falha de transacao no IndexedDB real: rollback de selecao e confirmacao de volume sem sucesso falso
     await page.evaluate(() => {
       window.__origIdbPut = IDBObjectStore.prototype.put;
+      window.__idbPutCalls = 0;
       IDBObjectStore.prototype.put = function () {
+        window.__idbPutCalls += 1;
         throw new DOMException('TransactionInactiveError', 'TransactionInactiveError');
       };
     });
     await page.click('button[data-a="mrdselwork"][data-id="MRD-IDB-2099-0001"]');
+    await esperarCondicao(page, () => window.__idbPutCalls >= 1);
     await page.waitForSelector('text=Erro de persistência:');
     await page.waitForSelector('text=Seleções ativas: 0');
 
     await page.selectOption('select[data-a="mrdconfirmvol"][data-id="MRD-IDB-2099-0001"]', 'Volume 4');
+    await esperarCondicao(page, () => window.__idbPutCalls >= 2 && Object.keys(window.MathLabMRD.service.getVolumeConfirmations()).length === 0);
     await page.waitForSelector('text=Erro de persistência:');
     const confAposFalha = await page.evaluate(() => window.MathLabMRD.service.getVolumeConfirmations());
     assert.deepEqual(confAposFalha, {});
@@ -130,10 +143,12 @@ test('Ressalva 4: IndexedDB real em navegador (falha de abertura, transacao, cot
     // 3. Erro de cota no IndexedDB real preserva catalogo anterior (idb-v1)
     await page.evaluate(() => {
       IDBObjectStore.prototype.put = function () {
+        window.__idbPutCalls += 1;
         throw new DOMException('QuotaExceededError', 'QuotaExceededError');
       };
     });
     await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await esperarCondicao(page, () => window.__idbPutCalls >= 3);
     await page.waitForSelector('text=Erro de persistência:');
     await page.waitForSelector('text=Versão: idb-v1');
 
@@ -211,8 +226,8 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
 }, async () => {
   const { server, origin } = await serve();
   let browser;
-  const tmpFile1 = path.join(root, 'tests', '.tmp-idb-tx1.json');
-  const tmpFile2 = path.join(root, 'tests', '.tmp-idb-tx2.json');
+  const tmpFile1 = path.join(os.tmpdir(), 'mathlab-idb-tx1-' + process.pid + '.json');
+  const tmpFile2 = path.join(os.tmpdir(), 'mathlab-idb-tx2-' + process.pid + '.json');
   try {
     fs.writeFileSync(tmpFile1, JSON.stringify(syntheticExport('idb-tx-v1')), 'utf8');
     fs.writeFileSync(tmpFile2, JSON.stringify(syntheticExport('idb-tx-v2')), 'utf8');
@@ -280,15 +295,18 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
 
     // Tenta alterar selecao, confirmacao de volume e importar nova versao durante abortamento real
     await page.click('button[data-a="mrdselwork"][data-id="MRD-IDB-2099-0001"]');
+    await esperarCondicao(page, () => window.__idbTxEvents.aborts >= 1 && window.__idbTxEvents.errors >= 1);
     await page.waitForSelector('text=Erro de persistência:');
     await page.waitForSelector('text=Seleções ativas: 1');
 
     await page.selectOption('select[data-a="mrdconfirmvol"][data-id="MRD-IDB-2099-0001"]', 'Volume 1');
+    await esperarCondicao(page, () => window.__idbTxEvents.aborts >= 2 && window.__idbTxEvents.errors >= 2 && window.MathLabMRD.service.getVolumeConfirmations()['MRD-IDB-2099-0001'] === 'Volume 4');
     await page.waitForSelector('text=Erro de persistência:');
     const confRolledBack = await page.evaluate(() => window.MathLabMRD.service.getVolumeConfirmations());
     assert.equal(confRolledBack['MRD-IDB-2099-0001'], 'Volume 4');
 
     await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await esperarCondicao(page, () => window.__idbTxEvents.aborts >= 3 && window.__idbTxEvents.errors >= 3);
     await page.waitForSelector('text=Versão: idb-tx-v1');
 
     const txEvents = await page.evaluate(() => window.__idbTxEvents);
@@ -313,6 +331,7 @@ test('Ponto 2: transacao real readwrite no IndexedDB com abortamento (onabort/on
       };
     });
     await page.setInputFiles('#mrd-global-file', tmpFile2);
+    await esperarCondicao(page, () => window.__idbAsyncOpEvents.reqErrors >= 1 && window.__idbAsyncOpEvents.txCompletes >= 1);
     await page.waitForSelector('text=Erro de persistência:');
     await page.waitForSelector('text=Versão: idb-tx-v1');
     const asyncEv = await page.evaluate(() => window.__idbAsyncOpEvents);
