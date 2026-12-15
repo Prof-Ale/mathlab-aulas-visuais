@@ -10626,9 +10626,10 @@ function montarFlipbook(d, cfg, opts = {}) {
   function motivosPendenciaDocente(cor) {
     const motivos = [];
     const cls = normalizarClassificacao(cor && cor.classificacao);
-    if (cls === CLASSIFICACAO_DOCUMENTAL && !(cor && cor.validacaoDocenteRegistrada === true)) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
-    else if (cls === 'parcialmente_sustentada') motivos.push('evidência parcial/lexical; validação pedagógica pendente');
-    else motivos.push('classificação ' + cls + '; sem confirmação docente');
+    const validada = Boolean(validacaoDocenteCompleta(cor, cor && cor.codigoObjetivo));
+    if (cls === CLASSIFICACAO_DOCUMENTAL && !validada) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
+    else if (cls === 'parcialmente_sustentada' && !validada) motivos.push('evidência parcial/lexical; validação pedagógica pendente');
+    else if (!validada) motivos.push('classificação ' + cls + '; sem confirmação docente');
     if (cor && cor.conflitoBncc) motivos.push('conflito entre códigos BNCC declarados e objetivo');
     if (cor && cor.divergenciaSequencia) motivos.push('divergência de sequência/bimestre: antecipar ou retomar é decisão docente');
     const origem = cor && cor.bimestreOrigemNormalizada;
@@ -10639,17 +10640,94 @@ function montarFlipbook(d, cfg, opts = {}) {
     return motivos;
   }
 
-  /* Política de supressão da busca em outros volumes (revisão PR #105):
+  /* Política de supressão da busca em outros volumes (revisão PR #105/#106):
      correspondência documental — inclusive via alias legado
      confirmada_por_evidencia — NUNCA suprime a busca por alternativas.
-     Só validação docente explicitamente registrada
-     (validacaoDocenteRegistrada === true, default pendente/false) suprime. */
-  function objetivosComValidacaoDocente(cruzamento) {
+     Validação docente é decisão humana sobre UMA referência identificada
+     sem ambiguidade (objetivo + obra + volume + seção): suprime apenas a
+     busca daquela referência exata, nunca a do objetivo inteiro nem a de
+     outras referências (mesma obra/seção em outro volume continua pendente
+     e buscável). Ausência de volume nunca é correspondência genérica. */
+  const PLACEHOLDERS_IDENTIDADE = new Set(['Não informado', 'Obra completa (sem seção específica)', 'Nenhuma seção correspondente encontrada', 'Biblioteca MRD não selecionada']);
+  function campoIdentidade(v) {
+    if (v == null) return null;
+    const t = String(v).trim();
+    return t && !PLACEHOLDERS_IDENTIDADE.has(t) ? t : null;
+  }
+  function identidadeReferencia(v) {
+    if (!v || typeof v !== 'object') return null;
+    const id = {
+      codigoObjetivo: campoIdentidade(v.codigoObjetivo || v.objetivoId),
+      obra: campoIdentidade(v.obra),
+      volume: campoIdentidade(v.volume),
+      secao: campoIdentidade(v.secao)
+    };
+    return id.codigoObjetivo && id.obra && id.volume && id.secao ? id : null;
+  }
+  function chaveIdentidadeReferencia(v) {
+    const id = identidadeReferencia(v);
+    return id ? JSON.stringify([id.codigoObjetivo, id.obra, id.volume, id.secao]) : null;
+  }
+  /* Referências (não objetivos) com validação docente registrada no cruzamento. */
+  function referenciasComValidacaoDocente(cruzamento) {
     const porObjetivo = cruzamento && Array.isArray(cruzamento.porObjetivo) ? cruzamento.porObjetivo : [];
-    return porObjetivo
-      .filter((po) => (po.correspondencias || []).some((c) => c.validacaoDocenteRegistrada === true))
-      .map((po) => po.objetivoId || po.codigoObjetivo)
-      .filter(Boolean);
+    const out = [];
+    porObjetivo.forEach((po) => (po.correspondencias || []).forEach((c) => {
+      const v = validacaoDocenteCompleta(c, po.codigoObjetivo || c.codigoObjetivo);
+      if (!v) return;
+      const id = identidadeReferencia(v);
+      out.push(Object.assign({}, id, { chave: chaveIdentidadeReferencia(id) }));
+    }));
+    return out;
+  }
+
+  /* Registro de validação docente (evolução pós-PR #105): decisão humana
+     explícita, com quem/quando/justificativa obrigatória e identificação
+     inequívoca da referência. Nunca presumida da classificação documental
+     nem do alias legado; registros legados incompletos (sem volume, obra
+     ou seção) não são promovidos a validação válida. Funções puras: a
+     persistência (localStorage) vive na interface. */
+  function normalizarValidacoesDocentes(lista) {
+    return (Array.isArray(lista) ? lista : [])
+      .map((v) => {
+        const id = identidadeReferencia(v);
+        if (!id) return null;
+        return Object.assign({}, id, {
+          validadoPor: String(v.validadoPor || '').trim(),
+          validadoEm: v.validadoEm || null,
+          justificativa: String(v.justificativa || '').trim()
+        });
+      })
+      .filter((v) => v && v.validadoPor && v.justificativa);
+  }
+  function mesmaValidacao(a, b) {
+    const ca = chaveIdentidadeReferencia(a);
+    return Boolean(ca) && ca === chaveIdentidadeReferencia(b);
+  }
+  /* Validação completa numa correspondência: flag sozinha não basta.
+     Cruzamentos/snapshots legados podem trazer validacaoDocenteRegistrada
+     sem quem/justificativa ou com identidade divergente — isso NÃO é
+     validação, não suprime busca e não vai à IA como decisão humana. */
+  function validacaoDocenteCompleta(cor, codigoObjetivo) {
+    if (!cor || cor.validacaoDocenteRegistrada !== true) return null;
+    const id = identidadeReferencia({ codigoObjetivo: codigoObjetivo || cor.codigoObjetivo, obra: cor.obra, volume: cor.volume, secao: cor.secao });
+    const v = cor.validacaoDocente;
+    if (!id || !v || typeof v !== 'object') return null;
+    const idV = identidadeReferencia(v);
+    if (!idV || !mesmaValidacao(id, idV)) return null;
+    const norm = normalizarValidacoesDocentes([v])[0];
+    return norm || null;
+  }
+  function registrarValidacaoDocente(lista, registro) {
+    const reg = normalizarValidacoesDocentes([registro])[0];
+    if (!reg) return { ok: false, error: 'Validação docente exige identificação completa da referência (objetivo, obra, volume e seção), nome do professor e justificativa.' };
+    const atual = normalizarValidacoesDocentes(lista).filter((v) => !mesmaValidacao(v, reg));
+    return { ok: true, validacoes: atual.concat([Object.assign({}, reg, { validadoEm: reg.validadoEm || new Date().toISOString() })]) };
+  }
+  function revogarValidacaoDocente(lista, alvo) {
+    /* Revogação só atinge a referência exata; alvo incompleto não revoga nada. */
+    if (!identidadeReferencia(alvo)) return normalizarValidacoesDocentes(lista);
+    return normalizarValidacoesDocentes(lista).filter((v) => !mesmaValidacao(v, alvo));
   }
 
   function formatarPaginasRef(pages) {
@@ -10720,13 +10798,15 @@ function montarFlipbook(d, cfg, opts = {}) {
     });
     const bimSolicitado = o.bimestre != null && o.bimestre !== '' ? Number(o.bimestre) : null;
     /* Validação docente só existe se explicitamente registrada em
-       opts.validacoesDocentes: [{ codigoObjetivo, obra?, secao? }].
-       Ausência = pendente (false); nunca presumida da classificação. */
-    const validacoesDocentes = Array.isArray(o.validacoesDocentes) ? o.validacoesDocentes : [];
-    const temValidacaoDocente = (objId, ref) => validacoesDocentes.some((v) => v
-      && (v.codigoObjetivo || v.objetivoId) === objId
-      && (v.obra == null || v.obra === (ref.title || null))
-      && (v.secao == null || v.secao === (ref.sectionTitle || null)));
+       opts.validacoesDocentes com identidade completa
+       { codigoObjetivo, obra, volume, secao }. Ausência = pendente (false);
+       nunca presumida da classificação nem casada genericamente. */
+    const validacoesDocentes = normalizarValidacoesDocentes(o.validacoesDocentes);
+    const validacaoDocenteDe = (objId, ref) => {
+      const chave = chaveIdentidadeReferencia({ codigoObjetivo: objId, obra: ref.title, volume: ref.volume, secao: ref.sectionTitle });
+      return chave ? (validacoesDocentes.find((v) => mesmaValidacao(v, { codigoObjetivo: objId, obra: ref.title, volume: ref.volume, secao: ref.sectionTitle })) || null) : null;
+    };
+    const temValidacaoDocente = (objId, ref) => Boolean(validacaoDocenteDe(objId, ref));
     const metadadosAusentes = [];
     const metadadosAusentesDetalhes = [];
     const seenAusentes = new Set();
@@ -10809,7 +10889,9 @@ function montarFlipbook(d, cfg, opts = {}) {
           bimestreOrigemNormalizada: normalizarBimestreOrigem(ref),
           bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(ref)],
           classificacao, classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[classificacao],
+          identidadeReferencia: identidadeReferencia({ codigoObjetivo: obj.id, obra: ref.title, volume: ref.volume, secao: ref.sectionTitle }),
           validacaoDocenteRegistrada: temValidacaoDocente(obj.id, ref),
+          validacaoDocente: validacaoDocenteDe(obj.id, ref),
           validacaoPedagogicaPendente: !temValidacaoDocente(obj.id, ref),
           conflitoMetadados: Boolean(ref.conflitoMetadadosDuplicata),
           conflitoMetadadosId: ref.conflitoMetadadosId || null,
@@ -10889,22 +10971,31 @@ function montarFlipbook(d, cfg, opts = {}) {
 
   /* Onde um objetivo do bimestre aparece nos outros volumes. Serve para o caso do Guia colocar um conteúdo
      num bimestre e o livro da SEDUC trazer em outro volume (ex.: porcentagem no Volume 3). Só lista
-     evidência forte (habilidade BNCC declarada em comum) fora do bimestre solicitado, e só para objetivos
-     que não têm validação docente explicitamente registrada dentro do bimestre.
+     evidência forte (habilidade BNCC declarada em comum) fora do bimestre solicitado.
+     Supressão é por referência exata validada pelo docente
+     (objetivo+obra+volume+seção): validar uma referência não valida o
+     objetivo nem suprime achados de outras referências/volumes.
      Correspondência documental (ou alias legado) não suprime esta busca.
      Informa, não decide. */
-  function localizarEmOutroVolume(objs, refsVolumes, bimestre, validadasDocenteNoBimestre) {
+  function localizarEmOutroVolume(objs, refsVolumes, bimestre, referenciasValidadas) {
     const bim = Number(bimestre);
     const refs = (Array.isArray(refsVolumes) ? refsVolumes : []).filter((r) => r && r.bimestreDeclarado != null && Number(r.bimestreDeclarado) !== bim);
-    const jaOk = new Set(Array.isArray(validadasDocenteNoBimestre) ? validadasDocenteNoBimestre : []);
+    /* Aceita objetos de identidade ou chaves JSON de identidade completa.
+       Códigos de objetivo soltos (formato antigo) são ignorados: não
+       identificam referência alguma e não podem suprimir busca. */
+    const validadas = new Set((Array.isArray(referenciasValidadas) ? referenciasValidadas : [])
+      .map((v) => (typeof v === 'string' ? chaveIdentidadeReferencia((() => { try { const a = JSON.parse(v); return Array.isArray(a) && a.length === 4 ? { codigoObjetivo: a[0], obra: a[1], volume: a[2], secao: a[3] } : null; } catch (_) { return null; } })()) : chaveIdentidadeReferencia(v)))
+      .filter(Boolean));
     const out = [];
     (Array.isArray(objs) ? objs : []).forEach((o) => {
-      if (jaOk.has(o.id)) return;
       const cod = Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [];
       const achados = [];
       refs.forEach((r) => {
         const comum = cod.filter((c) => (r.declaredSkills || []).includes(c));
-        if (comum.length && r.sectionTitle) achados.push({ volume: r.volume, bimestre: Number(r.bimestreDeclarado), obra: r.title, secao: r.sectionTitle, paginas: formatarPaginasRef(r.pages), habilidades: comum });
+        if (!comum.length || !r.sectionTitle) return;
+        const chave = chaveIdentidadeReferencia({ codigoObjetivo: o.id, obra: r.title, volume: r.volume, secao: r.sectionTitle });
+        if (chave && validadas.has(chave)) return; /* só esta referência exata sai da busca */
+        achados.push({ volume: r.volume, bimestre: Number(r.bimestreDeclarado), obra: r.title, secao: r.sectionTitle, paginas: formatarPaginasRef(r.pages), habilidades: comum });
       });
       if (achados.length) out.push({ codigoObjetivo: o.id, descricao: o.descricao, bimestreSolicitado: bim, achados });
     });
@@ -10933,7 +11024,11 @@ function montarFlipbook(d, cfg, opts = {}) {
                a decisão com o professor mesmo com código declarado em comum.
                Snapshots antigos sem flags: inferir bimestre ausente do campo. */
             const bimAusenteLegado = cor.bimestreDeclarado == null || cor.bimestreDeclarado === 'Não informado';
+            const validacaoCompleta = validacaoDocenteCompleta(cor, oid);
             const corNorm = Object.assign({}, cor, {
+              codigoObjetivo: oid,
+              validacaoDocenteRegistrada: Boolean(validacaoCompleta),
+              validacaoDocente: validacaoCompleta,
               classificacao: cls,
               sequenciaNaoVerificavel: Boolean(cor.sequenciaNaoVerificavel || (temObraReal && bimAusenteLegado && !cor.bimestreOrigemNormalizada)),
               bimestreOrigemNormalizada: cor.bimestreOrigemNormalizada || (temObraReal ? (bimAusenteLegado ? 'nao_verificavel' : 'origem_nao_registrada') : null)
@@ -10952,8 +11047,9 @@ function montarFlipbook(d, cfg, opts = {}) {
               classificacaoEpistemologica: cls,
               classificacaoLegada: clsBruta !== cls ? clsBruta : null,
               classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[cls] || cls,
-              validacaoDocenteRegistrada: cor.validacaoDocenteRegistrada === true,
-              validacaoPedagogicaPendente: cor.validacaoDocenteRegistrada !== true,
+              validacaoDocenteRegistrada: Boolean(validacaoCompleta),
+              validacaoDocente: validacaoCompleta,
+              validacaoPedagogicaPendente: !validacaoCompleta,
               conflitoBncc: Boolean(cor.conflitoBncc),
               divergenciaSequencia: Boolean(cor.divergenciaSequencia),
               sequenciaNaoVerificavel: corNorm.sequenciaNaoVerificavel,
@@ -11057,6 +11153,7 @@ function montarFlipbook(d, cfg, opts = {}) {
         correspondenciasParciaisOuInconclusivas: (cruz.porObjetivo || []).flatMap((po) => (po.correspondencias || [])
           .filter((c) => normalizarClassificacao(c.classificacao) !== CLASSIFICACAO_DOCUMENTAL || c.conflitoBncc || c.divergenciaSequencia || c.sequenciaNaoVerificavel)
           .map((c) => ({ codigoObjetivo: po.codigoObjetivo, obra: c.obra, secao: c.secao, classificacao: normalizarClassificacao(c.classificacao), conflitoBncc: Boolean(c.conflitoBncc), divergenciaSequencia: Boolean(c.divergenciaSequencia), sequenciaNaoVerificavel: Boolean(c.sequenciaNaoVerificavel), bimestreDeclarado: c.bimestreDeclarado || null, bimestreOrigem: c.bimestreOrigemNormalizada || null, pendenciaConfirmacaoDocente: true, motivosPendenciaDocente: c.motivosPendenciaDocente || motivosPendenciaDocente(c) }))),
+        validacoesDocentesRegistradas: (cruz.porObjetivo || []).flatMap((po) => (po.correspondencias || []).map((c) => ({ c, v: validacaoDocenteCompleta(c, po.codigoObjetivo) })).filter((x) => x.v).map(({ c, v }) => ({ codigoObjetivo: po.codigoObjetivo, obra: c.obra, volume: c.volume, secao: c.secao, escopo: 'somente esta referência exata (objetivo+obra+volume+seção); decisão humana, não ampliar para outras referências nem para o objetivo inteiro', validadoPor: v.validadoPor, validadoEm: v.validadoEm, justificativa: v.justificativa }))),
         conflitosMetadadosDuplicadas: cruz.conflitosMetadadosDuplicadas || [],
         referenciasDuplicadas: cruz.referenciasDuplicadas || []
       };
@@ -11297,6 +11394,11 @@ function montarFlipbook(d, cfg, opts = {}) {
         }))
       : [];
     const fontes = normalizarFontes(c.fontes).map((f) => ({ id: f.id, tipo: f.tipo, nome: f.nome }));
+    /* Registrar/revogar validação muda o contexto aprovado: sem isto,
+       snapshot editorial continuaria válido após revogação. */
+    const validacoes = normalizarValidacoesDocentes(c.validacoesDocentes)
+      .map((v) => ({ chave: chaveIdentidadeReferencia(v), validadoPor: v.validadoPor, validadoEm: v.validadoEm, justificativa: v.justificativa }))
+      .sort((a, b) => a.chave.localeCompare(b.chave));
     return {
       ano: c.ano != null ? Number(c.ano) : null,
       bimestre: c.bimestre != null ? Number(c.bimestre) : null,
@@ -11306,6 +11408,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       mrdHash: c.mrdHash || null,
       mrdHashAlgorithm: c.mrdHashAlgorithm || null,
       mrdReferencias: refs,
+      validacoesDocentes: validacoes,
       fontes,
       configuracoes: {
         minutosPorAula: c.minutosPorAula != null ? Number(c.minutosPorAula) : null,
@@ -11614,7 +11717,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, objetivosComValidacaoDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, referenciasComValidacaoDocente, validacaoDocenteCompleta, identidadeReferencia, chaveIdentidadeReferencia, mesmaValidacao, normalizarValidacoesDocentes, registrarValidacaoDocente, revogarValidacaoDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });
 
 </script>
@@ -14871,7 +14974,7 @@ ${escopoNota}
   function bimLoad() {
     if (S.bim) return S.bim;
     let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
-    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null }, d || {}, { res: null });
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null, validacoesDocentes: [] }, d || {}, { res: null });
     return S.bim;
   }
   function bimPersist() {
@@ -14880,7 +14983,7 @@ ${escopoNota}
       localStorage.setItem('mathlab.bim', JSON.stringify({
         ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min,
         fontes: b.fontes, resp: b.resp, aprovPor: b.aprovPor || '', motivoRev: b.motivoRev || '',
-        editorial: b.editorial || null, fila: b.fila || null
+        editorial: b.editorial || null, fila: b.fila || null, validacoesDocentes: Array.isArray(b.validacoesDocentes) ? b.validacoesDocentes : []
       }));
     } catch (e) { /* ignora */ }
   }
@@ -14892,7 +14995,7 @@ ${escopoNota}
     const svc = mrdSvc();
     const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
-    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
+    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre), validacoesDocentes: b.validacoesDocentes || [] }) : null;
     const versaoCurricular = curr && curr.versaoCurricular;
     const contextoAtual = {
       ano: Number(b.ano),
@@ -14904,6 +15007,7 @@ ${escopoNota}
       mrdHashAlgorithm: st.hashAlgorithm || null,
       mrdIsCryptographic: Boolean(st.isCryptographicHash),
       mrdReferencias,
+      validacoesDocentes: b.validacoesDocentes || [],
       fontes,
       minutosPorAula: Number(b.min) || 50,
       maxAulas: b.maxAulas
@@ -14912,13 +15016,31 @@ ${escopoNota}
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        /* Documental (ou alias legado) não suprime a busca em outros volumes:
-           só validação docente explicitamente registrada suprime. */
-        const validadasIds = P.objetivosComValidacaoDocente ? P.objetivosComValidacaoDocente(cruzamentoMrd) : [];
-        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), validadasIds);
+        /* Documental (ou alias legado) não suprime a busca em outros volumes.
+           Validação docente suprime só a referência exata validada
+           (objetivo+obra+volume+seção), nunca o objetivo inteiro. */
+        const refsValidadas = P.referenciasComValidacaoDocente ? P.referenciasComValidacaoDocente(cruzamentoMrd) : [];
+        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), refsValidadas);
       }
     } catch (_) { foraDoBimestre = []; }
     return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
+  }
+  function validacaoDocenteHtml(c, b) {
+    if (!c.obra || c.classificacao === 'ausencia_de_referencia' || c.classificacao === 'inconclusivo') return '';
+    const idRef = c.identidadeReferencia || null;
+    if (!idRef) return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span><br><small class="muted">Identificação da referência incompleta (obra, volume ou seção ausente): não é possível registrar validação inequívoca desta referência.</small></div>';
+    const chave = [idRef.codigoObjetivo, idRef.obra, idRef.volume, idRef.secao].map(encodeURIComponent).join('|');
+    if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
+      return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
+        (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
+        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Revogar validação</button></div></div>';
+    }
+    const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Array.from(chave).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) >>> 0), 7).toString(36);
+    return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span>' +
+      '<label for="' + idJ + '">Justificativa da validação docente (' + esc(c.codigoObjetivo) + ')</label>' +
+      '<input id="' + idJ + '" data-val-just="' + chave + '" placeholder="Por que esta seção desenvolve o objetivo?">' +
+      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Registrar validação docente</button></div>' +
+      '<small class="muted">Usa o nome em “Professor responsável” (portão editorial). Sem registro, a busca em outros volumes continua.</small></div>';
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -14962,7 +15084,7 @@ ${escopoNota}
           '<td>' + esc((c.habilidadeRelacionada || []).join(', ') || 'Não declarada') + '</td>' +
           '<td><b>' + esc(c.obra) + '</b><br><span class="muted">' + esc(c.volume) + ' · ' + esc(c.secao) + '</span></td>' +
           '<td>' + esc(c.paginas) + '<br><span class="muted">' + esc(c.bimestreDeclarado) + '</span></td>' +
-          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small></td></tr>'
+          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small>' + validacaoDocenteHtml(c, b) + '</td></tr>'
         )).join('') +
         '</tbody></table>' +
         (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
@@ -16254,6 +16376,22 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimsel: (el) => { const b = bimLoad(); b[el.dataset.k] = el.value; if (el.dataset.k === 'ano' || el.dataset.k === 'bimestre') b.res = null; bimPersist(); render(); },
     bimaddfonte: () => { const b = bimLoad(); if (!b.fn.trim()) { toast('Dê um nome à fonte.', true); return; } b.fontes.push({ nome: b.fn.trim(), tipo: b.ft, sumario: b.fs }); b.fn = ''; b.fs = ''; b.res = null; bimPersist(); render(); },
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
+    bimregistrarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
+      const input = document.getElementById(el.dataset.just);
+      const r = P.registrarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao, validadoPor: b.aprovPor, justificativa: input ? input.value : '' });
+      if (!r.ok) { toast(r.error + ' Preencha “Professor responsável” no portão editorial e a justificativa.', true); return; }
+      b.validacoesDocentes = r.validacoes; bimPersist(); render();
+      toast('Validação docente registrada para ' + codigoObjetivo + '.', false);
+    },
+    bimrevogarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
+      b.validacoesDocentes = P.revogarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao });
+      bimPersist(); render();
+      toast('Validação docente revogada para ' + codigoObjetivo + '; volta a pendente.', false);
+    },
     bimcopy: async () => {
       const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
       const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, mrdReferencias: x.mrdReferencias, cruzamentoMrd: x.cruzamentoMrd, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
