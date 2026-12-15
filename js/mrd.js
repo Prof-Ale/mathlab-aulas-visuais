@@ -1210,36 +1210,40 @@
       };
     }
 
-    function extrairAnosEscolares(valor) {
-      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
+    function extrairAnosEscolares(valor, etapaContexto) {
+      const txt = String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
+      const contexto = String(etapaContexto || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
       const anos = new Set();
       let isRange = false;
       if (!txt.trim()) return { anos, isRange };
-      const isEmCtx = /\b(em|ensino medio|medio|serie|series)\b/.test(txt);
-      const mapAno = (n, forceEm) => {
+      const contextoEF = /ensino fundamental|\\bef\\b/.test(txt);
+      const contextoEM = /\\b(em|ensino medio|medio|serie|series)\\b/.test(txt) ||
+        /ensino medio|\\bmedio\\b/.test(contexto);
+      const forceEm = !contextoEF && contextoEM;
+      const mapAno = (n, usarContextoEM) => {
         const num = Number(n);
         if (!Number.isFinite(num)) return null;
         if (num >= 10 && num <= 12) return String(num);
-        if (forceEm && num >= 1 && num <= 3) return String(num + 9);
+        if (usarContextoEM && num >= 1 && num <= 3) return String(num + 9);
         if (num >= 1 && num <= 9) return String(num);
         return null;
       };
-      const reRange = /\b(1[0-2]|[1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
+      const reRange = /\\b(1[0-2]|[1-9])\\s*(?:o)?\\s*(?:ao|a|-|–)\\s*(1[0-2]|[1-9])\\s*(?:o)?(?:\\s*(?:ano|serie|series))?(?:\\s*(?:do\\s*)?(?:em|ensino medio))?\\b/g;
       let m;
       while ((m = reRange.exec(txt)) !== null) {
-        isRange = true;
-        const segEm = isEmCtx || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const segEm = forceEm || /\\b(em|ensino medio|serie|series)\\b/.test(m[0]);
         const ini = Number(mapAno(m[1], segEm));
         const fim = Number(mapAno(m[2], segEm));
         if (Number.isFinite(ini) && Number.isFinite(fim)) {
+          isRange = true;
           const lo = Math.min(ini, fim);
           const hi = Math.max(ini, fim);
           for (let n = lo; n <= hi; n++) anos.add(String(n));
         }
       }
-      const reNum = /\b(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
+      const reNum = /\\b(1[0-2]|[1-9])\\s*(?:o)?(?:\\s*(?:ano|serie|series))?(?:\\s*(?:do\\s*)?(?:em|ensino medio))?\\b/g;
       while ((m = reNum.exec(txt)) !== null) {
-        const segEm = isEmCtx || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const segEm = forceEm || /\\b(em|ensino medio|serie|series)\\b/.test(m[0]);
         const mapped = mapAno(m[1], segEm);
         if (mapped) anos.add(mapped);
       }
@@ -1250,8 +1254,8 @@
       const secoes = Array.isArray(obra && obra.secoes) ? obra.secoes : [];
       const alvo = String(anoAlvo || '').trim();
       const alvoInfo = extrairAnosEscolares(alvo);
-      const obraAnos = extrairAnosEscolares(obra && obra.anoEscolar);
-      const secInfos = secoes.map((s) => extrairAnosEscolares(s && s.anoEscolar));
+      const obraAnos = extrairAnosEscolares(obra && obra.anoEscolar, obra && obra.etapa);
+      const secInfos = secoes.map((s) => extrairAnosEscolares(s && s.anoEscolar, (s && s.etapa) || (obra && (obra.etapa || obra.anoEscolar))));
       const secAnosDistintos = new Set();
       let hasRange = obraAnos.isRange;
       for (const info of secInfos) {
