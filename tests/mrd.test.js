@@ -359,3 +359,40 @@ test('P2 Codex: normaliza 10/11/12 com 1a/2a/3a serie EM e expande intervalos in
   assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'apoio' }).map((x) => x.id), ['EF-6A9']);
   assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'cruzamento' }).map((x) => x.id), []);
 });
+
+
+test('P2 Codex: usa a etapa para diferenciar 1º ano do EF e 1º ano do EM', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-etapa-em', aviso: 'Sintético',
+    obras: [
+      {
+        id: 'EM-ANO-CONTEXTUAL', titulo: 'Matemática 1º ano', anoEscolar: '1º ano', etapa: 'Ensino Médio',
+        tipoMaterial: 'livro_didatico_estudante',
+        secoes: [
+          { titulo: 'Funções', anoEscolar: '1º ano' },
+          { titulo: 'Modelagem matemática', anoEscolar: null }
+        ],
+        limites: []
+      },
+      {
+        id: 'EF-ANO-CONTEXTUAL', titulo: 'Matemática 1º ano', anoEscolar: '1º ano', etapa: 'Ensino Fundamental',
+        tipoMaterial: 'livro_didatico_estudante',
+        secoes: [{ titulo: 'Números e operações', anoEscolar: '1º ano' }],
+        limites: []
+      }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  const ensinoMedio = svc.listWorks({ anoEscolar: '10', perfil: 'cruzamento' });
+  assert.deepEqual(ensinoMedio.map((x) => x.id), ['EM-ANO-CONTEXTUAL']);
+  assert.deepEqual(ensinoMedio[0]._elegibilidadeCruzamento.anosDetectados, ['10']);
+
+  const ensinoMedioPorExtenso = svc.listWorks({ anoEscolar: '1ª série EM', perfil: 'cruzamento' });
+  assert.deepEqual(ensinoMedioPorExtenso.map((x) => x.id), ['EM-ANO-CONTEXTUAL']);
+
+  const fundamental = svc.listWorks({ anoEscolar: '1º ano', perfil: 'cruzamento' });
+  assert.deepEqual(fundamental.map((x) => x.id), ['EF-ANO-CONTEXTUAL']);
+  assert.deepEqual(fundamental[0]._elegibilidadeCruzamento.anosDetectados, ['1']);
+});
