@@ -10591,13 +10591,53 @@ function montarFlipbook(d, cfg, opts = {}) {
     ['Suécia', 'trabalho em pequenos grupos com tarefas de raciocínio e comunicação matemática'],
   ];
 
+  /* P0.1: código BNCC declarado em comum é correspondência DOCUMENTAL, não
+     validação pedagógica do conteúdo nem homologação docente. O nome antigo
+     confirmada_por_evidencia é mantido só como alias de leitura. */
+  const CLASSIFICACAO_DOCUMENTAL = 'documental_por_codigo_declarado';
+  const ALIAS_CLASSIFICACAO_LEGADA = { confirmada_por_evidencia: CLASSIFICACAO_DOCUMENTAL };
   const CLASSIFICACAO_EPISTEMOLOGICA = {
-    confirmada_por_evidencia: 'Confirmada por evidência',
-    parcialmente_sustentada: 'Parcialmente sustentada',
+    documental_por_codigo_declarado: 'Documental por código BNCC declarado (validação pedagógica pendente)',
+    confirmada_por_evidencia: 'Documental por código BNCC declarado (validação pedagógica pendente)',
+    parcialmente_sustentada: 'Parcialmente sustentada (validação pedagógica pendente)',
     inconclusivo: 'Inconclusivo',
     divergente: 'Divergente',
     ausencia_de_referencia: 'Ausência de referência'
   };
+  function normalizarClassificacao(cls) {
+    return ALIAS_CLASSIFICACAO_LEGADA[cls] || cls || 'inconclusivo';
+  }
+  /* Origem do bimestre com força documental distinta:
+     declarado na seção > derivado do volume oficial SEDUC > não verificável. */
+  function normalizarBimestreOrigem(ref) {
+    const bim = ref && ref.bimestreDeclarado != null && ref.bimestreDeclarado !== '' ? Number(ref.bimestreDeclarado) : null;
+    const origem = ref && ref.bimestreOrigem;
+    if (origem === 'secao' || origem === 'declarado_na_secao') return 'declarado_na_secao';
+    if (origem === 'volume_declarado' || origem === 'derivado_volume_oficial') return 'derivado_volume_oficial';
+    if (bim == null) return 'nao_verificavel';
+    return 'origem_nao_registrada';
+  }
+  const ROTULO_BIMESTRE_ORIGEM = {
+    declarado_na_secao: 'declarado na seção',
+    derivado_volume_oficial: 'derivado do volume oficial SEDUC (não declarado na seção)',
+    nao_verificavel: 'não verificável (bimestre não declarado)',
+    origem_nao_registrada: 'origem não registrada (força documental não verificável)'
+  };
+  function motivosPendenciaDocente(cor) {
+    const motivos = [];
+    const cls = normalizarClassificacao(cor && cor.classificacao);
+    if (cls === CLASSIFICACAO_DOCUMENTAL) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
+    else if (cls === 'parcialmente_sustentada') motivos.push('evidência parcial/lexical; validação pedagógica pendente');
+    else motivos.push('classificação ' + cls + '; sem confirmação docente');
+    if (cor && cor.conflitoBncc) motivos.push('conflito entre códigos BNCC declarados e objetivo');
+    if (cor && cor.divergenciaSequencia) motivos.push('divergência de sequência/bimestre: antecipar ou retomar é decisão docente');
+    const origem = cor && cor.bimestreOrigemNormalizada;
+    if ((cor && cor.sequenciaNaoVerificavel) || origem === 'nao_verificavel') motivos.push('bimestre não declarado/não verificável');
+    else if (origem === 'origem_nao_registrada') motivos.push('origem do bimestre não registrada; força documental não verificável');
+    else if (origem === 'derivado_volume_oficial') motivos.push('bimestre derivado do volume oficial, não declarado na seção');
+    if (cor && cor.conflitoMetadados) motivos.push('conflito de metadados entre duplicatas da mesma referência');
+    return motivos;
+  }
 
   function formatarPaginasRef(pages) {
     if (!pages || typeof pages !== 'object') return 'Não informado';
@@ -10617,10 +10657,34 @@ function montarFlipbook(d, cfg, opts = {}) {
     const refs = [];
     const indicePorChave = new Map();
     const referenciasDuplicadas = [];
+    const conflitosMetadadosDuplicadas = [];
+    /* P1.2: duplicata só é descartada se os metadados curriculares concordarem.
+       BNCC/bimestre/origem/volume divergentes = conflito preservado e sinalizado,
+       nunca perda silenciosa de uma das versões. */
+    const assinaturaMetadados = (r) => JSON.stringify({
+      bncc: (Array.isArray(r.declaredSkills) ? r.declaredSkills.map((c) => String(c).trim().toUpperCase()).sort() : []),
+      bimestre: r.bimestreDeclarado != null && r.bimestreDeclarado !== '' ? Number(r.bimestreDeclarado) : null,
+      bimestreOrigem: normalizarBimestreOrigem(r),
+      volume: r.volume || null
+    });
     entrada.forEach((r, indiceOriginal) => {
       const chave = chaveRef(r);
       if (indicePorChave.has(chave)) {
-        referenciasDuplicadas.push({ indiceOriginal, indiceMantido: indicePorChave.get(chave), chave, motivo: 'Referência repetida na entrada; mantida uma única ocorrência no cruzamento.' });
+        const mantida = entrada[indicePorChave.get(chave)];
+        const camposDivergentes = [];
+        const a = JSON.parse(assinaturaMetadados(mantida)), b = JSON.parse(assinaturaMetadados(r));
+        if (JSON.stringify(a.bncc) !== JSON.stringify(b.bncc)) camposDivergentes.push('habilidadesBnccDeclaradas');
+        if (a.bimestre !== b.bimestre) camposDivergentes.push('bimestreDeclarado');
+        if (a.bimestreOrigem !== b.bimestreOrigem) camposDivergentes.push('bimestreOrigem');
+        if (a.volume !== b.volume) camposDivergentes.push('volume');
+        if (camposDivergentes.length) {
+          const conflito = { indiceOriginal, indiceMantido: indicePorChave.get(chave), chave, conflitoMetadados: true, camposDivergentes, mantidasAmbas: true, motivo: 'Mesma referência com metadados curriculares divergentes (' + camposDivergentes.join(', ') + '); ambas as versões preservadas para decisão docente, nenhuma descartada.' };
+          referenciasDuplicadas.push(conflito);
+          conflitosMetadadosDuplicadas.push(conflito);
+          refs.push(Object.assign({}, r, { conflitoMetadadosDuplicata: camposDivergentes.slice() }));
+          return;
+        }
+        referenciasDuplicadas.push({ indiceOriginal, indiceMantido: indicePorChave.get(chave), chave, conflitoMetadados: false, motivo: 'Referência repetida na entrada com metadados concordantes; mantida uma única ocorrência no cruzamento.' });
         return;
       }
       indicePorChave.set(chave, indiceOriginal);
@@ -10628,14 +10692,17 @@ function montarFlipbook(d, cfg, opts = {}) {
     });
     const bimSolicitado = o.bimestre != null && o.bimestre !== '' ? Number(o.bimestre) : null;
     const metadadosAusentes = [];
+    const metadadosAusentesDetalhes = [];
     const seenAusentes = new Set();
-    const addAusente = (chave, msg) => { if (!seenAusentes.has(chave)) { seenAusentes.add(chave); metadadosAusentes.push(msg); } };
+    const addAusente = (chave, msg, detalhe) => { if (!seenAusentes.has(chave)) { seenAusentes.add(chave); metadadosAusentes.push(msg); metadadosAusentesDetalhes.push(Object.assign({ mensagem: msg }, detalhe || {})); } };
     refs.forEach((r) => {
       const rot = (r.title || 'Obra sem título') + (r.sectionTitle ? ' / ' + r.sectionTitle : '');
-      if (!r.volume) addAusente(rot + ':vol', rot + ': volume não informado no export.');
-      if (r.sectionTitle && (!r.pages || (r.pages.start == null && r.pages.end == null))) addAusente(rot + ':pag', rot + ': páginas não informadas.');
-      if (r.bimestreDeclarado == null) addAusente(rot + ':bim', rot + ': bimestre não declarado pela obra.');
-      if (!Array.isArray(r.declaredSkills) || !r.declaredSkills.length) addAusente(rot + ':bncc', rot + ': habilidades BNCC não declaradas na seção.');
+      const base = { obra: r.title || null, volume: r.volume || null, secao: r.sectionTitle || null };
+      if (!r.volume) addAusente(rot + ':vol', rot + ': volume não informado no export.', Object.assign({ campo: 'volume' }, base));
+      if (r.sectionTitle && (!r.pages || (r.pages.start == null && r.pages.end == null))) addAusente(rot + ':pag', rot + ': páginas não informadas.', Object.assign({ campo: 'paginas' }, base));
+      if (r.bimestreDeclarado == null) addAusente(rot + ':bim', rot + ': bimestre não declarado pela obra.', Object.assign({ campo: 'bimestreDeclarado', bimestreOrigem: normalizarBimestreOrigem(r) }, base));
+      else if (normalizarBimestreOrigem(r) === 'origem_nao_registrada') addAusente(rot + ':bimorigem', rot + ': origem do bimestre não registrada (seção ou volume oficial não distinguível).', Object.assign({ campo: 'bimestreOrigem', bimestreOrigem: 'origem_nao_registrada' }, base));
+      if (!Array.isArray(r.declaredSkills) || !r.declaredSkills.length) addAusente(rot + ':bncc', rot + ': habilidades BNCC não declaradas na seção.', Object.assign({ campo: 'habilidadesBnccDeclaradas' }, base));
     });
     const secUsadas = new Set();
     const porObjetivo = [];
@@ -10689,8 +10756,8 @@ function montarFlipbook(d, cfg, opts = {}) {
         if (bnccComum.length) evidencias.push('Habilidade BNCC declarada em comum: ' + bnccComum.join(', '));
         if (lexicalForte) evidencias.push('Evidência lexical/conceitual forte na seção (' + radComuns.join(', ') + (famComuns.length ? '; famílias: ' + famComuns.join(', ') : '') + ').');
         if (bnccIncompativel) evidencias.push('Conflito BNCC: a seção declara códigos diferentes dos códigos do objetivo; a proximidade lexical não valida o vínculo curricular.');
-        const classificacao = bnccComum.length ? 'confirmada_por_evidencia' : 'parcialmente_sustentada';
-        if (bnccComum.length) evidencias.push('Correspondência de conteúdo por código BNCC exato; classificação independente da sequência bimestral.');
+        const classificacao = bnccComum.length ? CLASSIFICACAO_DOCUMENTAL : 'parcialmente_sustentada';
+        if (bnccComum.length) evidencias.push('Correspondência documental por código BNCC declarado em comum; não comprova que a seção desenvolve o conteúdo do objetivo e não é validação pedagógica nem homologação docente. Classificação independente da sequência bimestral.');
         else evidencias.push('Similaridade textual é indício de conteúdo e requer validação docente; não equivale a confirmação curricular.');
         if (divBimestre) evidencias.push('Divergência de sequência: seção declara ' + bimRef + 'º bimestre, planejamento solicita ' + bimSolicitado + 'º bimestre.');
         if (sequenciaNaoVerificavel) evidencias.push('Sequência não verificável: a seção não declara bimestre.');
@@ -10702,13 +10769,20 @@ function montarFlipbook(d, cfg, opts = {}) {
           secao: ref.sectionTitle || 'Obra completa (sem seção específica)',
           paginas: formatarPaginasRef(ref.pages),
           bimestreDeclarado: bimRef != null ? (bimRef + 'º bimestre') : 'Não informado',
+          bimestreOrigem: ref.bimestreOrigem || null,
+          bimestreOrigemNormalizada: normalizarBimestreOrigem(ref),
+          bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(ref)],
           classificacao, classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[classificacao],
+          validacaoPedagogicaPendente: true,
+          conflitoMetadados: Boolean(ref.conflitoMetadadosDuplicata),
           evidencia: evidencias.join(' | '), conflitoBncc: bnccIncompativel,
           divergenciaSequencia: divBimestre, sequenciaNaoVerificavel,
           notaSequencia: divBimestre
             ? ('A seção declara ' + bimRef + 'º bimestre, diferente do ' + bimSolicitado + 'º solicitado. Isso sinaliza sequência, não divergência de conteúdo.')
             : sequenciaNaoVerificavel ? 'O bimestre não foi declarado; a sequência não pode ser verificada.' : null
         };
+        item.motivosPendenciaDocente = motivosPendenciaDocente(item);
+        item.pendenciaConfirmacaoDocente = item.motivosPendenciaDocente.length > 0;
         correspondencias.push(item);
         auditoriaPorRef[ri].status = 'considerada_com_evidencia';
         auditoriaPorRef[ri].objetivosComEvidencia.push(obj.id);
@@ -10734,7 +10808,7 @@ function montarFlipbook(d, cfg, opts = {}) {
         relacoesInconclusivas.push(incItem);
         porObjetivo.push({ codigoObjetivo: obj.id, descricao: obj.descricao, habilidadesRelacionadas: objBncc, correspondencias: [incItem], melhorClassificacao: estadoSemRef, semSecaoCorrespondente: true });
       } else {
-        const prioridade = { confirmada_por_evidencia: 3, parcialmente_sustentada: 2, inconclusivo: 0 };
+        const prioridade = { documental_por_codigo_declarado: 3, confirmada_por_evidencia: 3, parcialmente_sustentada: 2, inconclusivo: 0 };
         correspondencias.sort((a, b) => (prioridade[b.classificacao] || 0) - (prioridade[a.classificacao] || 0));
         porObjetivo.push({ codigoObjetivo: obj.id, descricao: obj.descricao, habilidadesRelacionadas: objBncc, correspondencias, melhorClassificacao: correspondencias[0].classificacao, semSecaoCorrespondente: false });
       }
@@ -10743,6 +10817,10 @@ function montarFlipbook(d, cfg, opts = {}) {
       obra: r.title || 'Não informado', volume: r.volume || 'Não informado',
       secao: r.sectionTitle || 'Obra completa', paginas: formatarPaginasRef(r.pages),
       bimestreDeclarado: r.bimestreDeclarado != null ? (r.bimestreDeclarado + 'º bimestre') : 'Não informado',
+      bimestreOrigem: r.bimestreOrigem || null,
+      bimestreOrigemNormalizada: normalizarBimestreOrigem(r),
+      bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(r)],
+      conflitoMetadados: Boolean(r.conflitoMetadadosDuplicata),
       habilidadesDeclaradas: Array.isArray(r.declaredSkills) ? r.declaredSkills : []
     }));
     referenciasSemEvidencia.forEach((x) => {
@@ -10756,11 +10834,11 @@ function montarFlipbook(d, cfg, opts = {}) {
     });
     return {
       porObjetivo, objetivosEmOutroBimestre, secoesSemObjetivo, objetivosSemSecao,
-      metadadosAusentes, relacoesInconclusivas, divergenciasSequencia,
+      metadadosAusentes, metadadosAusentesDetalhes, relacoesInconclusivas, divergenciasSequencia, conflitosMetadadosDuplicadas,
       referenciasSemEvidencia, referenciasDuplicadas, auditoriaReferencias: auditoriaPorRef,
       resumoAuditoria: {
         totalReferenciasEntrada: entrada.length, totalReferenciasUnicas: refs.length,
-        totalDuplicadas: referenciasDuplicadas.length,
+        totalDuplicadas: referenciasDuplicadas.length, totalConflitosMetadadosDuplicadas: conflitosMetadadosDuplicadas.length,
         totalConsideradasComEvidencia: auditoriaPorRef.filter((x) => x.status === 'considerada_com_evidencia' || x.status === 'considerada_com_evidencia_e_sem_match_para_outros_objetivos').length,
         totalResultadosMistos: auditoriaPorRef.filter((x) => x.status === 'considerada_com_evidencia_e_sem_match_para_outros_objetivos').length,
         totalExcluidasComRastreabilidade: auditoriaPorRef.filter((x) => x.status === 'excluida_com_rastreabilidade').length
@@ -10805,7 +10883,19 @@ function montarFlipbook(d, cfg, opts = {}) {
         if (cObj && Array.isArray(cObj.correspondencias) && cObj.correspondencias.length) {
           cObj.correspondencias.forEach((cor) => {
             const temObraReal = Boolean(cor.obra && cor.obra !== 'Nenhuma seção correspondente encontrada' && cor.obra !== 'Biblioteca MRD não selecionada');
-            const cls = cor.classificacao || (refs.length ? 'inconclusivo' : 'ausencia_de_referencia');
+            const clsBruta = cor.classificacao || (refs.length ? 'inconclusivo' : 'ausencia_de_referencia');
+            const cls = normalizarClassificacao(clsBruta);
+            /* P1.1: pendência não depende só da classificação — conflito BNCC,
+               divergência de sequência e bimestre ausente/não verificável mantêm
+               a decisão com o professor mesmo com código declarado em comum.
+               Snapshots antigos sem flags: inferir bimestre ausente do campo. */
+            const bimAusenteLegado = cor.bimestreDeclarado == null || cor.bimestreDeclarado === 'Não informado';
+            const corNorm = Object.assign({}, cor, {
+              classificacao: cls,
+              sequenciaNaoVerificavel: Boolean(cor.sequenciaNaoVerificavel || (temObraReal && bimAusenteLegado && !cor.bimestreOrigemNormalizada)),
+              bimestreOrigemNormalizada: cor.bimestreOrigemNormalizada || (temObraReal ? (bimAusenteLegado ? 'nao_verificavel' : 'origem_nao_registrada') : null)
+            });
+            const motivosPend = temObraReal ? motivosPendenciaDocente(corNorm) : ['sem referência com evidência; decisão docente pendente'];
             origens.push({
               obra: temObraReal ? cor.obra : null,
               volume: temObraReal ? (cor.volume || null) : null,
@@ -10817,9 +10907,20 @@ function montarFlipbook(d, cfg, opts = {}) {
               aulaNumero: aula.numero,
               evidencia: cor.evidencia,
               classificacaoEpistemologica: cls,
+              classificacaoLegada: clsBruta !== cls ? clsBruta : null,
               classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[cls] || cls,
+              validacaoPedagogicaPendente: true,
+              conflitoBncc: Boolean(cor.conflitoBncc),
+              divergenciaSequencia: Boolean(cor.divergenciaSequencia),
+              sequenciaNaoVerificavel: corNorm.sequenciaNaoVerificavel,
+              bimestreDeclarado: temObraReal ? (cor.bimestreDeclarado || null) : null,
+              bimestreOrigem: temObraReal ? (cor.bimestreOrigem || null) : null,
+              bimestreOrigemNormalizada: temObraReal ? corNorm.bimestreOrigemNormalizada : null,
+              bimestreOrigemRotulo: temObraReal ? (ROTULO_BIMESTRE_ORIGEM[corNorm.bimestreOrigemNormalizada] || null) : null,
+              conflitoMetadados: Boolean(cor.conflitoMetadados),
               justificativa: cor.justificativa || cor.notaSequencia || cor.evidencia,
-              pendenciaConfirmacaoDocente: cls !== 'confirmada_por_evidencia'
+              motivosPendenciaDocente: motivosPend,
+              pendenciaConfirmacaoDocente: motivosPend.length > 0
             });
           });
         } else {
@@ -10879,7 +10980,8 @@ function montarFlipbook(d, cfg, opts = {}) {
       agr.forEach((g) => L.push('- ' + g.objetivos.join(' + ') + ' (BNCC ' + g.bnccCodigos.join(', ') + '; proximidade: ' + g.criteriosAnalise.proximidadeConceitual.nivel + ')'));
     }
     if (mrdRefs.length && cruz) {
-      L.push('\nREFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD (somente metadados; trate relações "inconclusivo" como não confirmadas e mantenha lacunas explícitas):');
+      L.push('\nREFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD (somente metadados):');
+      L.push('REGRA EPISTEMOLÓGICA OBRIGATÓRIA: código BNCC declarado em comum é correspondência apenas documental, não comprova que a seção desenvolve o conteúdo do objetivo e não é validação pedagógica. Relações parcialmente sustentadas, inconclusivas, divergentes, sem seção ou com conflito são NÃO confirmadas: nunca as trate como fontes confirmadas, mantenha as lacunas explícitas em "lacunas" e sinalize toda decisão que depende do professor (antecipar/retomar conteúdo, validar seção, suprir metadado ausente).');
       mrdRefs.forEach((r) => {
         const rels = [];
         (cruz.porObjetivo || []).forEach((po) => {
@@ -10889,18 +10991,42 @@ function montarFlipbook(d, cfg, opts = {}) {
             }
           });
         });
+        const bimOrigemNorm = normalizarBimestreOrigem(r);
         L.push('- Obra: ' + (r.title || 'Não informada') +
           ' | Volume: ' + (r.volume || 'Não informado') +
           ' | Seção: ' + (r.sectionTitle || 'Obra completa') +
           ' | Páginas: ' + formatarPaginasRef(r.pages) +
+          ' | Bimestre: ' + (r.bimestreDeclarado != null && r.bimestreDeclarado !== '' ? (r.bimestreDeclarado + 'º bimestre') : 'não declarado') +
+          ' (origem: ' + ROTULO_BIMESTRE_ORIGEM[bimOrigemNorm] + ')' +
+          ' | Habilidades BNCC declaradas na seção: ' + ((Array.isArray(r.declaredSkills) && r.declaredSkills.length) ? r.declaredSkills.join(', ') : 'nenhuma declarada') +
           ' | Objetivos relacionados: ' + (rels.length ? rels.join(', ') : 'nenhum (inconclusivo)') +
-          ' | Situação da evidência: ' + (rels.length ? 'conforme classificação acima' : 'inconclusivo (não tratar como confirmada)'));
+          ' | Situação da evidência: ' + (rels.length ? 'conforme classificação acima; validação pedagógica pendente' : 'inconclusivo (não tratar como confirmada)'));
       });
-      if (cruz.divergenciasSequencia && cruz.divergenciasSequencia.length) {
-        L.push('DIVERGÊNCIAS DE SEQUÊNCIA/BIMESTRE DETECTADAS: ' + cruz.divergenciasSequencia.join(' ; '));
+      /* P0.2: todas as ressalvas do relatório viajam estruturadas no pedido. */
+      const ressalvas = {
+        divergenciasSequencia: cruz.divergenciasSequencia || [],
+        objetivosSemSecaoCorrespondente: (cruz.objetivosSemSecao || []).map((x) => ({ codigoObjetivo: x.codigoObjetivo, habilidades: x.habilidades || [] })),
+        secoesSemObjetivoCorrespondente: cruz.secoesSemObjetivo || [],
+        metadadosAusentes: cruz.metadadosAusentesDetalhes || cruz.metadadosAusentes || [],
+        correspondenciasParciaisOuInconclusivas: (cruz.porObjetivo || []).flatMap((po) => (po.correspondencias || [])
+          .filter((c) => normalizarClassificacao(c.classificacao) !== CLASSIFICACAO_DOCUMENTAL || c.conflitoBncc || c.divergenciaSequencia || c.sequenciaNaoVerificavel)
+          .map((c) => ({ codigoObjetivo: po.codigoObjetivo, obra: c.obra, secao: c.secao, classificacao: normalizarClassificacao(c.classificacao), conflitoBncc: Boolean(c.conflitoBncc), divergenciaSequencia: Boolean(c.divergenciaSequencia), sequenciaNaoVerificavel: Boolean(c.sequenciaNaoVerificavel), bimestreDeclarado: c.bimestreDeclarado || null, bimestreOrigem: c.bimestreOrigemNormalizada || null, pendenciaConfirmacaoDocente: true, motivosPendenciaDocente: c.motivosPendenciaDocente || motivosPendenciaDocente(c) }))),
+        conflitosMetadadosDuplicadas: cruz.conflitosMetadadosDuplicadas || [],
+        referenciasDuplicadas: cruz.referenciasDuplicadas || []
+      };
+      L.push('RESSALVAS DO CRUZAMENTO MRD x CURRÍCULO (JSON estruturado; nenhuma ressalva pode ser omitida nem convertida em confirmação):');
+      L.push(JSON.stringify(ressalvas, null, 1));
+      if (ressalvas.divergenciasSequencia.length) {
+        L.push('DIVERGÊNCIAS DE SEQUÊNCIA/BIMESTRE DETECTADAS: ' + ressalvas.divergenciasSequencia.join(' ; '));
       }
-      if (cruz.objetivosSemSecao && cruz.objetivosSemSecao.length) {
-        L.push('LACUNAS SEM SEÇÃO NA MRD (manter como lacuna): ' + cruz.objetivosSemSecao.map((x) => x.codigoObjetivo).join(', '));
+      if (ressalvas.objetivosSemSecaoCorrespondente.length) {
+        L.push('LACUNAS SEM SEÇÃO NA MRD (manter como lacuna): ' + ressalvas.objetivosSemSecaoCorrespondente.map((x) => x.codigoObjetivo).join(', '));
+      }
+      if (ressalvas.secoesSemObjetivoCorrespondente.length) {
+        L.push('SEÇÕES SEM OBJETIVO CORRESPONDENTE NESTE BIMESTRE (não forçar vínculo): ' + ressalvas.secoesSemObjetivoCorrespondente.map((x) => x.obra + ' / ' + x.secao).join('; '));
+      }
+      if (ressalvas.metadadosAusentes.length) {
+        L.push('METADADOS AUSENTES (não inventar os valores): ' + ressalvas.metadadosAusentes.map((x) => x.mensagem || x).join(' ; '));
       }
     }
     if (fontes.length) {
@@ -11442,7 +11568,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });
 
 </script>
@@ -14658,7 +14784,7 @@ ${escopoNota}
       '</div>' +
       (ctx.contextoCompleto
         ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
-            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
+            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => (x.melhorClassificacao === 'documental_por_codigo_declarado' || x.melhorClassificacao === 'confirmada_por_evidencia')).length + ' documental(is) por código BNCC declarado na MRD (validação pedagógica pendente)') : '') +
           ').</div>'
         : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
@@ -14740,7 +14866,7 @@ ${escopoNota}
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => c.classificacao === 'confirmada_por_evidencia')).map((po) => po.objetivoId || po.codigoObjetivo);
+        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => (c.classificacao === 'documental_por_codigo_declarado' || c.classificacao === 'confirmada_por_evidencia'))).map((po) => po.objetivoId || po.codigoObjetivo);
         foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), okIds);
       }
     } catch (_) { foraDoBimestre = []; }
@@ -14779,9 +14905,9 @@ ${escopoNota}
     }
     if (x.cruzamentoMrd && x.objetivos.length) {
       const cr = x.cruzamentoMrd;
-      const badgeCls = { confirmada_por_evidencia: 'ok', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
+      const badgeCls = { documental_por_codigo_declarado: 'warn', confirmada_por_evidencia: 'warn', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
       h += '<div class="card" id="bim-mrd-cruzamento"><h3>Relatório de correspondência MRD x Currículo 2027</h3>' +
-        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Similaridade textual aparece apenas como indício; ausência de evidência resulta em Inconclusivo.</p>' +
+        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Código BNCC declarado em comum é correspondência apenas documental e não valida pedagogicamente a seção; similaridade textual é apenas indício; ausência de evidência resulta em Inconclusivo.</p>' +
         '<table><thead><tr><th>Objetivo</th><th>Habilidade</th><th>Obra / Volume / Seção</th><th>Páginas / Bimestre</th><th>Classificação e evidência</th></tr></thead><tbody>' +
         cr.porObjetivo.flatMap((po) => po.correspondencias.map((c) =>
           '<tr><td><code>' + esc(c.codigoObjetivo) + '</code> ' + esc(c.descricao) + '</td>' +

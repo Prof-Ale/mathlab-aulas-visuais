@@ -840,7 +840,7 @@
       '</div>' +
       (ctx.contextoCompleto
         ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
-            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
+            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => (x.melhorClassificacao === 'documental_por_codigo_declarado' || x.melhorClassificacao === 'confirmada_por_evidencia')).length + ' documental(is) por código BNCC declarado na MRD (validação pedagógica pendente)') : '') +
           ').</div>'
         : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
@@ -922,7 +922,7 @@
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => c.classificacao === 'confirmada_por_evidencia')).map((po) => po.objetivoId || po.codigoObjetivo);
+        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => (c.classificacao === 'documental_por_codigo_declarado' || c.classificacao === 'confirmada_por_evidencia'))).map((po) => po.objetivoId || po.codigoObjetivo);
         foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), okIds);
       }
     } catch (_) { foraDoBimestre = []; }
@@ -961,9 +961,9 @@
     }
     if (x.cruzamentoMrd && x.objetivos.length) {
       const cr = x.cruzamentoMrd;
-      const badgeCls = { confirmada_por_evidencia: 'ok', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
+      const badgeCls = { documental_por_codigo_declarado: 'warn', confirmada_por_evidencia: 'warn', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
       h += '<div class="card" id="bim-mrd-cruzamento"><h3>Relatório de correspondência MRD x Currículo 2027</h3>' +
-        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Similaridade textual aparece apenas como indício; ausência de evidência resulta em Inconclusivo.</p>' +
+        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Código BNCC declarado em comum é correspondência apenas documental e não valida pedagogicamente a seção; similaridade textual é apenas indício; ausência de evidência resulta em Inconclusivo.</p>' +
         '<table><thead><tr><th>Objetivo</th><th>Habilidade</th><th>Obra / Volume / Seção</th><th>Páginas / Bimestre</th><th>Classificação e evidência</th></tr></thead><tbody>' +
         cr.porObjetivo.flatMap((po) => po.correspondencias.map((c) =>
           '<tr><td><code>' + esc(c.codigoObjetivo) + '</code> ' + esc(c.descricao) + '</td>' +
