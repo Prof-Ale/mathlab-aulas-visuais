@@ -1184,25 +1184,75 @@
       };
     }
 
+    function extrairAnosEscolares(valor) {
+      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°/g, 'o');
+      const anos = new Set();
+      let isRange = false;
+      if (!txt.trim()) return { anos, isRange };
+      const reRange = /\b([1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*([1-9])\s*(?:o)?\b/g;
+      let m;
+      while ((m = reRange.exec(txt)) !== null) {
+        isRange = true;
+        const ini = Math.min(Number(m[1]), Number(m[2]));
+        const fim = Math.max(Number(m[1]), Number(m[2]));
+        for (let n = ini; n <= fim; n++) anos.add(String(n));
+      }
+      const reNum = /\b([1-9])\s*(?:o)?(?:\s*(?:ano|serie))?\b/g;
+      while ((m = reNum.exec(txt)) !== null) {
+        anos.add(String(m[1]));
+      }
+      return { anos, isRange };
+    }
+
     function classificarElegibilidadeCruzamento(obra, anoAlvo) {
       const secoes = Array.isArray(obra && obra.secoes) ? obra.secoes : [];
       const alvo = String(anoAlvo || '').trim();
       const digitosAlvo = alvo.replace(/[^0-9]/g, '');
-      const normalizarAno = (v) => normText(String(v || ''));
-      const anos = [obra && obra.anoEscolar, ...secoes.map((s) => s.anoEscolar)].filter(Boolean).map(normalizarAno);
-      const textoAno = anos.join(' ');
-      const matchAlvo = digitosAlvo ? new RegExp('(^|[^0-9])' + digitosAlvo + '([^0-9]|$)').test(textoAno) : false;
-      const multiano = /\b(ao|a)\b/.test(textoAno) || /\b[6-9]\s*(º|o|°)?\s*(ao|a)\s*[6-9]/.test(textoAno);
+      const obraAnos = extrairAnosEscolares(obra && obra.anoEscolar);
+      const secInfos = secoes.map((s) => extrairAnosEscolares(s && s.anoEscolar));
+      const secAnosDistintos = new Set();
+      let hasRange = obraAnos.isRange;
+      for (const info of secInfos) {
+        if (info.isRange) hasRange = true;
+        info.anos.forEach((a) => secAnosDistintos.add(a));
+      }
+      const todosAnos = new Set([...obraAnos.anos, ...secAnosDistintos]);
+      const contradicaoObraSecao = obraAnos.anos.size === 1 && secAnosDistintos.size > 0 &&
+        !Array.from(secAnosDistintos).some((a) => obraAnos.anos.has(a));
+      const matchAlvo = digitosAlvo ? todosAnos.has(digitosAlvo) : false;
+      const multiano = hasRange || todosAnos.size > 1;
       const tipo = normText(obra && obra.tipoMaterial);
       const titulo = normText(obra && obra.titulo);
       const apoio = /resolucao|gabarito|caderno de respostas|formacao|documento curricular/.test(tipo + ' ' + titulo);
       let categoria = 'revisao_manual';
       let motivo = 'Metadados de etapa/ano não permitem determinar elegibilidade automaticamente.';
-      if (!secoes.length) { categoria = 'apoio_sem_secoes'; motivo = 'Material sem seções estruturadas; permanece disponível como apoio, fora do cruzamento principal.'; }
-      else if (apoio) { categoria = 'apoio_complementar'; motivo = 'Tipo de material identificado como apoio complementar; não integra o cruzamento principal.'; }
-      else if (matchAlvo && multiano) { categoria = 'estruturado_multiano'; motivo = 'Material estruturado atende ao ano solicitado e também a outros anos; elegibilidade exige recorte explícito das seções.'; }
-      else if (matchAlvo) { categoria = 'estruturado_ano_especifico'; motivo = 'Material estruturado com metadados correspondentes ao ano solicitado.'; }
-      return { categoria, elegivelAutomaticamente: categoria === 'estruturado_ano_especifico', requerRevisaoDocente: categoria === 'estruturado_multiano' || categoria === 'revisao_manual', motivo, totalSecoes: secoes.length, anoAlvo: alvo || null };
+      if (!secoes.length) {
+        categoria = 'apoio_sem_secoes';
+        motivo = 'Material sem seções estruturadas; permanece disponível como apoio, fora do cruzamento principal.';
+      } else if (apoio) {
+        categoria = 'apoio_complementar';
+        motivo = 'Tipo de material identificado como apoio complementar; não integra o cruzamento principal.';
+      } else if (todosAnos.size === 0 || contradicaoObraSecao) {
+        categoria = 'revisao_manual';
+        motivo = contradicaoObraSecao
+          ? 'Metadados contraditórios entre o ano da obra e os anos declarados nas seções; requer revisão manual.'
+          : 'Metadados de ano escolar ausentes ou incompletos; requer revisão manual.';
+      } else if (matchAlvo && multiano) {
+        categoria = 'estruturado_multiano';
+        motivo = 'Material estruturado abrange múltiplos anos escolares; elegibilidade exige recorte explícito das seções.';
+      } else if (matchAlvo && !multiano) {
+        categoria = 'estruturado_ano_especifico';
+        motivo = 'Material estruturado com metadados exclusivos correspondentes ao ano solicitado.';
+      }
+      return {
+        categoria,
+        elegivelAutomaticamente: categoria === 'estruturado_ano_especifico',
+        requerRevisaoDocente: categoria === 'estruturado_multiano' || categoria === 'revisao_manual',
+        anosDetectados: Array.from(todosAnos).sort(),
+        motivo,
+        totalSecoes: secoes.length,
+        anoAlvo: alvo || null
+      };
     }
 
     function listWorks(filter) {

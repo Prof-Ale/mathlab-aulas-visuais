@@ -285,3 +285,40 @@ test('P1.2: seleção distingue material estruturado do ano, multiano e apoio co
  assert.ok(apoio.some(x => x.id === 'W-SEM' && x._elegibilidadeCruzamento.categoria === 'apoio_sem_secoes'));
  assert.ok(svc.listWorks({ anoEscolar: '6º ano' }).some(x => x.id === 'W-MULTI'));
 });
+
+test('P2 Codex: detecta anos distintos nas seções como multiano e impede vazamento no cruzamento', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-elegibilidade', aviso: 'Sintético',
+    obras: [
+      { id: 'W-6-PURO', titulo: 'Matemática 6o ano', anoEscolar: '6o ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }, { titulo: 'Decimais', anoEscolar: '6° ano' }], limites: [] },
+      { id: 'W-6-7', titulo: 'Matemática 6º ano com extensão', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }, { titulo: 'Números inteiros', anoEscolar: '7º ano' }], limites: [] },
+      { id: 'W-6-7-8', titulo: 'Matemática 6º ano ciclo', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6o ano' }, { titulo: 'Equações', anoEscolar: '7o ano' }, { titulo: 'Polinômios', anoEscolar: '8o ano' }], limites: [] },
+      { id: 'W-6A9', titulo: 'Coleção 6º ao 9º ano', anoEscolar: '6º ao 9º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Naturais', anoEscolar: '6º ano' }], limites: [] },
+      { id: 'W-CONTRADIT', titulo: 'Obra contraditória 6º ano', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Equações 7º', anoEscolar: '7º ano' }], limites: [] },
+      { id: 'W-INCOMP', titulo: 'Obra sem ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Tópico sem ano' }], limites: [] }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  const cruz = svc.listWorks({ anoEscolar: '6º ano', perfil: 'cruzamento' });
+  assert.deepEqual(cruz.map((x) => x.id), ['W-6-PURO']);
+  assert.equal(cruz[0]._elegibilidadeCruzamento.categoria, 'estruturado_ano_especifico');
+  assert.equal(cruz[0]._elegibilidadeCruzamento.elegivelAutomaticamente, true);
+
+  assert.deepEqual(svc.listWorks({ anoEscolar: '6o ano', perfil: 'cruzamento' }).map((x) => x.id), ['W-6-PURO']);
+
+  const apoio6 = svc.listWorks({ anoEscolar: '6º ano', perfil: 'apoio' });
+  const porId = new Map(apoio6.map((x) => [x.id, x._elegibilidadeCruzamento]));
+  assert.equal(porId.get('W-6-7').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-6-7').requerRevisaoDocente, true);
+  assert.equal(porId.get('W-6-7-8').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-6A9').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-CONTRADIT').categoria, 'revisao_manual');
+  assert.equal(porId.get('W-CONTRADIT').elegivelAutomaticamente, false);
+
+  const todas = svc.listWorks({});
+  const incomp = todas.find((x) => x.id === 'W-INCOMP');
+  assert.equal(incomp._elegibilidadeCruzamento.categoria, 'revisao_manual');
+  assert.equal(incomp._elegibilidadeCruzamento.elegivelAutomaticamente, false);
+});
