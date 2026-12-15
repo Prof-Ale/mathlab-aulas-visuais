@@ -396,7 +396,7 @@
     const objetivosSemSecao = [];
     const relacoesInconclusivas = [];
     const referenciasSemEvidencia = [];
-    const auditoriaPorRef = refs.map((r, indice) => ({ indice, referencia: chaveRef(r), obra: r.title || null, secao: r.sectionTitle || null, status: 'nao_avaliada', motivos: [] }));
+    const auditoriaPorRef = refs.map((r, indice) => ({ indice, referencia: chaveRef(r), obra: r.title || null, secao: r.sectionTitle || null, status: 'nao_avaliada', objetivosComEvidencia: [], objetivosSemEvidencia: [], motivos: [] }));
     const normCode = (v) => String(v || '').trim().toUpperCase();
     for (const obj of listaObjs) {
       const objBncc = Array.isArray(obj.bnccCodigos) ? obj.bnccCodigos : [];
@@ -425,6 +425,7 @@
           const motivo = bnccIncompativel
             ? 'Código BNCC declarado na seção é incompatível com o objetivo e não há evidência lexical suficiente.'
             : 'Evidência insuficiente: não há BNCC exata nem limiar lexical/conceitual forte.';
+          auditoriaPorRef[ri].objetivosSemEvidencia.push(obj.id);
           auditoriaPorRef[ri].motivos.push({ objetivo: obj.id, motivo, conflitoBncc: bnccIncompativel });
           let excluida = referenciasSemEvidencia.find((x) => x.indiceReferencia === ri);
           if (!excluida) {
@@ -462,6 +463,7 @@
         };
         correspondencias.push(item);
         auditoriaPorRef[ri].status = 'considerada_com_evidencia';
+        auditoriaPorRef[ri].objetivosComEvidencia.push(obj.id);
         auditoriaPorRef[ri].motivos.push({ objetivo: obj.id, classificacao, conflitoBncc: bnccIncompativel, divergenciaSequencia: divBimestre, sequenciaNaoVerificavel });
         if (divBimestre) {
           objetivosEmOutroBimestre.push({ codigoObjetivo: obj.id, obra: item.obra, volume: item.volume, secao: item.secao, bimestreDeclarado: bimRef, bimestreSolicitado: bimSolicitado });
@@ -495,7 +497,15 @@
       bimestreDeclarado: r.bimestreDeclarado != null ? (r.bimestreDeclarado + 'º bimestre') : 'Não informado',
       habilidadesDeclaradas: Array.isArray(r.declaredSkills) ? r.declaredSkills : []
     }));
-    referenciasSemEvidencia.forEach((x) => { if (auditoriaPorRef[x.indiceReferencia].status !== 'considerada_com_evidencia') auditoriaPorRef[x.indiceReferencia].status = 'excluida_com_rastreabilidade'; else auditoriaPorRef[x.indiceReferencia].status = 'considerada_com_evidencia_e_sem_match_para_outros_objetivos'; });
+    referenciasSemEvidencia.forEach((x) => {
+      const aud = auditoriaPorRef[x.indiceReferencia];
+      if (aud.status !== 'considerada_com_evidencia') {
+        aud.status = 'excluida_com_rastreabilidade';
+      } else {
+        aud.status = 'considerada_com_evidencia_e_sem_match_para_outros_objetivos';
+        x.status = 'sem_evidencia_para_objetivos_especificos';
+      }
+    });
     return {
       porObjetivo, objetivosEmOutroBimestre, secoesSemObjetivo, objetivosSemSecao,
       metadadosAusentes, relacoesInconclusivas, divergenciasSequencia,
@@ -503,8 +513,9 @@
       resumoAuditoria: {
         totalReferenciasEntrada: entrada.length, totalReferenciasUnicas: refs.length,
         totalDuplicadas: referenciasDuplicadas.length,
-        totalConsideradasComEvidencia: auditoriaPorRef.filter((x) => x.status === 'considerada_com_evidencia').length,
-        totalExcluidasComRastreabilidade: referenciasSemEvidencia.length
+        totalConsideradasComEvidencia: auditoriaPorRef.filter((x) => x.status === 'considerada_com_evidencia' || x.status === 'considerada_com_evidencia_e_sem_match_para_outros_objetivos').length,
+        totalResultadosMistos: auditoriaPorRef.filter((x) => x.status === 'considerada_com_evidencia_e_sem_match_para_outros_objetivos').length,
+        totalExcluidasComRastreabilidade: auditoriaPorRef.filter((x) => x.status === 'excluida_com_rastreabilidade').length
       }
     };
   }

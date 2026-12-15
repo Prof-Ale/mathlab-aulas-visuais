@@ -653,3 +653,30 @@ test('P0: deduplica referências e sinaliza conflito BNCC sem promover lexical a
   assert.equal(c.classificacao, 'parcialmente_sustentada');
   assert.equal(c.conflitoBncc, true);
 });
+
+test('P2: referência que sustenta um objetivo e não sustenta outro preserva resultado misto na auditoria', () => {
+  const objetivos = [
+    { id: 'OBJ-A', descricao: 'Resolver problemas com frações equivalentes.', bnccCodigos: ['EF06MA07'] },
+    { id: 'OBJ-B', descricao: 'Identificar prismas e pirâmides espaciais.', bnccCodigos: ['EF06MA17'] }
+  ];
+  const refMista = {
+    workId: 'W-MISTA',
+    title: 'Matemática 6º ano',
+    volume: 'Volume 2',
+    sectionTitle: 'Frações equivalentes',
+    pages: { start: 120, end: 140 },
+    bimestreDeclarado: 2,
+    declaredSkills: ['EF06MA07']
+  };
+  const r = P.cruzarObjetivosComMrd(objetivos, [refMista], { ano: 6, bimestre: 2 });
+  assert.equal(r.porObjetivo[0].melhorClassificacao, 'confirmada_por_evidencia');
+  assert.equal(r.porObjetivo[1].melhorClassificacao, 'inconclusivo');
+  assert.equal(r.auditoriaReferencias[0].status, 'considerada_com_evidencia_e_sem_match_para_outros_objetivos');
+  assert.deepEqual(r.auditoriaReferencias[0].objetivosComEvidencia, ['OBJ-A']);
+  assert.deepEqual(r.auditoriaReferencias[0].objetivosSemEvidencia, ['OBJ-B']);
+  assert.equal(r.resumoAuditoria.totalConsideradasComEvidencia, 1);
+  assert.equal(r.resumoAuditoria.totalResultadosMistos, 1);
+  assert.equal(r.resumoAuditoria.totalExcluidasComRastreabilidade, 0);
+  assert.equal(r.referenciasSemEvidencia[0].status, 'sem_evidencia_para_objetivos_especificos');
+  assert.deepEqual(r.referenciasSemEvidencia[0].objetivosAvaliados, ['OBJ-B']);
+});
