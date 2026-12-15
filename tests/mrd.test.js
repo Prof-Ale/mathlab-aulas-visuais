@@ -322,3 +322,40 @@ test('P2 Codex: detecta anos distintos nas seções como multiano e impede vazam
   assert.equal(incomp._elegibilidadeCruzamento.categoria, 'revisao_manual');
   assert.equal(incomp._elegibilidadeCruzamento.elegivelAutomaticamente, false);
 });
+
+test('P2 Codex: normaliza 10/11/12 com 1a/2a/3a serie EM e expande intervalos intermediarios', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-em', aviso: 'Sintético',
+    obras: [
+      { id: 'EM-1', titulo: 'Matemática 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Funções', anoEscolar: '1ª série do Ensino Médio' }], limites: [] },
+      { id: 'EM-2', titulo: 'Matemática 2ª série EM', anoEscolar: '2a serie EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Trigonometria', anoEscolar: '2° ano EM' }], limites: [] },
+      { id: 'EM-3', titulo: 'Matemática 3ª série EM', anoEscolar: '3ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Geometria Analítica', anoEscolar: '3ª série EM' }], limites: [] },
+      { id: 'EM-1A3', titulo: 'Coleção Ensino Médio', anoEscolar: '1ª a 3ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Revisão Geral', anoEscolar: '1ª a 3ª série EM' }], limites: [] },
+      { id: 'EM-APOIO', titulo: 'Caderno de Resolução 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'caderno_resolucao', secoes: [{ titulo: 'Respostas', anoEscolar: '1ª série EM' }], limites: [] },
+      { id: 'EM-SEMSEC', titulo: 'Documento Curricular 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'apoio', secoes: [], limites: [] },
+      { id: 'EF-6A9', titulo: 'Coleção 6º ao 9º ano', anoEscolar: '6º ao 9º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Equações', anoEscolar: '7º ano' }], limites: [] }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  // Equivalencia 10 <-> 1a serie EM, 11 <-> 2a serie EM, 12 <-> 3a serie EM
+  assert.deepEqual(svc.listWorks({ anoEscolar: '10', perfil: 'cruzamento' }).map((x) => x.id), ['EM-1']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '1ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-1']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '11', perfil: 'cruzamento' }).map((x) => x.id), ['EM-2']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '2ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-2']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '12', perfil: 'cruzamento' }).map((x) => x.id), ['EM-3']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '3ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-3']);
+
+  // Materiais de apoio e multiano do EM nao entram automaticamente no cruzamento, mas seguem disponiveis em apoio
+  const apoio10 = svc.listWorks({ anoEscolar: '10', perfil: 'apoio' }).map((x) => x.id);
+  assert.ok(apoio10.includes('EM-1A3'));
+  assert.ok(apoio10.includes('EM-APOIO'));
+  assert.ok(apoio10.includes('EM-SEMSEC'));
+  assert.ok(!apoio10.includes('EM-1'));
+
+  // Intervalos intermediarios no EM (11 / 2a serie EM em 1a a 3a serie EM) e no EF (7o ano em 6o ao 9o ano)
+  assert.deepEqual(svc.listWorks({ anoEscolar: '11', perfil: 'apoio' }).map((x) => x.id), ['EM-1A3']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'apoio' }).map((x) => x.id), ['EF-6A9']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'cruzamento' }).map((x) => x.id), []);
+});

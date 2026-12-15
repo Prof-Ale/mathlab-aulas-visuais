@@ -1211,21 +1211,37 @@
     }
 
     function extrairAnosEscolares(valor) {
-      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°/g, 'o');
+      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
       const anos = new Set();
       let isRange = false;
       if (!txt.trim()) return { anos, isRange };
-      const reRange = /\b([1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*([1-9])\s*(?:o)?\b/g;
+      const isEmCtx = /\b(em|ensino medio|medio|serie|series)\b/.test(txt);
+      const mapAno = (n, forceEm) => {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return null;
+        if (num >= 10 && num <= 12) return String(num);
+        if (forceEm && num >= 1 && num <= 3) return String(num + 9);
+        if (num >= 1 && num <= 9) return String(num);
+        return null;
+      };
+      const reRange = /\b(1[0-2]|[1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
       let m;
       while ((m = reRange.exec(txt)) !== null) {
         isRange = true;
-        const ini = Math.min(Number(m[1]), Number(m[2]));
-        const fim = Math.max(Number(m[1]), Number(m[2]));
-        for (let n = ini; n <= fim; n++) anos.add(String(n));
+        const segEm = isEmCtx || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const ini = Number(mapAno(m[1], segEm));
+        const fim = Number(mapAno(m[2], segEm));
+        if (Number.isFinite(ini) && Number.isFinite(fim)) {
+          const lo = Math.min(ini, fim);
+          const hi = Math.max(ini, fim);
+          for (let n = lo; n <= hi; n++) anos.add(String(n));
+        }
       }
-      const reNum = /\b([1-9])\s*(?:o)?(?:\s*(?:ano|serie))?\b/g;
+      const reNum = /\b(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
       while ((m = reNum.exec(txt)) !== null) {
-        anos.add(String(m[1]));
+        const segEm = isEmCtx || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const mapped = mapAno(m[1], segEm);
+        if (mapped) anos.add(mapped);
       }
       return { anos, isRange };
     }
@@ -1233,7 +1249,7 @@
     function classificarElegibilidadeCruzamento(obra, anoAlvo) {
       const secoes = Array.isArray(obra && obra.secoes) ? obra.secoes : [];
       const alvo = String(anoAlvo || '').trim();
-      const digitosAlvo = alvo.replace(/[^0-9]/g, '');
+      const alvoInfo = extrairAnosEscolares(alvo);
       const obraAnos = extrairAnosEscolares(obra && obra.anoEscolar);
       const secInfos = secoes.map((s) => extrairAnosEscolares(s && s.anoEscolar));
       const secAnosDistintos = new Set();
@@ -1245,7 +1261,7 @@
       const todosAnos = new Set([...obraAnos.anos, ...secAnosDistintos]);
       const contradicaoObraSecao = obraAnos.anos.size === 1 && secAnosDistintos.size > 0 &&
         !Array.from(secAnosDistintos).some((a) => obraAnos.anos.has(a));
-      const matchAlvo = digitosAlvo ? todosAnos.has(digitosAlvo) : false;
+      const matchAlvo = alvoInfo.anos.size > 0 && Array.from(alvoInfo.anos).some((a) => todosAnos.has(a));
       const multiano = hasRange || todosAnos.size > 1;
       const tipo = normText(obra && obra.tipoMaterial);
       const titulo = normText(obra && obra.titulo);
@@ -1274,7 +1290,7 @@
         categoria,
         elegivelAutomaticamente: categoria === 'estruturado_ano_especifico',
         requerRevisaoDocente: categoria === 'estruturado_multiano' || categoria === 'revisao_manual',
-        anosDetectados: Array.from(todosAnos).sort(),
+        anosDetectados: Array.from(todosAnos).sort((a, b) => Number(a) - Number(b)),
         motivo,
         totalSecoes: secoes.length,
         anoAlvo: alvo || null
@@ -1286,13 +1302,14 @@
       const f = filter || {};
       const q = normText(f.busca || '');
       const targetVolNum = f.volume ? parseVolumeLabel(f.volume) : null;
+      const alvoFiltro = f.anoEscolar ? extrairAnosEscolares(f.anoEscolar) : null;
       return state.catalog.obras.filter((o) => {
-        const anosObra = [o.anoEscolar, ...(Array.isArray(o.secoes) ? o.secoes.map((s) => s.anoEscolar) : [])].filter(Boolean).join(' ').toLowerCase();
+        const elegibilidade = classificarElegibilidadeCruzamento(o, f.anoEscolar);
         if (f.anoEscolar) {
-          const alvoAno = String(f.anoEscolar).replace(/[^0-9]/g, '');
-          const correspondeAno = anosObra.includes(String(f.anoEscolar).toLowerCase()) ||
-            normText(anosObra).includes(normText(f.anoEscolar)) ||
-            (alvoAno && new RegExp('(^|[^0-9])' + alvoAno + '([^0-9]|$)').test(anosObra));
+          const anosExpandidos = elegibilidade.anosDetectados || [];
+          const correspondeAno = alvoFiltro && alvoFiltro.anos.size > 0
+            ? Array.from(alvoFiltro.anos).some((a) => anosExpandidos.includes(a))
+            : normText([o.anoEscolar, ...(Array.isArray(o.secoes) ? o.secoes.map((s) => s.anoEscolar) : [])].filter(Boolean).join(' ')).includes(normText(f.anoEscolar));
           if (!correspondeAno) return false;
         }
         if (f.volume) {
@@ -1303,7 +1320,6 @@
             if (cls.volumeNumero !== targetVolNum && !cls.volumesCandidatos.includes(targetVolNum)) return false;
           } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) return false;
         }
-        const elegibilidade = classificarElegibilidadeCruzamento(o, f.anoEscolar);
         if (f.perfil === 'cruzamento' && !elegibilidade.elegivelAutomaticamente) return false;
         if (f.perfil === 'apoio' && !['apoio_sem_secoes', 'apoio_complementar', 'estruturado_multiano', 'revisao_manual'].includes(elegibilidade.categoria)) return false;
         if (q) {
