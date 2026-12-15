@@ -168,14 +168,19 @@
     const o = opcoes || {};
     const base = C.toApostila(u.material);
     const qr = QR.qrSvg(u.link, { titulo: 'QR Code para a simulação IsoLab: ' + u.cena.titulo + ', passo ' + u.passo, tamanho: 180 });
-    const pagina = '<section class="isolab-pagina" aria-label="Página IsoLab da apostila">'
-      + '<style>@page{size:A4;margin:14mm}.isolab-pagina{page-break-before:always;max-width:210mm;margin:24px auto;background:#fff;padding:14mm;box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif;color:#1d2433}'
+    /* Página editorial como as demais (.mlpage dentro de .mlbook): o @page
+       único da apostila é margin:0; declarar outro @page aqui sobrescreveria
+       a margem de TODAS as páginas e cada .mlpage vazaria para uma folha
+       extra. Margens físicas vêm do padding, com border-box. */
+    const pagina = '<section class="mlpage isolab-pagina" data-kind="isolab" aria-label="Página IsoLab da apostila">'
+      + '<style>.isolab-pagina{max-width:210mm;margin:0 auto 16px;background:#fff;padding:14mm;box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif;color:#1d2433}'
       + '.isolab-pagina h2{color:#0D2B5B;border-left:8px solid #F7B500;padding-left:12px}'
       + '.isolab-grade{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}'
       + '.isolab-qr{text-align:center}.isolab-qr svg{border:2px solid #0D2B5B;border-radius:10px}'
       + '.isolab-fig{flex:1;min-width:280px;margin:0}.isolab-fig svg{max-width:100%;height:auto}'
       + '.isolab-formula{font-size:22px;font-weight:700;color:#0D2B5B;background:#e8edf8;border-radius:10px;padding:16px}'
-      + CARD_CSS + '@media print{.isolab-pagina{page-break-before:always}}</style>'
+      + CARD_CSS + '@media print{.isolab-pagina{width:210mm;min-height:296mm;margin:0;padding:12mm 14mm 18mm;break-before:page;page-break-before:always;font-size:14.5px;line-height:1.45}.isolab-pagina h2{margin:.3em 0}.isolab-pagina p{margin:.55em 0}.isolab-qr svg{width:152px;height:152px}.isolab-formula{font-size:19px;padding:11px}.isolab-card{display:none}.isolab-grade,.isolab-qr,.isolab-fig,.isolab-card{break-inside:avoid;page-break-inside:avoid}}</style>'
+      + '<div class="mlph"><div class="mlph-left"><div><b>' + esc(u.material.title) + '</b><small>MathLab IsoLab · simulação interativa</small></div></div><span class="mlph-pg"></span></div>'
       + '<h2>🧪 Explore no IsoLab: ' + esc(u.cena.titulo) + '</h2>'
       + (u.mediacao.perguntaDisparadora
         ? '<p><strong>Pergunta disparadora:</strong> ' + esc(u.mediacao.perguntaDisparadora) + '</p>' : '')
@@ -188,7 +193,11 @@
       + (u.mediacao.erroComum ? '<p><strong>Cuidado:</strong> ' + esc(u.mediacao.erroComum) + '</p>' : '')
       + cardContingencia(u)
       + (u.mediacao.status !== 'aprovado' ? '<p><small>' + SELO_RASCUNHO + ' (mediação).</small></p>' : '')
+      + '<div class="mlpf"><span>MathLab Educação · ' + esc(u.material.title) + (u.material.author ? ' · ' + esc(u.material.author) : '') + '</span><span></span></div>'
       + '</section>';
+    /* Dentro de .mlbook, antes do script de paginação: assim a página
+       IsoLab entra na numeração sequencial como as demais. */
+    if (/<\/div><script>/.test(base)) return base.replace(/<\/div>(<script>)/, pagina + '</div>$1');
     return base.replace('</body></html>', pagina + '</body></html>');
   }
 
