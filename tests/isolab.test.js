@@ -185,3 +185,34 @@ test('material sem ecossistema não gera saída IsoLab inventada', () => {
   mat.ecossistema = { isolab: { cenaId: 'cena-que-nao-existe' } };
   assert.equal(I.saidas(mat), null);
 });
+
+test('apostila A4: um único @page margin:0 e página IsoLab dentro do livro numerada', () => {
+  const html = I.saidas(unidadeFracoes()).apostilaHtml;
+  const regras = html.match(/@page\{[^}]*\}/g) || [];
+  assert.deepEqual(regras, ['@page{size:A4;margin:0}'],
+    'um segundo @page sobrescreveria a margem de todas as páginas e vazaria rodapés');
+  assert.ok(html.includes('<section class="mlpage isolab-pagina"'));
+  assert.ok(html.indexOf('isolab-pagina') < html.lastIndexOf('</div><script>'),
+    'página IsoLab dentro de .mlbook, antes do script de paginação');
+  assert.ok(!html.includes('@page{size:A4;margin:14mm}'));
+});
+
+test('apostila A4 com IsoLab: uma folha física por página lógica, sem vazias', {
+  skip: (() => { try { require('playwright'); return false; } catch { return 'playwright não instalado'; } })(),
+  timeout: 120000,
+}, async () => {
+  const { chromium } = require('playwright');
+  const html = I.saidas(unidadeFracoes()).apostilaHtml;
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    const logicas = await page.evaluate(() => document.querySelectorAll('.mlpage').length);
+    const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true });
+    const fisicas = Number((pdf.toString('latin1').match(/\/Count (\d+)/) || [])[1]);
+    assert.equal(fisicas, logicas, 'página lógica vazou para folha extra ou gerou folha vazia');
+  } finally {
+    await browser.close();
+  }
+});
