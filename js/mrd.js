@@ -1212,7 +1212,13 @@
       const targetVolNum = f.volume ? parseVolumeLabel(f.volume) : null;
       return state.catalog.obras.filter((o) => {
         const anosObra = [o.anoEscolar, ...(Array.isArray(o.secoes) ? o.secoes.map((s) => s.anoEscolar) : [])].filter(Boolean).join(' ').toLowerCase();
-        if (f.anoEscolar && !anosObra.includes(String(f.anoEscolar).toLowerCase()) && !normText(anosObra).includes(normText(f.anoEscolar))) return false;
+        if (f.anoEscolar) {
+          const alvoAno = String(f.anoEscolar).replace(/[^0-9]/g, '');
+          const correspondeAno = anosObra.includes(String(f.anoEscolar).toLowerCase()) ||
+            normText(anosObra).includes(normText(f.anoEscolar)) ||
+            (alvoAno && new RegExp('(^|[^0-9])' + alvoAno + '([^0-9]|$)').test(anosObra));
+          if (!correspondeAno) return false;
+        }
         if (f.volume) {
           const cls = classificarVolumeObra(o, state.volumeConfirmations);
           if (targetVolNum) {
