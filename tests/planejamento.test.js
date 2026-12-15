@@ -235,12 +235,12 @@ test('cruzarObjetivosComMrd: caso obrigatório 6º ano 4º bimestre evidencia di
   assert.equal(cr.porObjetivo.length, 4);
 
   const r13 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-013');
-  assert.equal(r13.melhorClassificacao, 'confirmada_por_evidencia');
+  assert.equal(r13.melhorClassificacao, 'documental_por_codigo_declarado');
 
   const r11 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-011');
   const r12 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-012');
-  assert.equal(r11.melhorClassificacao, 'confirmada_por_evidencia');
-  assert.equal(r12.melhorClassificacao, 'confirmada_por_evidencia');
+  assert.equal(r11.melhorClassificacao, 'documental_por_codigo_declarado');
+  assert.equal(r12.melhorClassificacao, 'documental_por_codigo_declarado');
   assert.ok(r11.correspondencias.some((x) => x.divergenciaSequencia === true));
   assert.ok(r12.correspondencias.some((x) => x.divergenciaSequencia === true));
   assert.ok(cr.objetivosEmOutroBimestre.some((x) => x.codigoObjetivo === 'OBJ-011' && x.bimestreDeclarado === 3));
@@ -266,14 +266,14 @@ test('buildPlanoRequest inclui referências MRD, classificação e trata inconcl
   const req = P.buildPlanoRequest({ ano: 6, bimestre: 4, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
   assert.match(req, /REFERÊNCIAS SELECIONADAS NA BIBLIOTECA MRD/);
   assert.match(req, /Figuras geométricas espaciais/);
-  assert.match(req, /Confirmada por evidência/);
+  assert.match(req, /Documental por código BNCC declarado \(validação pedagógica pendente\)/);
   assert.match(req, /LACUNAS SEM SEÇÃO NA MRD.*OBJ-099/);
 
   const rast = P.gerarRastreabilidadePlano({
     aulas: [{ numero: 1, titulo: 'Sólidos', objetivos: ['OBJ-013'], bnccCodigos: ['EF06MA17'] }]
   }, cr, refs);
   assert.equal(rast.schema, 'mathlab.rastreabilidade-plano/1');
-  assert.equal(rast.aulas[0].origens[0].classificacaoEpistemologica, 'confirmada_por_evidencia');
+  assert.equal(rast.aulas[0].origens[0].classificacaoEpistemologica, 'documental_por_codigo_declarado');
   assert.equal(rast.aulas[0].origens[0].paginas, 'p. 2 a 8');
 });
 
@@ -619,14 +619,14 @@ test('Contrato estrito de aprovação curricular: bloqueia contexto omitido, nul
 });
 
 
-test('P0: BNCC exata confirma conteúdo sem depender do bimestre e separa sequência', () => {
+test('P0: BNCC declarada gera correspondência documental sem depender do bimestre e separa sequência', () => {
   const objetivo = [{ id: 'OBJ-P0-1', descricao: 'Resolver problemas envolvendo porcentagem.', bnccCodigos: ['EF06MA13'] }];
   const semBimestre = { workId: 'W1', title: 'Obra didática', sectionTitle: 'Porcentagem e resolução de problemas', bimestreDeclarado: null, declaredSkills: ['EF06MA13'] };
   const outroBimestre = { workId: 'W2', title: 'Outra obra', sectionTitle: 'Porcentagem', bimestreDeclarado: 3, declaredSkills: ['EF06MA13'] };
   const r = P.cruzarObjetivosComMrd(objetivo, [semBimestre, outroBimestre], { ano: 6, bimestre: 4 });
   const c = r.porObjetivo[0].correspondencias;
   assert.equal(c.length, 2);
-  assert.ok(c.every((x) => x.classificacao === 'confirmada_por_evidencia'));
+  assert.ok(c.every((x) => x.classificacao === 'documental_por_codigo_declarado'));
   assert.equal(c[0].sequenciaNaoVerificavel, true);
   assert.equal(c[1].divergenciaSequencia, true);
   assert.equal(r.divergenciasSequencia.length, 1);
@@ -642,7 +642,7 @@ test('P0: título bibliográfico não cria correspondência e exclusões permane
   assert.equal(r.referenciasSemEvidencia[0].conflitoBncc, true);
 });
 
-test('P0: deduplica referências e sinaliza conflito BNCC sem promover lexical a confirmação', () => {
+test('P0: deduplica referências concordantes e sinaliza conflito BNCC sem promover lexical a confirmação', () => {
   const objetivos = [{ id: 'OBJ-P0-3', descricao: 'Resolver problemas envolvendo frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
   const ref = { workId: 'W-FRAC', title: 'Livro', sectionTitle: 'Frações equivalentes e representação de frações', declaredSkills: ['EF06MA08'], bimestreDeclarado: 2 };
   const r = P.cruzarObjetivosComMrd(objetivos, [ref, Object.assign({}, ref)], { ano: 6, bimestre: 2 });
@@ -669,7 +669,7 @@ test('P2: referência que sustenta um objetivo e não sustenta outro preserva re
     declaredSkills: ['EF06MA07']
   };
   const r = P.cruzarObjetivosComMrd(objetivos, [refMista], { ano: 6, bimestre: 2 });
-  assert.equal(r.porObjetivo[0].melhorClassificacao, 'confirmada_por_evidencia');
+  assert.equal(r.porObjetivo[0].melhorClassificacao, 'documental_por_codigo_declarado');
   assert.equal(r.porObjetivo[1].melhorClassificacao, 'inconclusivo');
   assert.equal(r.auditoriaReferencias[0].status, 'considerada_com_evidencia_e_sem_match_para_outros_objetivos');
   assert.deepEqual(r.auditoriaReferencias[0].objetivosComEvidencia, ['OBJ-A']);
@@ -679,4 +679,149 @@ test('P2: referência que sustenta um objetivo e não sustenta outro preserva re
   assert.equal(r.resumoAuditoria.totalExcluidasComRastreabilidade, 0);
   assert.equal(r.referenciasSemEvidencia[0].status, 'sem_evidencia_para_objetivos_especificos');
   assert.deepEqual(r.referenciasSemEvidencia[0].objetivosAvaliados, ['OBJ-B']);
+});
+
+test('P0.1/P1.1: documental não é homologação; pendência docente por divergência, conflito e bimestre ausente; alias legado', () => {
+  assert.equal(P.normalizarClassificacao('confirmada_por_evidencia'), 'documental_por_codigo_declarado');
+  const objs = [{ id: 'OBJ-X', descricao: 'Resolver problemas envolvendo porcentagem.', bnccCodigos: ['EF06MA13'] }];
+  const refs = [
+    { workId: 'A', title: 'Obra A', volume: 'Volume 3', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] },
+    { workId: 'B', title: 'Obra B', volume: 'Volume 1', sectionTitle: 'Porcentagem aplicada', pages: { start: 6, end: 9 }, bimestreDeclarado: null, bimestreOrigem: null, declaredSkills: ['EF06MA13'] },
+    { workId: 'C', title: 'Obra C', volume: 'Volume 1', sectionTitle: 'Resolver problemas envolvendo porcentagem', pages: { start: 10, end: 12 }, bimestreDeclarado: 1, bimestreOrigem: 'volume_declarado', declaredSkills: ['EF06MA99'] }
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1 });
+  const cs = cr.porObjetivo[0].correspondencias;
+  assert.ok(cs.every((c) => c.validacaoPedagogicaPendente === true && c.pendenciaConfirmacaoDocente === true));
+  assert.ok(cs[0].motivosPendenciaDocente.some((m) => /divergência de sequência/.test(m)));
+  assert.ok(cs.some((c) => c.motivosPendenciaDocente.some((m) => /não declarado\/não verificável/.test(m))));
+  assert.ok(cs.some((c) => c.conflitoBncc && c.motivosPendenciaDocente.some((m) => /conflito/.test(m))));
+  assert.ok(cs.some((c) => c.bimestreOrigemNormalizada === 'derivado_volume_oficial'));
+  const rast = P.gerarRastreabilidadePlano({ aulas: [{ numero: 1, titulo: 'P', objetivos: ['OBJ-X'] }] }, cr, refs);
+  assert.ok(rast.aulas[0].origens.every((o) => o.pendenciaConfirmacaoDocente === true && o.motivosPendenciaDocente.length));
+  // snapshot antigo com classificação legada e sem flags
+  const legado = { porObjetivo: [{ codigoObjetivo: 'OBJ-X', correspondencias: [{ obra: 'Obra A', volume: 'Volume 3', secao: 'Porcentagem', paginas: 'p. 1 a 5', classificacao: 'confirmada_por_evidencia', bimestreDeclarado: 'Não informado', evidencia: 'legado' }] }] };
+  const rastLeg = P.gerarRastreabilidadePlano({ aulas: [{ numero: 1, titulo: 'P', objetivos: ['OBJ-X'] }] }, legado, refs);
+  assert.equal(rastLeg.aulas[0].origens[0].classificacaoEpistemologica, 'documental_por_codigo_declarado');
+  assert.equal(rastLeg.aulas[0].origens[0].classificacaoLegada, 'confirmada_por_evidencia');
+  assert.equal(rastLeg.aulas[0].origens[0].pendenciaConfirmacaoDocente, true);
+});
+
+test('P1.2: duplicata com BNCC/bimestre divergentes é preservada e sinalizada, não descartada', () => {
+  const objs = [{ id: 'OBJ-D', descricao: 'Frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
+  const base = { workId: 'W-DUP', title: 'Livro', volume: 'Volume 2', sectionTitle: 'Frações equivalentes', pages: { start: 10, end: 15 } };
+  const refs = [
+    Object.assign({}, base, { bimestreDeclarado: 2, bimestreOrigem: 'secao', declaredSkills: ['EF06MA07'] }),
+    Object.assign({}, base, { bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA08'] })
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2 });
+  assert.equal(cr.resumoAuditoria.totalReferenciasUnicas, 2);
+  assert.equal(cr.conflitosMetadadosDuplicadas.length, 1);
+  assert.deepEqual(cr.conflitosMetadadosDuplicadas[0].camposDivergentes.sort(), ['bimestreDeclarado', 'habilidadesBnccDeclaradas']);
+  assert.equal(cr.conflitosMetadadosDuplicadas[0].mantidasAmbas, true);
+});
+
+test('P0.2: buildPlanoRequest transmite todas as ressalvas estruturadas e bimestre por referência', () => {
+  const objs = [
+    { id: 'OBJ-1', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] },
+    { id: 'OBJ-2', descricao: 'Tema sem seção.', bnccCodigos: ['EF06MA99'] }
+  ];
+  const refs = [
+    { workId: 'A', title: 'Obra A', volume: 'Volume 3', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] },
+    { workId: 'B', title: 'Obra B', sectionTitle: 'Assunto avulso sem vínculo', bimestreDeclarado: null, declaredSkills: [] }
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1 });
+  const req = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
+  assert.match(req, /REGRA EPISTEMOLÓGICA OBRIGATÓRIA/);
+  assert.match(req, /RESSALVAS DO CRUZAMENTO/);
+  assert.match(req, /secoesSemObjetivoCorrespondente/);
+  assert.match(req, /Assunto avulso sem vínculo/);
+  assert.match(req, /metadadosAusentes/);
+  assert.match(req, /correspondenciasParciaisOuInconclusivas/);
+  assert.match(req, /Bimestre: 3º bimestre \(origem: declarado na seção\)/);
+  assert.match(req, /Bimestre: não declarado \(origem: não verificável/);
+  assert.match(req, /SEÇÕES SEM OBJETIVO CORRESPONDENTE/);
+  assert.match(req, /METADADOS AUSENTES/);
+  assert.doesNotMatch(req, /Confirmada por evidência/);
+});
+
+test('cenário equivalente declarado: 6º ano 1º bimestre, 18 referências sintéticas só de metadados', () => {
+  // Fixture sintética equivalente (não reproduz acervo real): 18 refs cobrindo
+  // documental no bimestre, divergência, bimestre ausente/derivado, parcial com
+  // conflito, sem objetivo e metadados ausentes.
+  const objs = [
+    { id: 'OBJ-001', descricao: 'Números naturais e operações.', bnccCodigos: ['EF06MA01'] },
+    { id: 'OBJ-002', descricao: 'Frações e decimais.', bnccCodigos: ['EF06MA07'] },
+    { id: 'OBJ-003', descricao: 'Geometria plana.', bnccCodigos: ['EF06MA17'] },
+    { id: 'OBJ-004', descricao: 'Objetivo sem seção.', bnccCodigos: ['EF06MA99'] }
+  ];
+  const refs = [];
+  for (let i = 0; i < 10; i++) refs.push({ workId: 'W' + i, title: 'Obra Sintética ' + i, volume: 'Volume 1', sectionTitle: 'Seção documental ' + i, pages: { start: i + 1, end: i + 3 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: [['EF06MA01'], ['EF06MA07'], ['EF06MA17']][i % 3] });
+  refs.push({ workId: 'WDIV', title: 'Obra Divergente', volume: 'Volume 3', sectionTitle: 'Frações depois', pages: { start: 1, end: 2 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA07'] });
+  refs.push({ workId: 'WSEM', title: 'Obra Sem Bimestre', volume: 'Volume 1', sectionTitle: 'Naturais', pages: { start: 1, end: 2 }, bimestreDeclarado: null, declaredSkills: ['EF06MA01'] });
+  refs.push({ workId: 'WDER', title: 'Obra SEDUC Sintética', volume: 'Volume 1', sectionTitle: 'Geometria', pages: { start: 1, end: 2 }, bimestreDeclarado: 1, bimestreOrigem: 'volume_declarado', declaredSkills: ['EF06MA17'] });
+  for (let i = 0; i < 5; i++) refs.push({ workId: 'WSO' + i, title: 'Obra Avulsa ' + i, sectionTitle: 'Tópico avulso ' + i, bimestreDeclarado: null, declaredSkills: [] });
+  assert.equal(refs.length, 18);
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1 });
+  assert.equal(cr.resumoAuditoria.totalReferenciasEntrada, 18);
+  assert.equal(cr.secoesSemObjetivo.length, 5);
+  assert.ok(cr.metadadosAusentesDetalhes.length >= 5);
+  assert.ok(cr.divergenciasSequencia.length >= 1);
+  assert.deepEqual(cr.objetivosSemSecao.map((x) => x.codigoObjetivo), ['OBJ-004']);
+  const req = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
+  assert.match(req, /derivado do volume oficial SEDUC/);
+  assert.match(req, /OBJ-004/);
+});
+
+test('revisão PR #105: documental não suprime busca em outros volumes; validação docente explícita suprime', () => {
+  const objs = [{ id: 'OBJ-V', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] }];
+  const noBimestre = [{ workId: 'A', title: 'Obra A', volume: 'Volume 1', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
+  const outrosVolumes = [{ workId: 'B', title: 'Obra B', volume: 'Volume 3', sectionTitle: 'Porcentagem em outro volume', pages: { start: 6, end: 9 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
+  // Sem validação registrada: documental existe, mas a busca continua.
+  const cr = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1 });
+  assert.equal(cr.porObjetivo[0].melhorClassificacao, 'documental_por_codigo_declarado');
+  assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, false);
+  assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
+  assert.deepEqual(P.objetivosComValidacaoDocente(cr), []);
+  const achados = P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(cr));
+  assert.equal(achados.length, 1);
+  assert.equal(achados[0].codigoObjetivo, 'OBJ-V');
+  // Alias legado também não é validação pedagógica.
+  const legado = { porObjetivo: [{ codigoObjetivo: 'OBJ-V', correspondencias: [{ classificacao: 'confirmada_por_evidencia' }] }] };
+  assert.deepEqual(P.objetivosComValidacaoDocente(legado), []);
+  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(legado)).length, 1);
+  // Validação docente explicitamente registrada: política adotada permite suprimir.
+  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem' }] });
+  assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, true);
+  assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, false);
+  assert.deepEqual(P.objetivosComValidacaoDocente(crVal), ['OBJ-V']);
+  assert.deepEqual(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(crVal)), []);
+});
+
+test('revisão PR #105 P1.2: ambas as versões da duplicata divergente recebem o mesmo id de conflito', () => {
+  const objs = [{ id: 'OBJ-D', descricao: 'Frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
+  const base = { workId: 'W-DUP', title: 'Livro', volume: 'Volume 2', sectionTitle: 'Frações equivalentes', pages: { start: 10, end: 15 } };
+  const refs = [
+    Object.assign({}, base, { bimestreDeclarado: 2, bimestreOrigem: 'secao', declaredSkills: ['EF06MA07'] }),
+    Object.assign({}, base, { bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA08'] })
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2 });
+  assert.equal(cr.conflitosMetadadosDuplicadas.length, 1);
+  const conflitoId = cr.conflitosMetadadosDuplicadas[0].conflitoId;
+  assert.ok(conflitoId);
+  assert.deepEqual(cr.conflitosMetadadosDuplicadas[0].indicesOriginais, [0, 1]);
+  // As duas versões aparecem (correspondência + seção sem objetivo) com o mesmo id.
+  const comId = []
+    .concat(cr.porObjetivo.flatMap((po) => po.correspondencias))
+    .concat(cr.secoesSemObjetivo)
+    .filter((x) => x.conflitoMetadadosId === conflitoId);
+  assert.equal(comId.length, 2);
+  assert.ok(comId.every((x) => x.conflitoMetadados === true && x.conflitoMetadadosIds.includes(conflitoId)));
+  // Metadados originais preservados e entrada não mutada.
+  assert.deepEqual(refs.map((r) => r.bimestreDeclarado), [2, 3]);
+  assert.equal(refs[0].conflitoMetadadosId, undefined);
+  // Duplicata concordante continua deduplicada, sem conflito.
+  const concordantes = [refs[0], Object.assign({}, refs[0])];
+  const cr2 = P.cruzarObjetivosComMrd(objs, concordantes, { ano: 6, bimestre: 2 });
+  assert.equal(cr2.resumoAuditoria.totalReferenciasUnicas, 1);
+  assert.equal(cr2.conflitosMetadadosDuplicadas.length, 0);
 });
