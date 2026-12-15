@@ -263,3 +263,25 @@ test('Correção 4 e 11: hash canônico diferencia SHA-256 vs FNV e fronteira re
   assert.equal(MRD.validateExport(copy).ok, false);
  }
 });
+
+
+test('P1.2: seleção distingue material estruturado do ano, multiano e apoio complementar', async () => {
+ const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+ const exp = {
+  schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-14', versaoCatalogo: 'p1.2', aviso: 'Sintético',
+  obras: [
+   { id: 'W-6', titulo: 'Livro Matemática 6º ano', anoEscolar: '6º ano', etapa: 'Ensino Fundamental', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }], limites: [] },
+   { id: 'W-MULTI', titulo: 'Coleção Matemática 6º ao 9º ano', anoEscolar: '6º ao 9º ano', etapa: 'Ensino Fundamental', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Números racionais', anoEscolar: '6º ano' }, { titulo: 'Equações', anoEscolar: '7º ano' }], limites: [] },
+   { id: 'W-RES', titulo: 'Caderno de Resolução 6º ano', anoEscolar: '6º ano', tipoMaterial: 'caderno_resolucao', secoes: [{ titulo: 'Respostas comentadas', anoEscolar: '6º ano' }], limites: [] },
+   { id: 'W-SEM', titulo: 'Caderno de apoio 6º ano', anoEscolar: '6º ano', tipoMaterial: 'apoio', secoes: [], limites: [] }
+  ]
+ };
+ assert.equal((await svc.importExport(exp)).ok, true);
+ const principal = svc.listWorks({ anoEscolar: '6º ano', perfil: 'cruzamento' });
+ assert.deepEqual(principal.map(x => x.id), ['W-6']);
+ const apoio = svc.listWorks({ anoEscolar: '6º ano', perfil: 'apoio' });
+ assert.ok(apoio.some(x => x.id === 'W-MULTI' && x._elegibilidadeCruzamento.categoria === 'estruturado_multiano'));
+ assert.ok(apoio.some(x => x.id === 'W-RES' && x._elegibilidadeCruzamento.categoria === 'apoio_complementar'));
+ assert.ok(apoio.some(x => x.id === 'W-SEM' && x._elegibilidadeCruzamento.categoria === 'apoio_sem_secoes'));
+ assert.ok(svc.listWorks({ anoEscolar: '6º ano' }).some(x => x.id === 'W-MULTI'));
+});

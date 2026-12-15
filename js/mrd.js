@@ -1184,21 +1184,44 @@
       };
     }
 
+    function classificarElegibilidadeCruzamento(obra, anoAlvo) {
+      const secoes = Array.isArray(obra && obra.secoes) ? obra.secoes : [];
+      const alvo = String(anoAlvo || '').trim();
+      const digitosAlvo = alvo.replace(/[^0-9]/g, '');
+      const normalizarAno = (v) => normText(String(v || ''));
+      const anos = [obra && obra.anoEscolar, ...secoes.map((s) => s.anoEscolar)].filter(Boolean).map(normalizarAno);
+      const textoAno = anos.join(' ');
+      const matchAlvo = digitosAlvo ? new RegExp('(^|[^0-9])' + digitosAlvo + '([^0-9]|$)').test(textoAno) : false;
+      const multiano = /\\b(ao|a)\\b/.test(textoAno) || /\\b[6-9]\\s*(º|o|°)?\\s*(ao|a)\\s*[6-9]/.test(textoAno);
+      const tipo = normText(obra && obra.tipoMaterial);
+      const titulo = normText(obra && obra.titulo);
+      const apoio = /resolucao|gabarito|caderno de respostas|formacao|documento curricular/.test(tipo + ' ' + titulo);
+      let categoria = 'revisao_manual';
+      let motivo = 'Metadados de etapa/ano não permitem determinar elegibilidade automaticamente.';
+      if (!secoes.length) { categoria = 'apoio_sem_secoes'; motivo = 'Material sem seções estruturadas; permanece disponível como apoio, fora do cruzamento principal.'; }
+      else if (apoio) { categoria = 'apoio_complementar'; motivo = 'Tipo de material identificado como apoio complementar; não integra o cruzamento principal.'; }
+      else if (matchAlvo && multiano) { categoria = 'estruturado_multiano'; motivo = 'Material estruturado atende ao ano solicitado e também a outros anos; elegibilidade exige recorte explícito das seções.'; }
+      else if (matchAlvo) { categoria = 'estruturado_ano_especifico'; motivo = 'Material estruturado com metadados correspondentes ao ano solicitado.'; }
+      return { categoria, elegivelAutomaticamente: categoria === 'estruturado_ano_especifico', requerRevisaoDocente: categoria === 'estruturado_multiano' || categoria === 'revisao_manual', motivo, totalSecoes: secoes.length, anoAlvo: alvo || null };
+    }
+
     function listWorks(filter) {
       if (!state.catalog) return [];
       const f = filter || {};
       const q = normText(f.busca || '');
       const targetVolNum = f.volume ? parseVolumeLabel(f.volume) : null;
       return state.catalog.obras.filter((o) => {
-        if (f.anoEscolar && !String(o.anoEscolar || '').toLowerCase().includes(String(f.anoEscolar).toLowerCase())) return false;
+        const anosObra = [o.anoEscolar, ...(Array.isArray(o.secoes) ? o.secoes.map((s) => s.anoEscolar) : [])].filter(Boolean).join(' ').toLowerCase();
+        if (f.anoEscolar && !anosObra.includes(String(f.anoEscolar).toLowerCase()) && !normText(anosObra).includes(normText(f.anoEscolar))) return false;
         if (f.volume) {
           const cls = classificarVolumeObra(o, state.volumeConfirmations);
           if (targetVolNum) {
             if (cls.volumeNumero !== targetVolNum && !cls.volumesCandidatos.includes(targetVolNum)) return false;
-          } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) {
-            return false;
-          }
+          } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) return false;
         }
+        const elegibilidade = classificarElegibilidadeCruzamento(o, f.anoEscolar);
+        if (f.perfil === 'cruzamento' && !elegibilidade.elegivelAutomaticamente) return false;
+        if (f.perfil === 'apoio' && !['apoio_sem_secoes', 'apoio_complementar', 'estruturado_multiano', 'revisao_manual'].includes(elegibilidade.categoria)) return false;
         if (q) {
           const text = normText([o.titulo, o.subtitulo, o.editora, o.colecao, o.id, ...(o.secoes || []).map((s) => s.titulo)].filter(Boolean).join(' '));
           if (!text.includes(q)) return false;
@@ -1207,10 +1230,10 @@
       }).map((o) => {
         const out = clone(o);
         out._volumeClassificacao = classificarVolumeObra(o, state.volumeConfirmations);
+        out._elegibilidadeCruzamento = classificarElegibilidadeCruzamento(o, f.anoEscolar);
         return out;
       });
     }
-
     async function persistCurrentState(nextSelections, nextConfirmations) {
       if (!state.catalog) return { ok: false, persisted: false, error: 'Nenhuma biblioteca MRD importada.' };
       const selsToSave = nextSelections !== undefined ? nextSelections : state.selections;
@@ -1278,8 +1301,8 @@
       return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    async function selectVolume(volumeFilter) {
-      const works = listWorks({ volume: volumeFilter });
+    async function selectVolume(volumeFilter, options) {
+      const works = listWorks(Object.assign({}, options || {}, { volume: volumeFilter }));
       if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
       const nextSels = clone(state.selections);
       const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));

@@ -615,3 +615,39 @@ test('Contrato estrito de aprovação curricular: bloqueia contexto omitido, nul
     assert.equal(C.applyUnit(copiaId, unitResp, ctxOk).ok, false);
   }
 });
+
+
+test('P0: BNCC exata confirma conteúdo sem depender do bimestre e separa sequência', () => {
+  const objetivo = [{ id: 'OBJ-P0-1', descricao: 'Resolver problemas envolvendo porcentagem.', bnccCodigos: ['EF06MA13'] }];
+  const semBimestre = { workId: 'W1', title: 'Obra didática', sectionTitle: 'Porcentagem e resolução de problemas', bimestreDeclarado: null, declaredSkills: ['EF06MA13'] };
+  const outroBimestre = { workId: 'W2', title: 'Outra obra', sectionTitle: 'Porcentagem', bimestreDeclarado: 3, declaredSkills: ['EF06MA13'] };
+  const r = P.cruzarObjetivosComMrd(objetivo, [semBimestre, outroBimestre], { ano: 6, bimestre: 4 });
+  const c = r.porObjetivo[0].correspondencias;
+  assert.equal(c.length, 2);
+  assert.ok(c.every((x) => x.classificacao === 'confirmada_por_evidencia'));
+  assert.equal(c[0].sequenciaNaoVerificavel, true);
+  assert.equal(c[1].divergenciaSequencia, true);
+  assert.equal(r.divergenciasSequencia.length, 1);
+});
+
+test('P0: título bibliográfico não cria correspondência e exclusões permanecem rastreáveis', () => {
+  const objetivos = [{ id: 'OBJ-P0-2', descricao: 'Estatística e probabilidade no cotidiano.', bnccCodigos: ['EF06MA99'] }];
+  const ruido = { workId: 'W-RUIDO', title: 'Estatística e probabilidade Matemática 6º ano', sectionTitle: 'Entrada no clube da escola', declaredSkills: ['EF06MA01'], bimestreDeclarado: 1 };
+  const r = P.cruzarObjetivosComMrd(objetivos, [ruido], { ano: 6, bimestre: 1 });
+  assert.equal(r.porObjetivo[0].melhorClassificacao, 'inconclusivo');
+  assert.equal(r.referenciasSemEvidencia.length, 1);
+  assert.equal(r.auditoriaReferencias[0].status, 'excluida_com_rastreabilidade');
+  assert.equal(r.referenciasSemEvidencia[0].conflitoBncc, true);
+});
+
+test('P0: deduplica referências e sinaliza conflito BNCC sem promover lexical a confirmação', () => {
+  const objetivos = [{ id: 'OBJ-P0-3', descricao: 'Resolver problemas envolvendo frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
+  const ref = { workId: 'W-FRAC', title: 'Livro', sectionTitle: 'Frações equivalentes e representação de frações', declaredSkills: ['EF06MA08'], bimestreDeclarado: 2 };
+  const r = P.cruzarObjetivosComMrd(objetivos, [ref, Object.assign({}, ref)], { ano: 6, bimestre: 2 });
+  assert.equal(r.resumoAuditoria.totalReferenciasEntrada, 2);
+  assert.equal(r.resumoAuditoria.totalReferenciasUnicas, 1);
+  assert.equal(r.referenciasDuplicadas.length, 1);
+  const c = r.porObjetivo[0].correspondencias[0];
+  assert.equal(c.classificacao, 'parcialmente_sustentada');
+  assert.equal(c.conflitoBncc, true);
+});
