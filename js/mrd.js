@@ -1211,14 +1211,14 @@
     }
 
     function extrairAnosEscolares(valor, etapaContexto) {
-      const txt = String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
-      const contexto = String(etapaContexto || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
+      const contexto = String(etapaContexto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       const anos = new Set();
       let isRange = false;
       if (!txt.trim()) return { anos, isRange };
-      const contextoEF = /ensino fundamental|\\bef\\b/.test(txt);
-      const contextoEM = /\\b(em|ensino medio|medio|serie|series)\\b/.test(txt) ||
-        /ensino medio|\\bmedio\\b/.test(contexto);
+      const contextoEF = /ensino fundamental|\bef\b/.test(txt);
+      const contextoEM = /\b(em|ensino medio|medio|serie|series)\b/.test(txt) ||
+        /ensino medio|\bmedio\b/.test(contexto);
       const forceEm = !contextoEF && contextoEM;
       const mapAno = (n, usarContextoEM) => {
         const num = Number(n);
@@ -1228,10 +1228,10 @@
         if (num >= 1 && num <= 9) return String(num);
         return null;
       };
-      const reRange = /\\b(1[0-2]|[1-9])\\s*(?:o)?\\s*(?:ao|a|-|–)\\s*(1[0-2]|[1-9])\\s*(?:o)?(?:\\s*(?:ano|serie|series))?(?:\\s*(?:do\\s*)?(?:em|ensino medio))?\\b/g;
+      const reRange = /\b(1[0-2]|[1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
       let m;
       while ((m = reRange.exec(txt)) !== null) {
-        const segEm = forceEm || /\\b(em|ensino medio|serie|series)\\b/.test(m[0]);
+        const segEm = forceEm || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
         const ini = Number(mapAno(m[1], segEm));
         const fim = Number(mapAno(m[2], segEm));
         if (Number.isFinite(ini) && Number.isFinite(fim)) {
@@ -1241,9 +1241,9 @@
           for (let n = lo; n <= hi; n++) anos.add(String(n));
         }
       }
-      const reNum = /\\b(1[0-2]|[1-9])\\s*(?:o)?(?:\\s*(?:ano|serie|series))?(?:\\s*(?:do\\s*)?(?:em|ensino medio))?\\b/g;
+      const reNum = /\b(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
       while ((m = reNum.exec(txt)) !== null) {
-        const segEm = forceEm || /\\b(em|ensino medio|serie|series)\\b/.test(m[0]);
+        const segEm = forceEm || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
         const mapped = mapAno(m[1], segEm);
         if (mapped) anos.add(mapped);
       }
