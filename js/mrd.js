@@ -590,6 +590,31 @@
     return String(workId || '') + '::' + String(sectionTitle || '');
   }
 
+  /* Número do bimestre a partir de "1º bimestre", 1 ou "1". Texto sem número vira null (nunca NaN). */
+  function parseBimestre(v) {
+    if (v == null || v === '') return null;
+    const m = /([1-4])/.exec(String(v));
+    return m ? Number(m[1]) : null;
+  }
+
+  function volumeOficial(cls) {
+    return Boolean(cls && cls.volumeNumero && (cls.estado === 'declarado_metadados' || cls.estado === 'confirmado_professor'));
+  }
+
+  /* A seção declara o próprio bimestre? Senão, o Livro do Estudante da SEDUC traz o bimestre no volume
+     (Volume N = N-ésimo bimestre), desde que o volume seja declarado nos metadados ou confirmado pelo professor. */
+  function bimestreDaReferencia(obra, sec, cls) {
+    const proprio = sec ? parseBimestre(sec.bimestre) : null;
+    if (proprio != null) return proprio;
+    if (isObra6Ano(obra) && volumeOficial(cls) && /secretaria/i.test(String(obra.editora || ''))) return cls.volumeNumero;
+    return null;
+  }
+
+  function bimestreOrigemDaReferencia(obra, sec, cls) {
+    if (sec && parseBimestre(sec.bimestre) != null) return 'secao';
+    return bimestreDaReferencia(obra, sec, cls) != null ? 'volume_declarado' : null;
+  }
+
   function toPublicReference(obra, sec, confirmacoesProfessor) {
     const cls = classificarVolumeObra(obra, confirmacoesProfessor);
     return {
@@ -607,7 +632,8 @@
       volumeConfirmado: cls.confirmadoProfessor,
       sectionTitle: sec ? sec.titulo : null,
       pages: sec ? { start: sec.paginaInicio ?? null, end: sec.paginaFim ?? null } : null,
-      bimestreDeclarado: sec && sec.bimestre != null ? sec.bimestre : null,
+      bimestreDeclarado: bimestreDaReferencia(obra, sec, cls),
+      bimestreOrigem: bimestreOrigemDaReferencia(obra, sec, cls),
       declaredSkills: sec && Array.isArray(sec.habilidadesBncc) ? sec.habilidadesBncc.slice() : [],
       note: 'Metadados de referência importados pela Biblioteca MRD. Não equivalem a validação curricular automática.'
     };
@@ -1192,7 +1218,9 @@
       return state.catalog.obras.filter((o) => {
         if (f.anoEscolar && !String(o.anoEscolar || '').toLowerCase().includes(String(f.anoEscolar).toLowerCase())) return false;
         if (f.volume) {
+          if (!isObra6Ano(o)) return false;
           const cls = classificarVolumeObra(o, state.volumeConfirmations);
+          if (f.oficial && !volumeOficial(cls)) return false;
           if (targetVolNum) {
             if (cls.volumeNumero !== targetVolNum && !cls.volumesCandidatos.includes(targetVolNum)) return false;
           } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) {
@@ -1278,9 +1306,15 @@
       return { ok: true, persisted: true, selections: getSelections() };
     }
 
-    async function selectVolume(volumeFilter) {
-      const works = listWorks({ volume: volumeFilter });
-      if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
+    /* Seleciona as seções de um dos quatro volumes do 6º ano. Por padrão usa só as obras cujo volume é
+       declarado nos metadados ou confirmado pelo professor. Sem nenhuma, cai para a detecção por conteúdo
+       (modo "inferido") e avisa. Nunca mistura obras de outros anos. */
+    async function selectVolume(volumeFilter, selOpts) {
+      const so = selOpts || {};
+      let works = so.inferido ? [] : listWorks({ volume: volumeFilter, oficial: true });
+      let modo = 'oficial';
+      if (!works.length) { works = listWorks({ volume: volumeFilter }); modo = 'inferido'; }
+      if (!works.length) return fail('Nenhuma obra do 6º ano corresponde ao volume informado.');
       const nextSels = clone(state.selections);
       const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));
       for (const w of works) {
@@ -1302,7 +1336,7 @@
       }
       const pRes = await persistCurrentState(nextSels, state.volumeConfirmations);
       if (!pRes.ok) return { ok: false, persisted: false, error: pRes.error, selections: getSelections() };
-      return { ok: true, persisted: true, selections: getSelections() };
+      return { ok: true, persisted: true, modo, obras: works.map((w) => w.id), selections: getSelections() };
     }
 
     async function removeSelection(workId, sectionTitle) {
@@ -1321,6 +1355,18 @@
 
     function getSelections() {
       return clone(state.selections);
+    }
+
+    /* Referências (todas as seções) dos volumes oficiais do 6º ano, independentemente da seleção do professor. */
+    function getVolumeReferences() {
+      if (!state.catalog) return [];
+      const refs = [];
+      for (const n of [1, 2, 3, 4]) {
+        for (const w of listWorks({ volume: 'Volume ' + n, oficial: true })) {
+          for (const sec of (w.secoes || [])) refs.push(toPublicReference(w, sec, state.volumeConfirmations));
+        }
+      }
+      return refs;
     }
 
     function getSelectedReferences() {
@@ -1507,6 +1553,7 @@
       removeSelection,
       clearSelections,
       getSelections,
+      getVolumeReferences,
       getSelectedReferences,
       clearLibrary
     });

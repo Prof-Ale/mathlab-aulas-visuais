@@ -557,12 +557,22 @@
           const achado = volumesInfo.encontrados.find((x) => x.volume === n);
           return '<button class="b ghost sm' + (S.mrdVol === vLabel ? ' on' : '') + '" type="button" data-a="mrdvolfilter" data-v="' + vLabel + '">' + vLabel + (achado ? ' (' + achado.obras.length + ')' : ' (ausente)') + '</button>';
         }).join('') + '</div>' +
+        '<div class="btns" style="margin-top:6px"><span class="muted">Usar no planejamento:</span>' + [1, 2, 3, 4].map((n) => '<button class="b sm" type="button" data-a="mrdselvolume" data-v="Volume ' + n + '">Selecionar Volume ' + n + '</button>').join('') + '</div>' +
+        '<p class="muted">Seleciona só as seções do volume oficial da SEDUC (6º ano). Obras de outros anos e editoras não entram.</p>' +
         (volumesInfo.ausentes.length
           ? '<div class="find warn" style="margin-top:8px"><b>Lacunas nos quatro volumes do 6º ano:</b> ' + volumesInfo.ausentes.map((a) => esc(a.rotulo) + ' (' + esc(a.motivo) + ')').join(' · ') + '. Corrija ou inclua esses metadados na MRD privada e reexporte.</div>'
           : '<div class="find ok" style="margin-top:8px">Os quatro volumes do 6º ano possuem correspondências detectadas no acervo importado (ordem sujeita à confirmação do professor).</div>') +
         '</section>';
     }
 
+    h += '<section class="card"><h3>Adicionou obras na biblioteca? Gere um novo JSON</h3>' +
+      '<p class="muted">O MathLab não lê o Drive nem o repositório da MRD. Ele lê o arquivo de exportação. Depois de catalogar obras novas na MRD, gere o arquivo de novo e atualize aqui.</p>' +
+      '<ol><li>Na pasta <code>MathLab-Biblioteca-Referencias</code>, rode o comando abaixo (o portão do Drive precisa estar válido).</li>' +
+      '<li>Volte aqui e clique em <b>Atualizar biblioteca agora</b> (arquivo conectado) ou escolha o arquivo de novo.</li>' +
+      '<li>Confira as suas seleções: seções renomeadas na MRD saem da seleção.</li></ol>' +
+      '<div class="btns"><code>npm run export:aulas-visuais</code><button class="b gold" type="button" data-a="mrdcomando">Copiar comando</button></div>' +
+      '<p class="muted">Um site não consegue rodar o comando por você (ele precisa do seu computador, do Drive e da MRD privada). Por isso o botão copia o comando e orienta o passo seguinte.</p>' +
+      '</section>';
     h += '<section class="card"><h3>Consultar obras e selecionar referências</h3>' +
       '<div class="row"><div><label for="mrd-search">Buscar obra, editora ou seção</label><input id="mrd-search" type="search" value="' + esc(S.mrdQuery || '') + '" data-a="mrdsearch" placeholder="Ex.: frações, 6º ano, Moderna"></div></div>' +
       (works.length ? works.map((o) => {
@@ -908,7 +918,15 @@
       minutosPorAula: Number(b.min) || 50,
       maxAulas: b.maxAulas
     };
-    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, versaoCurricular, mrdStatus: st, contextoAtual };
+    let foraDoBimestre = [];
+    try {
+      const svcV = mrdSvc();
+      if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
+        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => c.classificacao === 'confirmada_por_evidencia')).map((po) => po.objetivoId || po.codigoObjetivo);
+        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), okIds);
+      }
+    } catch (_) { foraDoBimestre = []; }
+    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -956,6 +974,7 @@
         )).join('') +
         '</tbody></table>' +
         (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
+        (x.foraDoBimestre && x.foraDoBimestre.length ? '<div class="find warn" style="margin-top:8px"><b>Conteúdo do Guia que o livro traz em outro volume (' + x.foraDoBimestre.length + '):</b><ul>' + x.foraDoBimestre.map((f) => '<li><code>' + esc(f.codigoObjetivo) + '</code> ' + esc(f.descricao) + '<br><span class="muted">' + f.achados.slice(0, 3).map((a) => esc(a.volume + ' (' + a.bimestre + 'º bimestre): ' + a.secao + ', ' + a.paginas + ' · ' + a.habilidades.join(', '))).join(' | ') + '</span></li>').join('') + '</ul><span class="muted">O Guia e o livro divergem na ordem. Decida se antecipa ou retoma o conteúdo; o MathLab só informa onde o livro o traz.</span></div>' : '') +
         (cr.objetivosSemSecao.length ? '<p class="muted"><b>Objetivos sem seção correspondente (' + cr.objetivosSemSecao.length + '):</b> ' + cr.objetivosSemSecao.map((o) => esc(o.codigoObjetivo)).join(', ') + '</p>' : '') +
         (cr.secoesSemObjetivo.length ? '<p class="muted"><b>Seções MRD sem objetivo correspondente neste bimestre (' + cr.secoesSemObjetivo.length + '):</b> ' + cr.secoesSemObjetivo.map((s) => esc(s.obra + ' / ' + s.secao)).join('; ') + '</p>' : '') +
         (cr.metadadosAusentes.length ? '<p class="muted"><b>Metadados ausentes (' + cr.metadadosAusentes.length + '):</b> ' + cr.metadadosAusentes.slice(0, 6).map((m) => esc(m)).join(' · ') + '</p>' : '') +
@@ -2966,6 +2985,16 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       toast('Seleções da Biblioteca MRD limpas.', false);
     },
     mrdvolfilter: (el) => { S.mrdVol = el.dataset.v || ''; render(); },
+    mrdselvolume: async (el) => {
+      const svc = mrdSvc(); if (!svc) return;
+      const r = await svc.selectVolume(el.dataset.v || '');
+      render();
+      if (!r.ok) { toast(r.error || 'Não foi possível selecionar o volume.', true); return; }
+      toast(el.dataset.v + ' selecionado (' + r.obras.length + ' obra(s), modo ' + (r.modo === 'oficial' ? 'volume oficial' : 'inferido por conteúdo, confira') + ').', r.modo !== 'oficial');
+    },
+    mrdcomando: async () => {
+      toast((await copy('npm run export:aulas-visuais')) ? 'Comando copiado. Rode na pasta da MRD e depois atualize aqui.' : 'Não consegui copiar. Comando: npm run export:aulas-visuais', false);
+    },
     mrdselwork: async (el) => {
       const svc = mrdSvc();
       if (!svc) return;

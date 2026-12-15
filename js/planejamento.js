@@ -541,6 +541,28 @@
     };
   }
 
+  /* Onde um objetivo do bimestre aparece nos outros volumes. Serve para o caso do Guia colocar um conteúdo
+     num bimestre e o livro da SEDUC trazer em outro volume (ex.: porcentagem no Volume 3). Só lista
+     evidência forte (habilidade BNCC declarada em comum) fora do bimestre solicitado, e só para objetivos
+     que não têm correspondência confirmada dentro do bimestre. Informa, não decide. */
+  function localizarEmOutroVolume(objs, refsVolumes, bimestre, confirmadasNoBimestre) {
+    const bim = Number(bimestre);
+    const refs = (Array.isArray(refsVolumes) ? refsVolumes : []).filter((r) => r && r.bimestreDeclarado != null && Number(r.bimestreDeclarado) !== bim);
+    const jaOk = new Set(Array.isArray(confirmadasNoBimestre) ? confirmadasNoBimestre : []);
+    const out = [];
+    (Array.isArray(objs) ? objs : []).forEach((o) => {
+      if (jaOk.has(o.id)) return;
+      const cod = Array.isArray(o.bnccCodigos) ? o.bnccCodigos : [];
+      const achados = [];
+      refs.forEach((r) => {
+        const comum = cod.filter((c) => (r.declaredSkills || []).includes(c));
+        if (comum.length && r.sectionTitle) achados.push({ volume: r.volume, bimestre: Number(r.bimestreDeclarado), obra: r.title, secao: r.sectionTitle, paginas: formatarPaginasRef(r.pages), habilidades: comum });
+      });
+      if (achados.length) out.push({ codigoObjetivo: o.id, descricao: o.descricao, bimestreSolicitado: bim, achados });
+    });
+    return out;
+  }
+
   function gerarRastreabilidadePlano(plano, cruzamento, mrdRefs) {
     const aulas = plano && Array.isArray(plano.aulas) ? plano.aulas : [];
     const cruz = cruzamento || { porObjetivo: [] };
@@ -1193,5 +1215,5 @@
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });
