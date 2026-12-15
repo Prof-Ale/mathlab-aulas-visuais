@@ -495,7 +495,7 @@
       bimestreDeclarado: r.bimestreDeclarado != null ? (r.bimestreDeclarado + 'º bimestre') : 'Não informado',
       habilidadesDeclaradas: Array.isArray(r.declaredSkills) ? r.declaredSkills : []
     }));
-    referenciasSemEvidencia.forEach((x) => { auditoriaPorRef[x.indiceReferencia].status = 'excluida_com_rastreabilidade'; });
+    referenciasSemEvidencia.forEach((x) => { if (auditoriaPorRef[x.indiceReferencia].status !== 'considerada_com_evidencia') auditoriaPorRef[x.indiceReferencia].status = 'excluida_com_rastreabilidade'; else auditoriaPorRef[x.indiceReferencia].status = 'considerada_com_evidencia_e_sem_match_para_outros_objetivos'; });
     return {
       porObjetivo, objetivosEmOutroBimestre, secoesSemObjetivo, objetivosSemSecao,
       metadadosAusentes, relacoesInconclusivas, divergenciasSequencia,
