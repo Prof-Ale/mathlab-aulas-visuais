@@ -1192,7 +1192,7 @@
       const anos = [obra && obra.anoEscolar, ...secoes.map((s) => s.anoEscolar)].filter(Boolean).map(normalizarAno);
       const textoAno = anos.join(' ');
       const matchAlvo = digitosAlvo ? new RegExp('(^|[^0-9])' + digitosAlvo + '([^0-9]|$)').test(textoAno) : false;
-      const multiano = /\b(ao|a)\\b/.test(textoAno) || /\b[6-9]\\s*(º|o|°)?\\s*(ao|a)\\s*[6-9]/.test(textoAno);
+      const multiano = /\b(ao|a)\b/.test(textoAno) || /\b[6-9]\s*(º|o|°)?\s*(ao|a)\s*[6-9]/.test(textoAno);
       const tipo = normText(obra && obra.tipoMaterial);
       const titulo = normText(obra && obra.titulo);
       const apoio = /resolucao|gabarito|caderno de respostas|formacao|documento curricular/.test(tipo + ' ' + titulo);
