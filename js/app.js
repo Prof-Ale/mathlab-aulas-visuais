@@ -922,8 +922,10 @@
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => (c.classificacao === 'documental_por_codigo_declarado' || c.classificacao === 'confirmada_por_evidencia'))).map((po) => po.objetivoId || po.codigoObjetivo);
-        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), okIds);
+        /* Documental (ou alias legado) não suprime a busca em outros volumes:
+           só validação docente explicitamente registrada suprime. */
+        const validadasIds = P.objetivosComValidacaoDocente ? P.objetivosComValidacaoDocente(cruzamentoMrd) : [];
+        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), validadasIds);
       }
     } catch (_) { foraDoBimestre = []; }
     return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };

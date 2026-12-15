@@ -771,3 +771,57 @@ test('cenário equivalente declarado: 6º ano 1º bimestre, 18 referências sint
   assert.match(req, /derivado do volume oficial SEDUC/);
   assert.match(req, /OBJ-004/);
 });
+
+test('revisão PR #105: documental não suprime busca em outros volumes; validação docente explícita suprime', () => {
+  const objs = [{ id: 'OBJ-V', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] }];
+  const noBimestre = [{ workId: 'A', title: 'Obra A', volume: 'Volume 1', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
+  const outrosVolumes = [{ workId: 'B', title: 'Obra B', volume: 'Volume 3', sectionTitle: 'Porcentagem em outro volume', pages: { start: 6, end: 9 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
+  // Sem validação registrada: documental existe, mas a busca continua.
+  const cr = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1 });
+  assert.equal(cr.porObjetivo[0].melhorClassificacao, 'documental_por_codigo_declarado');
+  assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, false);
+  assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
+  assert.deepEqual(P.objetivosComValidacaoDocente(cr), []);
+  const achados = P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(cr));
+  assert.equal(achados.length, 1);
+  assert.equal(achados[0].codigoObjetivo, 'OBJ-V');
+  // Alias legado também não é validação pedagógica.
+  const legado = { porObjetivo: [{ codigoObjetivo: 'OBJ-V', correspondencias: [{ classificacao: 'confirmada_por_evidencia' }] }] };
+  assert.deepEqual(P.objetivosComValidacaoDocente(legado), []);
+  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(legado)).length, 1);
+  // Validação docente explicitamente registrada: política adotada permite suprimir.
+  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem' }] });
+  assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, true);
+  assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, false);
+  assert.deepEqual(P.objetivosComValidacaoDocente(crVal), ['OBJ-V']);
+  assert.deepEqual(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(crVal)), []);
+});
+
+test('revisão PR #105 P1.2: ambas as versões da duplicata divergente recebem o mesmo id de conflito', () => {
+  const objs = [{ id: 'OBJ-D', descricao: 'Frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
+  const base = { workId: 'W-DUP', title: 'Livro', volume: 'Volume 2', sectionTitle: 'Frações equivalentes', pages: { start: 10, end: 15 } };
+  const refs = [
+    Object.assign({}, base, { bimestreDeclarado: 2, bimestreOrigem: 'secao', declaredSkills: ['EF06MA07'] }),
+    Object.assign({}, base, { bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA08'] })
+  ];
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2 });
+  assert.equal(cr.conflitosMetadadosDuplicadas.length, 1);
+  const conflitoId = cr.conflitosMetadadosDuplicadas[0].conflitoId;
+  assert.ok(conflitoId);
+  assert.deepEqual(cr.conflitosMetadadosDuplicadas[0].indicesOriginais, [0, 1]);
+  // As duas versões aparecem (correspondência + seção sem objetivo) com o mesmo id.
+  const comId = []
+    .concat(cr.porObjetivo.flatMap((po) => po.correspondencias))
+    .concat(cr.secoesSemObjetivo)
+    .filter((x) => x.conflitoMetadadosId === conflitoId);
+  assert.equal(comId.length, 2);
+  assert.ok(comId.every((x) => x.conflitoMetadados === true && x.conflitoMetadadosIds.includes(conflitoId)));
+  // Metadados originais preservados e entrada não mutada.
+  assert.deepEqual(refs.map((r) => r.bimestreDeclarado), [2, 3]);
+  assert.equal(refs[0].conflitoMetadadosId, undefined);
+  // Duplicata concordante continua deduplicada, sem conflito.
+  const concordantes = [refs[0], Object.assign({}, refs[0])];
+  const cr2 = P.cruzarObjetivosComMrd(objs, concordantes, { ano: 6, bimestre: 2 });
+  assert.equal(cr2.resumoAuditoria.totalReferenciasUnicas, 1);
+  assert.equal(cr2.conflitosMetadadosDuplicadas.length, 0);
+});

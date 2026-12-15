@@ -378,7 +378,7 @@
   function motivosPendenciaDocente(cor) {
     const motivos = [];
     const cls = normalizarClassificacao(cor && cor.classificacao);
-    if (cls === CLASSIFICACAO_DOCUMENTAL) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
+    if (cls === CLASSIFICACAO_DOCUMENTAL && !(cor && cor.validacaoDocenteRegistrada === true)) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
     else if (cls === 'parcialmente_sustentada') motivos.push('evidência parcial/lexical; validação pedagógica pendente');
     else motivos.push('classificação ' + cls + '; sem confirmação docente');
     if (cor && cor.conflitoBncc) motivos.push('conflito entre códigos BNCC declarados e objetivo');
@@ -389,6 +389,19 @@
     else if (origem === 'derivado_volume_oficial') motivos.push('bimestre derivado do volume oficial, não declarado na seção');
     if (cor && cor.conflitoMetadados) motivos.push('conflito de metadados entre duplicatas da mesma referência');
     return motivos;
+  }
+
+  /* Política de supressão da busca em outros volumes (revisão PR #105):
+     correspondência documental — inclusive via alias legado
+     confirmada_por_evidencia — NUNCA suprime a busca por alternativas.
+     Só validação docente explicitamente registrada
+     (validacaoDocenteRegistrada === true, default pendente/false) suprime. */
+  function objetivosComValidacaoDocente(cruzamento) {
+    const porObjetivo = cruzamento && Array.isArray(cruzamento.porObjetivo) ? cruzamento.porObjetivo : [];
+    return porObjetivo
+      .filter((po) => (po.correspondencias || []).some((c) => c.validacaoDocenteRegistrada === true))
+      .map((po) => po.objetivoId || po.codigoObjetivo)
+      .filter(Boolean);
   }
 
   function formatarPaginasRef(pages) {
@@ -422,7 +435,8 @@
     entrada.forEach((r, indiceOriginal) => {
       const chave = chaveRef(r);
       if (indicePorChave.has(chave)) {
-        const mantida = entrada[indicePorChave.get(chave)];
+        const registroMantida = indicePorChave.get(chave);
+        const mantida = entrada[registroMantida.indiceOriginal];
         const camposDivergentes = [];
         const a = JSON.parse(assinaturaMetadados(mantida)), b = JSON.parse(assinaturaMetadados(r));
         if (JSON.stringify(a.bncc) !== JSON.stringify(b.bncc)) camposDivergentes.push('habilidadesBnccDeclaradas');
@@ -430,19 +444,41 @@
         if (a.bimestreOrigem !== b.bimestreOrigem) camposDivergentes.push('bimestreOrigem');
         if (a.volume !== b.volume) camposDivergentes.push('volume');
         if (camposDivergentes.length) {
-          const conflito = { indiceOriginal, indiceMantido: indicePorChave.get(chave), chave, conflitoMetadados: true, camposDivergentes, mantidasAmbas: true, motivo: 'Mesma referência com metadados curriculares divergentes (' + camposDivergentes.join(', ') + '); ambas as versões preservadas para decisão docente, nenhuma descartada.' };
+          /* P1.2 complementar: AMBAS as versões recebem a identificação
+             rastreável do MESMO conflito (id compartilhado), preservando
+             metadados originais; sinalizar só a segunda não basta. */
+          const conflitoId = 'conflito-metadados-duplicata-' + registroMantida.indiceOriginal + '-' + indiceOriginal;
+          const conflito = { conflitoId, indicesOriginais: [registroMantida.indiceOriginal, indiceOriginal], indiceOriginal, indiceMantido: registroMantida.indiceOriginal, chave, conflitoMetadados: true, camposDivergentes, mantidasAmbas: true, motivo: 'Mesma referência com metadados curriculares divergentes (' + camposDivergentes.join(', ') + '); ambas as versões preservadas para decisão docente, nenhuma descartada.' };
           referenciasDuplicadas.push(conflito);
           conflitosMetadadosDuplicadas.push(conflito);
-          refs.push(Object.assign({}, r, { conflitoMetadadosDuplicata: camposDivergentes.slice() }));
+          const primeira = refs[registroMantida.posicaoRefs];
+          refs[registroMantida.posicaoRefs] = Object.assign({}, primeira, {
+            conflitoMetadadosDuplicata: Array.from(new Set([].concat(primeira.conflitoMetadadosDuplicata || [], camposDivergentes))),
+            conflitoMetadadosId: primeira.conflitoMetadadosId || conflitoId,
+            conflitoMetadadosIds: Array.from(new Set([].concat(primeira.conflitoMetadadosIds || [], [conflitoId])))
+          });
+          refs.push(Object.assign({}, r, {
+            conflitoMetadadosDuplicata: camposDivergentes.slice(),
+            conflitoMetadadosId: conflitoId,
+            conflitoMetadadosIds: [conflitoId]
+          }));
           return;
         }
-        referenciasDuplicadas.push({ indiceOriginal, indiceMantido: indicePorChave.get(chave), chave, conflitoMetadados: false, motivo: 'Referência repetida na entrada com metadados concordantes; mantida uma única ocorrência no cruzamento.' });
+        referenciasDuplicadas.push({ indiceOriginal, indiceMantido: registroMantida.indiceOriginal, chave, conflitoMetadados: false, motivo: 'Referência repetida na entrada com metadados concordantes; mantida uma única ocorrência no cruzamento.' });
         return;
       }
-      indicePorChave.set(chave, indiceOriginal);
+      indicePorChave.set(chave, { indiceOriginal, posicaoRefs: refs.length });
       refs.push(r);
     });
     const bimSolicitado = o.bimestre != null && o.bimestre !== '' ? Number(o.bimestre) : null;
+    /* Validação docente só existe se explicitamente registrada em
+       opts.validacoesDocentes: [{ codigoObjetivo, obra?, secao? }].
+       Ausência = pendente (false); nunca presumida da classificação. */
+    const validacoesDocentes = Array.isArray(o.validacoesDocentes) ? o.validacoesDocentes : [];
+    const temValidacaoDocente = (objId, ref) => validacoesDocentes.some((v) => v
+      && (v.codigoObjetivo || v.objetivoId) === objId
+      && (v.obra == null || v.obra === (ref.title || null))
+      && (v.secao == null || v.secao === (ref.sectionTitle || null)));
     const metadadosAusentes = [];
     const metadadosAusentesDetalhes = [];
     const seenAusentes = new Set();
@@ -525,8 +561,11 @@
           bimestreOrigemNormalizada: normalizarBimestreOrigem(ref),
           bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(ref)],
           classificacao, classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[classificacao],
-          validacaoPedagogicaPendente: true,
+          validacaoDocenteRegistrada: temValidacaoDocente(obj.id, ref),
+          validacaoPedagogicaPendente: !temValidacaoDocente(obj.id, ref),
           conflitoMetadados: Boolean(ref.conflitoMetadadosDuplicata),
+          conflitoMetadadosId: ref.conflitoMetadadosId || null,
+          conflitoMetadadosIds: Array.isArray(ref.conflitoMetadadosIds) ? ref.conflitoMetadadosIds.slice() : [],
           evidencia: evidencias.join(' | '), conflitoBncc: bnccIncompativel,
           divergenciaSequencia: divBimestre, sequenciaNaoVerificavel,
           notaSequencia: divBimestre
@@ -573,6 +612,8 @@
       bimestreOrigemNormalizada: normalizarBimestreOrigem(r),
       bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(r)],
       conflitoMetadados: Boolean(r.conflitoMetadadosDuplicata),
+      conflitoMetadadosId: r.conflitoMetadadosId || null,
+      conflitoMetadadosIds: Array.isArray(r.conflitoMetadadosIds) ? r.conflitoMetadadosIds.slice() : [],
       habilidadesDeclaradas: Array.isArray(r.declaredSkills) ? r.declaredSkills : []
     }));
     referenciasSemEvidencia.forEach((x) => {
@@ -601,11 +642,13 @@
   /* Onde um objetivo do bimestre aparece nos outros volumes. Serve para o caso do Guia colocar um conteúdo
      num bimestre e o livro da SEDUC trazer em outro volume (ex.: porcentagem no Volume 3). Só lista
      evidência forte (habilidade BNCC declarada em comum) fora do bimestre solicitado, e só para objetivos
-     que não têm correspondência confirmada dentro do bimestre. Informa, não decide. */
-  function localizarEmOutroVolume(objs, refsVolumes, bimestre, confirmadasNoBimestre) {
+     que não têm validação docente explicitamente registrada dentro do bimestre.
+     Correspondência documental (ou alias legado) não suprime esta busca.
+     Informa, não decide. */
+  function localizarEmOutroVolume(objs, refsVolumes, bimestre, validadasDocenteNoBimestre) {
     const bim = Number(bimestre);
     const refs = (Array.isArray(refsVolumes) ? refsVolumes : []).filter((r) => r && r.bimestreDeclarado != null && Number(r.bimestreDeclarado) !== bim);
-    const jaOk = new Set(Array.isArray(confirmadasNoBimestre) ? confirmadasNoBimestre : []);
+    const jaOk = new Set(Array.isArray(validadasDocenteNoBimestre) ? validadasDocenteNoBimestre : []);
     const out = [];
     (Array.isArray(objs) ? objs : []).forEach((o) => {
       if (jaOk.has(o.id)) return;
@@ -661,7 +704,8 @@
               classificacaoEpistemologica: cls,
               classificacaoLegada: clsBruta !== cls ? clsBruta : null,
               classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[cls] || cls,
-              validacaoPedagogicaPendente: true,
+              validacaoDocenteRegistrada: cor.validacaoDocenteRegistrada === true,
+              validacaoPedagogicaPendente: cor.validacaoDocenteRegistrada !== true,
               conflitoBncc: Boolean(cor.conflitoBncc),
               divergenciaSequencia: Boolean(cor.divergenciaSequencia),
               sequenciaNaoVerificavel: corNorm.sequenciaNaoVerificavel,
@@ -670,6 +714,8 @@
               bimestreOrigemNormalizada: temObraReal ? corNorm.bimestreOrigemNormalizada : null,
               bimestreOrigemRotulo: temObraReal ? (ROTULO_BIMESTRE_ORIGEM[corNorm.bimestreOrigemNormalizada] || null) : null,
               conflitoMetadados: Boolean(cor.conflitoMetadados),
+              conflitoMetadadosId: cor.conflitoMetadadosId || null,
+              conflitoMetadadosIds: Array.isArray(cor.conflitoMetadadosIds) ? cor.conflitoMetadadosIds.slice() : [],
               justificativa: cor.justificativa || cor.notaSequencia || cor.evidencia,
               motivosPendenciaDocente: motivosPend,
               pendenciaConfirmacaoDocente: motivosPend.length > 0
@@ -1320,5 +1366,5 @@
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, objetivosComValidacaoDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });
