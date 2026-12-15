@@ -940,13 +940,13 @@
     if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
       return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
         (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
-        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + '">Revogar validação</button></div></div>';
+        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Revogar validação</button></div></div>';
     }
-    const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Math.abs(Array.from(chave).reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 100000);
+    const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Array.from(chave).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) >>> 0), 7).toString(36);
     return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span>' +
       '<label for="' + idJ + '">Justificativa da validação docente (' + esc(c.codigoObjetivo) + ')</label>' +
       '<input id="' + idJ + '" data-val-just="' + chave + '" placeholder="Por que esta seção desenvolve o objetivo?">' +
-      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + '">Registrar validação docente</button></div>' +
+      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Registrar validação docente</button></div>' +
       '<small class="muted">Usa o nome em “Professor responsável” (portão editorial). Sem registro, a busca em outros volumes continua.</small></div>';
   }
   function vBimestre() {

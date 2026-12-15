@@ -916,3 +916,26 @@ test('validação docente: registro exige quem+justificativa, revoga e reflete e
   assert.equal(cr2.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
   assert.deepEqual(P.referenciasComValidacaoDocente(cr2), []);
 });
+
+test('homologação PR #106: flag legada sem quem/justificativa não valida, não suprime, não vai à IA; hash de contexto muda com validação', () => {
+  const objs = [{ id: 'OBJ-L', descricao: 'Frações', bnccCodigos: ['EF06MA07'] }];
+  const refs = [{ title: 'Obra A', volume: 'Volume 2', sectionTitle: 'Frações', bimestreDeclarado: 2, declaredSkills: ['EF06MA07'] }];
+  // Cruzamento/snapshot legado: flag true, sem validacaoDocente completa.
+  const cruzLegado = { porObjetivo: [{ codigoObjetivo: 'OBJ-L', correspondencias: [{ codigoObjetivo: 'OBJ-L', obra: 'Obra A', volume: 'Volume 2', secao: 'Frações', classificacao: 'documental_por_codigo_declarado', validacaoDocenteRegistrada: true }] }] };
+  assert.deepEqual(P.referenciasComValidacaoDocente(cruzLegado), []);
+  assert.equal(P.localizarEmOutroVolume(objs, refs, 1, P.referenciasComValidacaoDocente(cruzLegado)).length, 1);
+  const rast = P.gerarRastreabilidadePlano({ aulas: [{ numero: 1, objetivos: ['OBJ-L'] }] }, cruzLegado, refs);
+  assert.equal(rast.aulas[0].origens[0].validacaoDocenteRegistrada, false);
+  assert.equal(rast.aulas[0].origens[0].validacaoPedagogicaPendente, true);
+  const req = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cruzLegado });
+  assert.doesNotMatch(req, /"validadoPor": null/);
+  // Identidade divergente dentro de validacaoDocente também não valida.
+  const cruzDivergente = JSON.parse(JSON.stringify(cruzLegado));
+  cruzDivergente.porObjetivo[0].correspondencias[0].validacaoDocente = { codigoObjetivo: 'OBJ-L', obra: 'Obra A', volume: 'Volume 3', secao: 'Frações', validadoPor: 'Prof. Teste', justificativa: 'Ok.' };
+  assert.deepEqual(P.referenciasComValidacaoDocente(cruzDivergente), []);
+  // Registrar/revogar altera o hash de contexto (invalida snapshot aprovado).
+  const base = { ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs };
+  const sem = P.construirContextoHash(Object.assign({}, base, { validacoesDocentes: [] }));
+  const com = P.construirContextoHash(Object.assign({}, base, { validacoesDocentes: [{ codigoObjetivo: 'OBJ-L', obra: 'Obra A', volume: 'Volume 2', secao: 'Frações', validadoPor: 'Prof. Teste', justificativa: 'Ok.' }] }));
+  assert.notEqual(sem, com);
+});

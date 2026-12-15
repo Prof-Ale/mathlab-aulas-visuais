@@ -104,6 +104,8 @@ test('E2E validação docente: registrar, persistir, revogar no Planejar bimestr
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#bim-mrd-cruzamento').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
+  const larguraPagina = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+  assert.ok(larguraPagina.scroll <= larguraPagina.inner + 1, 'rolagem horizontal contida no componente, sem deslocar a página: ' + JSON.stringify(larguraPagina));
   await page.screenshot({ path: path.join(ROOT, 'tests', '.tmp-validacao-mobile.png') });
   assert.deepEqual(errors, []);
 });
