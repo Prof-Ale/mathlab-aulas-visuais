@@ -378,9 +378,10 @@
   function motivosPendenciaDocente(cor) {
     const motivos = [];
     const cls = normalizarClassificacao(cor && cor.classificacao);
-    if (cls === CLASSIFICACAO_DOCUMENTAL && !(cor && cor.validacaoDocenteRegistrada === true)) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
-    else if (cls === 'parcialmente_sustentada') motivos.push('evidência parcial/lexical; validação pedagógica pendente');
-    else motivos.push('classificação ' + cls + '; sem confirmação docente');
+    const validada = Boolean(cor && cor.validacaoDocenteRegistrada === true);
+    if (cls === CLASSIFICACAO_DOCUMENTAL && !validada) motivos.push('correspondência apenas documental por código BNCC declarado; validação pedagógica do conteúdo pendente');
+    else if (cls === 'parcialmente_sustentada' && !validada) motivos.push('evidência parcial/lexical; validação pedagógica pendente');
+    else if (!validada) motivos.push('classificação ' + cls + '; sem confirmação docente');
     if (cor && cor.conflitoBncc) motivos.push('conflito entre códigos BNCC declarados e objetivo');
     if (cor && cor.divergenciaSequencia) motivos.push('divergência de sequência/bimestre: antecipar ou retomar é decisão docente');
     const origem = cor && cor.bimestreOrigemNormalizada;
@@ -402,6 +403,38 @@
       .filter((po) => (po.correspondencias || []).some((c) => c.validacaoDocenteRegistrada === true))
       .map((po) => po.objetivoId || po.codigoObjetivo)
       .filter(Boolean);
+  }
+
+  /* Registro de validação docente (evolução pós-PR #105): decisão humana
+     explícita, com quem/quando/justificativa obrigatória. Nunca presumida
+     da classificação documental nem do alias legado. Funções puras: a
+     persistência (localStorage) vive na interface. */
+  function normalizarValidacoesDocentes(lista) {
+    return (Array.isArray(lista) ? lista : [])
+      .filter((v) => v && typeof v === 'object' && (v.codigoObjetivo || v.objetivoId))
+      .map((v) => ({
+        codigoObjetivo: String(v.codigoObjetivo || v.objetivoId),
+        obra: v.obra != null ? String(v.obra) : null,
+        secao: v.secao != null ? String(v.secao) : null,
+        volume: v.volume != null ? String(v.volume) : null,
+        validadoPor: String(v.validadoPor || '').trim(),
+        validadoEm: v.validadoEm || null,
+        justificativa: String(v.justificativa || '').trim()
+      }))
+      .filter((v) => v.validadoPor && v.justificativa);
+  }
+  function mesmaValidacao(a, b) {
+    return a.codigoObjetivo === b.codigoObjetivo && (a.obra || null) === (b.obra || null) && (a.secao || null) === (b.secao || null);
+  }
+  function registrarValidacaoDocente(lista, registro) {
+    const reg = normalizarValidacoesDocentes([registro])[0];
+    if (!reg) return { ok: false, error: 'Validação docente exige objetivo, nome do professor e justificativa.' };
+    const atual = normalizarValidacoesDocentes(lista).filter((v) => !mesmaValidacao(v, reg));
+    return { ok: true, validacoes: atual.concat([Object.assign({}, reg, { validadoEm: reg.validadoEm || new Date().toISOString() })]) };
+  }
+  function revogarValidacaoDocente(lista, alvo) {
+    const alvoNorm = { codigoObjetivo: String((alvo && (alvo.codigoObjetivo || alvo.objetivoId)) || ''), obra: alvo && alvo.obra != null ? String(alvo.obra) : null, secao: alvo && alvo.secao != null ? String(alvo.secao) : null };
+    return normalizarValidacoesDocentes(lista).filter((v) => !mesmaValidacao(v, alvoNorm));
   }
 
   function formatarPaginasRef(pages) {
@@ -474,11 +507,11 @@
     /* Validação docente só existe se explicitamente registrada em
        opts.validacoesDocentes: [{ codigoObjetivo, obra?, secao? }].
        Ausência = pendente (false); nunca presumida da classificação. */
-    const validacoesDocentes = Array.isArray(o.validacoesDocentes) ? o.validacoesDocentes : [];
-    const temValidacaoDocente = (objId, ref) => validacoesDocentes.some((v) => v
-      && (v.codigoObjetivo || v.objetivoId) === objId
+    const validacoesDocentes = normalizarValidacoesDocentes(o.validacoesDocentes);
+    const validacaoDocenteDe = (objId, ref) => validacoesDocentes.find((v) => v.codigoObjetivo === objId
       && (v.obra == null || v.obra === (ref.title || null))
-      && (v.secao == null || v.secao === (ref.sectionTitle || null)));
+      && (v.secao == null || v.secao === (ref.sectionTitle || null))) || null;
+    const temValidacaoDocente = (objId, ref) => Boolean(validacaoDocenteDe(objId, ref));
     const metadadosAusentes = [];
     const metadadosAusentesDetalhes = [];
     const seenAusentes = new Set();
@@ -562,6 +595,7 @@
           bimestreOrigemRotulo: ROTULO_BIMESTRE_ORIGEM[normalizarBimestreOrigem(ref)],
           classificacao, classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[classificacao],
           validacaoDocenteRegistrada: temValidacaoDocente(obj.id, ref),
+          validacaoDocente: validacaoDocenteDe(obj.id, ref),
           validacaoPedagogicaPendente: !temValidacaoDocente(obj.id, ref),
           conflitoMetadados: Boolean(ref.conflitoMetadadosDuplicata),
           conflitoMetadadosId: ref.conflitoMetadadosId || null,
@@ -705,6 +739,7 @@
               classificacaoLegada: clsBruta !== cls ? clsBruta : null,
               classificacaoRotulo: CLASSIFICACAO_EPISTEMOLOGICA[cls] || cls,
               validacaoDocenteRegistrada: cor.validacaoDocenteRegistrada === true,
+              validacaoDocente: cor.validacaoDocenteRegistrada === true ? (cor.validacaoDocente || null) : null,
               validacaoPedagogicaPendente: cor.validacaoDocenteRegistrada !== true,
               conflitoBncc: Boolean(cor.conflitoBncc),
               divergenciaSequencia: Boolean(cor.divergenciaSequencia),
@@ -809,6 +844,7 @@
         correspondenciasParciaisOuInconclusivas: (cruz.porObjetivo || []).flatMap((po) => (po.correspondencias || [])
           .filter((c) => normalizarClassificacao(c.classificacao) !== CLASSIFICACAO_DOCUMENTAL || c.conflitoBncc || c.divergenciaSequencia || c.sequenciaNaoVerificavel)
           .map((c) => ({ codigoObjetivo: po.codigoObjetivo, obra: c.obra, secao: c.secao, classificacao: normalizarClassificacao(c.classificacao), conflitoBncc: Boolean(c.conflitoBncc), divergenciaSequencia: Boolean(c.divergenciaSequencia), sequenciaNaoVerificavel: Boolean(c.sequenciaNaoVerificavel), bimestreDeclarado: c.bimestreDeclarado || null, bimestreOrigem: c.bimestreOrigemNormalizada || null, pendenciaConfirmacaoDocente: true, motivosPendenciaDocente: c.motivosPendenciaDocente || motivosPendenciaDocente(c) }))),
+        validacoesDocentesRegistradas: (cruz.porObjetivo || []).flatMap((po) => (po.correspondencias || []).filter((c) => c.validacaoDocenteRegistrada === true).map((c) => ({ codigoObjetivo: po.codigoObjetivo, obra: c.obra, secao: c.secao, validadoPor: c.validacaoDocente ? c.validacaoDocente.validadoPor : null, validadoEm: c.validacaoDocente ? c.validacaoDocente.validadoEm : null, justificativa: c.validacaoDocente ? c.validacaoDocente.justificativa : null }))),
         conflitosMetadadosDuplicadas: cruz.conflitosMetadadosDuplicadas || [],
         referenciasDuplicadas: cruz.referenciasDuplicadas || []
       };
@@ -1366,5 +1402,5 @@
     return limpo;
   }
 
-  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, objetivosComValidacaoDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
+  return { SCHEMA, ANOS, TIPOS_FONTE, ROTULO_FONTE, METODOLOGIAS_REFERENCIA, CLASSIFICACAO_EPISTEMOLOGICA, CLASSIFICACAO_DOCUMENTAL, normalizarClassificacao, normalizarBimestreOrigem, ROTULO_BIMESTRE_ORIGEM, motivosPendenciaDocente, objetivosComValidacaoDocente, normalizarValidacoesDocentes, registrarValidacaoDocente, revogarValidacaoDocente, TIPOS_PEDIDO_PRODUCAO, ESTADOS_PEDIDO_PRODUCAO, radicais, limiteAulas, duracaoAula, objetivosDoBimestre, agregar, mapaFontes, normalizarFontes, cruzarObjetivosComMrd, localizarEmOutroVolume, gerarRastreabilidadePlano, construirContextoHash, verificarValidadeSnapshotEditorial, invalidarAprovacaoPorContexto, criarEstadoEditorialPlano, editarPlanoEditorial, aprovarPlanoEditorial, devolverOuRejeitarPlano, gerarFilaProducao, atualizarEstadoPedido, exportarFilaProducaoJson, buildPlanoRequest, parsePlano, validarPlano };
 });

@@ -881,7 +881,7 @@
   function bimLoad() {
     if (S.bim) return S.bim;
     let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
-    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null }, d || {}, { res: null });
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null, validacoesDocentes: [] }, d || {}, { res: null });
     return S.bim;
   }
   function bimPersist() {
@@ -890,7 +890,7 @@
       localStorage.setItem('mathlab.bim', JSON.stringify({
         ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min,
         fontes: b.fontes, resp: b.resp, aprovPor: b.aprovPor || '', motivoRev: b.motivoRev || '',
-        editorial: b.editorial || null, fila: b.fila || null
+        editorial: b.editorial || null, fila: b.fila || null, validacoesDocentes: Array.isArray(b.validacoesDocentes) ? b.validacoesDocentes : []
       }));
     } catch (e) { /* ignora */ }
   }
@@ -902,7 +902,7 @@
     const svc = mrdSvc();
     const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
-    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
+    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre), validacoesDocentes: b.validacoesDocentes || [] }) : null;
     const versaoCurricular = curr && curr.versaoCurricular;
     const contextoAtual = {
       ano: Number(b.ano),
@@ -914,6 +914,7 @@
       mrdHashAlgorithm: st.hashAlgorithm || null,
       mrdIsCryptographic: Boolean(st.isCryptographicHash),
       mrdReferencias,
+      validacoesDocentes: b.validacoesDocentes || [],
       fontes,
       minutosPorAula: Number(b.min) || 50,
       maxAulas: b.maxAulas
@@ -929,6 +930,21 @@
       }
     } catch (_) { foraDoBimestre = []; }
     return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
+  }
+  function validacaoDocenteHtml(c, b) {
+    if (!c.obra || c.classificacao === 'ausencia_de_referencia' || c.classificacao === 'inconclusivo') return '';
+    const chave = esc(c.codigoObjetivo) + '|' + esc(c.obra) + '|' + esc(c.secao);
+    if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
+      return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
+        (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
+        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + '">Revogar validação</button></div></div>';
+    }
+    const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Math.abs(Array.from(chave).reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 100000);
+    return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span>' +
+      '<label for="' + idJ + '">Justificativa da validação docente (' + esc(c.codigoObjetivo) + ')</label>' +
+      '<input id="' + idJ + '" data-val-just="' + chave + '" placeholder="Por que esta seção desenvolve o objetivo?">' +
+      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + '">Registrar validação docente</button></div>' +
+      '<small class="muted">Usa o nome em “Professor responsável” (portão editorial). Sem registro, a busca em outros volumes continua.</small></div>';
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -972,7 +988,7 @@
           '<td>' + esc((c.habilidadeRelacionada || []).join(', ') || 'Não declarada') + '</td>' +
           '<td><b>' + esc(c.obra) + '</b><br><span class="muted">' + esc(c.volume) + ' · ' + esc(c.secao) + '</span></td>' +
           '<td>' + esc(c.paginas) + '<br><span class="muted">' + esc(c.bimestreDeclarado) + '</span></td>' +
-          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small></td></tr>'
+          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small>' + validacaoDocenteHtml(c, b) + '</td></tr>'
         )).join('') +
         '</tbody></table>' +
         (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
@@ -2264,6 +2280,22 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimsel: (el) => { const b = bimLoad(); b[el.dataset.k] = el.value; if (el.dataset.k === 'ano' || el.dataset.k === 'bimestre') b.res = null; bimPersist(); render(); },
     bimaddfonte: () => { const b = bimLoad(); if (!b.fn.trim()) { toast('Dê um nome à fonte.', true); return; } b.fontes.push({ nome: b.fn.trim(), tipo: b.ft, sumario: b.fs }); b.fn = ''; b.fs = ''; b.res = null; bimPersist(); render(); },
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
+    bimregistrarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, secao] = String(el.dataset.chave || '').split('|');
+      const input = document.getElementById(el.dataset.just);
+      const r = P.registrarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, secao, validadoPor: b.aprovPor, justificativa: input ? input.value : '' });
+      if (!r.ok) { toast(r.error + ' Preencha “Professor responsável” no portão editorial e a justificativa.', true); return; }
+      b.validacoesDocentes = r.validacoes; bimPersist(); render();
+      toast('Validação docente registrada para ' + codigoObjetivo + '.', false);
+    },
+    bimrevogarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, secao] = String(el.dataset.chave || '').split('|');
+      b.validacoesDocentes = P.revogarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, secao });
+      bimPersist(); render();
+      toast('Validação docente revogada para ' + codigoObjetivo + '; volta a pendente.', false);
+    },
     bimcopy: async () => {
       const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
       const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, mrdReferencias: x.mrdReferencias, cruzamentoMrd: x.cruzamentoMrd, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });

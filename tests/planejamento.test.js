@@ -790,7 +790,7 @@ test('revisão PR #105: documental não suprime busca em outros volumes; valida�
   assert.deepEqual(P.objetivosComValidacaoDocente(legado), []);
   assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(legado)).length, 1);
   // Validação docente explicitamente registrada: política adotada permite suprimir.
-  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem' }] });
+  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Seção desenvolve o objetivo.' }] });
   assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, true);
   assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, false);
   assert.deepEqual(P.objetivosComValidacaoDocente(crVal), ['OBJ-V']);
@@ -824,4 +824,38 @@ test('revisão PR #105 P1.2: ambas as versões da duplicata divergente recebem o
   const cr2 = P.cruzarObjetivosComMrd(objs, concordantes, { ano: 6, bimestre: 2 });
   assert.equal(cr2.resumoAuditoria.totalReferenciasUnicas, 1);
   assert.equal(cr2.conflitosMetadadosDuplicadas.length, 0);
+});
+
+
+test('validação docente: registro exige quem+justificativa, revoga e reflete em rastreabilidade/pedido', () => {
+  const objs = [{ id: 'OBJ-V', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] }];
+  const refs = [{ workId: 'A', title: 'Obra A', volume: 'Volume 1', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
+  // Sem justificativa ou sem nome: não registra, continua pendente.
+  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: '  ' }).ok, false);
+  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', justificativa: 'ok' }).ok, false);
+  // Registro válido + round-trip JSON (persistência local).
+  const r = P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Trabalha porcentagem com exemplos e exercícios.' });
+  assert.equal(r.ok, true);
+  const persistidas = JSON.parse(JSON.stringify(r.validacoes));
+  assert.equal(persistidas[0].validadoPor, 'Prof. Teste');
+  assert.ok(persistidas[0].validadoEm);
+  const cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1, validacoesDocentes: persistidas });
+  const cor = cr.porObjetivo[0].correspondencias[0];
+  assert.equal(cor.validacaoDocenteRegistrada, true);
+  assert.equal(cor.pendenciaConfirmacaoDocente, false);
+  assert.equal(cor.validacaoDocente.justificativa, 'Trabalha porcentagem com exemplos e exercícios.');
+  const rast = P.gerarRastreabilidadePlano({ aulas: [{ numero: 1, objetivos: ['OBJ-V'] }] }, cr, refs);
+  const origem = rast.aulas[0].origens[0];
+  assert.equal(origem.validacaoDocenteRegistrada, true);
+  assert.equal(origem.validacaoDocente.validadoPor, 'Prof. Teste');
+  assert.equal(origem.pendenciaConfirmacaoDocente, false);
+  const req = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
+  assert.match(req, /validacoesDocentesRegistradas/);
+  assert.match(req, /Prof\. Teste/);
+  // Revogar: volta pendente e a busca em outros volumes volta.
+  const revogadas = P.revogarValidacaoDocente(persistidas, { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem' });
+  assert.deepEqual(revogadas, []);
+  const cr2 = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1, validacoesDocentes: revogadas });
+  assert.equal(cr2.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
+  assert.deepEqual(P.objetivosComValidacaoDocente(cr2), []);
 });
