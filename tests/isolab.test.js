@@ -210,7 +210,7 @@ test('apostila A4 com IsoLab: uma folha física por página lógica, sem vazias'
     await page.waitForTimeout(600);
     const logicas = await page.evaluate(() => document.querySelectorAll('.mlpage').length);
     const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true });
-    const fisicas = Number((pdf.toString('latin1').match(/\/Count (\d+)/) || [])[1]);
+    const fisicas = (pdf.toString('latin1').match(/\/Type \/Page[^s]/g) || []).length;
     assert.equal(fisicas, logicas, 'página lógica vazou para folha extra ou gerou folha vazia');
   } finally {
     await browser.close();
