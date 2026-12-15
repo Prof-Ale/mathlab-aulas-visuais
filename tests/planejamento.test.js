@@ -239,8 +239,10 @@ test('cruzarObjetivosComMrd: caso obrigatório 6º ano 4º bimestre evidencia di
 
   const r11 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-011');
   const r12 = cr.porObjetivo.find((x) => x.codigoObjetivo === 'OBJ-012');
-  assert.equal(r11.melhorClassificacao, 'parcialmente_sustentada');
-  assert.equal(r12.melhorClassificacao, 'parcialmente_sustentada');
+  assert.equal(r11.melhorClassificacao, 'confirmada_por_evidencia');
+  assert.equal(r12.melhorClassificacao, 'confirmada_por_evidencia');
+  assert.ok(r11.correspondencias.some((x) => x.divergenciaSequencia === true));
+  assert.ok(r12.correspondencias.some((x) => x.divergenciaSequencia === true));
   assert.ok(cr.objetivosEmOutroBimestre.some((x) => x.codigoObjetivo === 'OBJ-011' && x.bimestreDeclarado === 3));
   assert.ok(cr.objetivosEmOutroBimestre.some((x) => x.codigoObjetivo === 'OBJ-012' && x.bimestreDeclarado === 2));
   assert.ok(cr.divergenciasSequencia.length >= 2);
