@@ -263,3 +263,136 @@ test('Correção 4 e 11: hash canônico diferencia SHA-256 vs FNV e fronteira re
   assert.equal(MRD.validateExport(copy).ok, false);
  }
 });
+
+
+test('P1.2: seleção distingue material estruturado do ano, multiano e apoio complementar', async () => {
+ const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+ const exp = {
+  schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-14', versaoCatalogo: 'p1.2', aviso: 'Sintético',
+  obras: [
+   { id: 'W-6', titulo: 'Livro Matemática 6º ano', anoEscolar: '6º ano', etapa: 'Ensino Fundamental', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }], limites: [] },
+   { id: 'W-MULTI', titulo: 'Coleção Matemática 6º ao 9º ano', anoEscolar: '6º ao 9º ano', etapa: 'Ensino Fundamental', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Números racionais', anoEscolar: '6º ano' }, { titulo: 'Equações', anoEscolar: '7º ano' }], limites: [] },
+   { id: 'W-RES', titulo: 'Caderno de Resolução 6º ano', anoEscolar: '6º ano', tipoMaterial: 'caderno_resolucao', secoes: [{ titulo: 'Respostas comentadas', anoEscolar: '6º ano' }], limites: [] },
+   { id: 'W-SEM', titulo: 'Caderno de apoio 6º ano', anoEscolar: '6º ano', tipoMaterial: 'apoio', secoes: [], limites: [] }
+  ]
+ };
+ assert.equal((await svc.importExport(exp)).ok, true);
+ const principal = svc.listWorks({ anoEscolar: '6º ano', perfil: 'cruzamento' });
+ assert.deepEqual(principal.map(x => x.id), ['W-6']);
+ const apoio = svc.listWorks({ anoEscolar: '6º ano', perfil: 'apoio' });
+ assert.ok(apoio.some(x => x.id === 'W-MULTI' && x._elegibilidadeCruzamento.categoria === 'estruturado_multiano'));
+ assert.ok(apoio.some(x => x.id === 'W-RES' && x._elegibilidadeCruzamento.categoria === 'apoio_complementar'));
+ assert.ok(apoio.some(x => x.id === 'W-SEM' && x._elegibilidadeCruzamento.categoria === 'apoio_sem_secoes'));
+ assert.ok(svc.listWorks({ anoEscolar: '6º ano' }).some(x => x.id === 'W-MULTI'));
+});
+
+test('P2 Codex: detecta anos distintos nas seções como multiano e impede vazamento no cruzamento', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-elegibilidade', aviso: 'Sintético',
+    obras: [
+      { id: 'W-6-PURO', titulo: 'Matemática 6o ano', anoEscolar: '6o ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }, { titulo: 'Decimais', anoEscolar: '6° ano' }], limites: [] },
+      { id: 'W-6-7', titulo: 'Matemática 6º ano com extensão', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6º ano' }, { titulo: 'Números inteiros', anoEscolar: '7º ano' }], limites: [] },
+      { id: 'W-6-7-8', titulo: 'Matemática 6º ano ciclo', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Frações', anoEscolar: '6o ano' }, { titulo: 'Equações', anoEscolar: '7o ano' }, { titulo: 'Polinômios', anoEscolar: '8o ano' }], limites: [] },
+      { id: 'W-6A9', titulo: 'Coleção 6º ao 9º ano', anoEscolar: '6º ao 9º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Naturais', anoEscolar: '6º ano' }], limites: [] },
+      { id: 'W-CONTRADIT', titulo: 'Obra contraditória 6º ano', anoEscolar: '6º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Equações 7º', anoEscolar: '7º ano' }], limites: [] },
+      { id: 'W-INCOMP', titulo: 'Obra sem ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Tópico sem ano' }], limites: [] }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  const cruz = svc.listWorks({ anoEscolar: '6º ano', perfil: 'cruzamento' });
+  assert.deepEqual(cruz.map((x) => x.id), ['W-6-PURO']);
+  assert.equal(cruz[0]._elegibilidadeCruzamento.categoria, 'estruturado_ano_especifico');
+  assert.equal(cruz[0]._elegibilidadeCruzamento.elegivelAutomaticamente, true);
+
+  assert.deepEqual(svc.listWorks({ anoEscolar: '6o ano', perfil: 'cruzamento' }).map((x) => x.id), ['W-6-PURO']);
+
+  const apoio6 = svc.listWorks({ anoEscolar: '6º ano', perfil: 'apoio' });
+  const porId = new Map(apoio6.map((x) => [x.id, x._elegibilidadeCruzamento]));
+  assert.equal(porId.get('W-6-7').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-6-7').requerRevisaoDocente, true);
+  assert.equal(porId.get('W-6-7-8').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-6A9').categoria, 'estruturado_multiano');
+  assert.equal(porId.get('W-CONTRADIT').categoria, 'revisao_manual');
+  assert.equal(porId.get('W-CONTRADIT').elegivelAutomaticamente, false);
+
+  const todas = svc.listWorks({});
+  const incomp = todas.find((x) => x.id === 'W-INCOMP');
+  assert.equal(incomp._elegibilidadeCruzamento.categoria, 'revisao_manual');
+  assert.equal(incomp._elegibilidadeCruzamento.elegivelAutomaticamente, false);
+});
+
+test('P2 Codex: normaliza 10/11/12 com 1a/2a/3a serie EM e expande intervalos intermediarios', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-em', aviso: 'Sintético',
+    obras: [
+      { id: 'EM-1', titulo: 'Matemática 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Funções', anoEscolar: '1ª série do Ensino Médio' }], limites: [] },
+      { id: 'EM-2', titulo: 'Matemática 2ª série EM', anoEscolar: '2a serie EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Trigonometria', anoEscolar: '2° ano EM' }], limites: [] },
+      { id: 'EM-3', titulo: 'Matemática 3ª série EM', anoEscolar: '3ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Geometria Analítica', anoEscolar: '3ª série EM' }], limites: [] },
+      { id: 'EM-1A3', titulo: 'Coleção Ensino Médio', anoEscolar: '1ª a 3ª série EM', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Revisão Geral', anoEscolar: '1ª a 3ª série EM' }], limites: [] },
+      { id: 'EM-APOIO', titulo: 'Caderno de Resolução 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'caderno_resolucao', secoes: [{ titulo: 'Respostas', anoEscolar: '1ª série EM' }], limites: [] },
+      { id: 'EM-SEMSEC', titulo: 'Documento Curricular 1ª série EM', anoEscolar: '1ª série EM', tipoMaterial: 'apoio', secoes: [], limites: [] },
+      { id: 'EF-6A9', titulo: 'Coleção 6º ao 9º ano', anoEscolar: '6º ao 9º ano', tipoMaterial: 'livro_didatico_estudante', secoes: [{ titulo: 'Equações', anoEscolar: '7º ano' }], limites: [] }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  // Equivalencia 10 <-> 1a serie EM, 11 <-> 2a serie EM, 12 <-> 3a serie EM
+  assert.deepEqual(svc.listWorks({ anoEscolar: '10', perfil: 'cruzamento' }).map((x) => x.id), ['EM-1']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '1ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-1']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '11', perfil: 'cruzamento' }).map((x) => x.id), ['EM-2']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '2ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-2']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '12', perfil: 'cruzamento' }).map((x) => x.id), ['EM-3']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '3ª série EM', perfil: 'cruzamento' }).map((x) => x.id), ['EM-3']);
+
+  // Materiais de apoio e multiano do EM nao entram automaticamente no cruzamento, mas seguem disponiveis em apoio
+  const apoio10 = svc.listWorks({ anoEscolar: '10', perfil: 'apoio' }).map((x) => x.id);
+  assert.ok(apoio10.includes('EM-1A3'));
+  assert.ok(apoio10.includes('EM-APOIO'));
+  assert.ok(apoio10.includes('EM-SEMSEC'));
+  assert.ok(!apoio10.includes('EM-1'));
+
+  // Intervalos intermediarios no EM (11 / 2a serie EM em 1a a 3a serie EM) e no EF (7o ano em 6o ao 9o ano)
+  assert.deepEqual(svc.listWorks({ anoEscolar: '11', perfil: 'apoio' }).map((x) => x.id), ['EM-1A3']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'apoio' }).map((x) => x.id), ['EF-6A9']);
+  assert.deepEqual(svc.listWorks({ anoEscolar: '7º ano', perfil: 'cruzamento' }).map((x) => x.id), []);
+});
+
+
+test('P2 Codex: usa a etapa para diferenciar 1º ano do EF e 1º ano do EM', async () => {
+  const svc = MRD.createMrdService({ storage: createMemStorage(false), disableIndexedDb: true });
+  const exp = {
+    schema: 'mathlab.biblioteca-export/1', geradoEm: '2026-12-15', versaoCatalogo: 'p2-etapa-em', aviso: 'Sintético',
+    obras: [
+      {
+        id: 'EM-ANO-CONTEXTUAL', titulo: 'Matemática 1º ano', anoEscolar: '1º ano', etapa: 'Ensino Médio',
+        tipoMaterial: 'livro_didatico_estudante',
+        secoes: [
+          { titulo: 'Funções', anoEscolar: '1º ano' },
+          { titulo: 'Modelagem matemática', anoEscolar: null }
+        ],
+        limites: []
+      },
+      {
+        id: 'EF-ANO-CONTEXTUAL', titulo: 'Matemática 1º ano', anoEscolar: '1º ano', etapa: 'Ensino Fundamental',
+        tipoMaterial: 'livro_didatico_estudante',
+        secoes: [{ titulo: 'Números e operações', anoEscolar: '1º ano' }],
+        limites: []
+      }
+    ]
+  };
+  assert.equal((await svc.importExport(exp)).ok, true);
+
+  const ensinoMedio = svc.listWorks({ anoEscolar: '10', perfil: 'cruzamento' });
+  assert.deepEqual(ensinoMedio.map((x) => x.id), ['EM-ANO-CONTEXTUAL']);
+  assert.deepEqual(ensinoMedio[0]._elegibilidadeCruzamento.anosDetectados, ['10']);
+
+  const ensinoMedioPorExtenso = svc.listWorks({ anoEscolar: '1ª série EM', perfil: 'cruzamento' });
+  assert.deepEqual(ensinoMedioPorExtenso.map((x) => x.id), ['EM-ANO-CONTEXTUAL']);
+
+  const fundamental = svc.listWorks({ anoEscolar: '1º ano', perfil: 'cruzamento' });
+  assert.deepEqual(fundamental.map((x) => x.id), ['EF-ANO-CONTEXTUAL']);
+  assert.deepEqual(fundamental[0]._elegibilidadeCruzamento.anosDetectados, ['1']);
+});
