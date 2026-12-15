@@ -923,17 +923,20 @@
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        /* Documental (ou alias legado) não suprime a busca em outros volumes:
-           só validação docente explicitamente registrada suprime. */
-        const validadasIds = P.objetivosComValidacaoDocente ? P.objetivosComValidacaoDocente(cruzamentoMrd) : [];
-        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), validadasIds);
+        /* Documental (ou alias legado) não suprime a busca em outros volumes.
+           Validação docente suprime só a referência exata validada
+           (objetivo+obra+volume+seção), nunca o objetivo inteiro. */
+        const refsValidadas = P.referenciasComValidacaoDocente ? P.referenciasComValidacaoDocente(cruzamentoMrd) : [];
+        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), refsValidadas);
       }
     } catch (_) { foraDoBimestre = []; }
     return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
   }
   function validacaoDocenteHtml(c, b) {
     if (!c.obra || c.classificacao === 'ausencia_de_referencia' || c.classificacao === 'inconclusivo') return '';
-    const chave = esc(c.codigoObjetivo) + '|' + esc(c.obra) + '|' + esc(c.secao);
+    const idRef = c.identidadeReferencia || null;
+    if (!idRef) return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span><br><small class="muted">Identificação da referência incompleta (obra, volume ou seção ausente): não é possível registrar validação inequívoca desta referência.</small></div>';
+    const chave = [idRef.codigoObjetivo, idRef.obra, idRef.volume, idRef.secao].map(encodeURIComponent).join('|');
     if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
       return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
         (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
@@ -2282,17 +2285,17 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
     bimregistrarvalidacao: (el) => {
       const b = bimLoad(), P = window.MathLabPlanejamento;
-      const [codigoObjetivo, obra, secao] = String(el.dataset.chave || '').split('|');
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
       const input = document.getElementById(el.dataset.just);
-      const r = P.registrarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, secao, validadoPor: b.aprovPor, justificativa: input ? input.value : '' });
+      const r = P.registrarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao, validadoPor: b.aprovPor, justificativa: input ? input.value : '' });
       if (!r.ok) { toast(r.error + ' Preencha “Professor responsável” no portão editorial e a justificativa.', true); return; }
       b.validacoesDocentes = r.validacoes; bimPersist(); render();
       toast('Validação docente registrada para ' + codigoObjetivo + '.', false);
     },
     bimrevogarvalidacao: (el) => {
       const b = bimLoad(), P = window.MathLabPlanejamento;
-      const [codigoObjetivo, obra, secao] = String(el.dataset.chave || '').split('|');
-      b.validacoesDocentes = P.revogarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, secao });
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
+      b.validacoesDocentes = P.revogarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao });
       bimPersist(); render();
       toast('Validação docente revogada para ' + codigoObjetivo + '; volta a pendente.', false);
     },

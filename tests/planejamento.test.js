@@ -772,29 +772,82 @@ test('cenário equivalente declarado: 6º ano 1º bimestre, 18 referências sint
   assert.match(req, /OBJ-004/);
 });
 
-test('revisão PR #105: documental não suprime busca em outros volumes; validação docente explícita suprime', () => {
+test('revisão PR #105/#106: documental não suprime; validação suprime só a referência exata', () => {
   const objs = [{ id: 'OBJ-V', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] }];
   const noBimestre = [{ workId: 'A', title: 'Obra A', volume: 'Volume 1', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
   const outrosVolumes = [{ workId: 'B', title: 'Obra B', volume: 'Volume 3', sectionTitle: 'Porcentagem em outro volume', pages: { start: 6, end: 9 }, bimestreDeclarado: 3, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
-  // Sem validação registrada: documental existe, mas a busca continua.
   const cr = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1 });
   assert.equal(cr.porObjetivo[0].melhorClassificacao, 'documental_por_codigo_declarado');
   assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, false);
-  assert.equal(cr.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
-  assert.deepEqual(P.objetivosComValidacaoDocente(cr), []);
-  const achados = P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(cr));
-  assert.equal(achados.length, 1);
-  assert.equal(achados[0].codigoObjetivo, 'OBJ-V');
-  // Alias legado também não é validação pedagógica.
+  assert.deepEqual(P.referenciasComValidacaoDocente(cr), []);
+  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.referenciasComValidacaoDocente(cr)).length, 1);
+  // Alias legado e código de objetivo solto (formato antigo) não suprimem nada.
   const legado = { porObjetivo: [{ codigoObjetivo: 'OBJ-V', correspondencias: [{ classificacao: 'confirmada_por_evidencia' }] }] };
-  assert.deepEqual(P.objetivosComValidacaoDocente(legado), []);
-  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(legado)).length, 1);
-  // Validação docente explicitamente registrada: política adotada permite suprimir.
-  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Seção desenvolve o objetivo.' }] });
+  assert.deepEqual(P.referenciasComValidacaoDocente(legado), []);
+  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, ['OBJ-V']).length, 1);
+  // Validar a referência do bimestre NÃO valida o objetivo nem suprime outra referência.
+  const crVal = P.cruzarObjetivosComMrd(objs, noBimestre, { ano: 6, bimestre: 1, validacoesDocentes: [{ codigoObjetivo: 'OBJ-V', obra: 'Obra A', volume: 'Volume 1', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Seção desenvolve o objetivo.' }] });
   assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoDocenteRegistrada, true);
-  assert.equal(crVal.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, false);
-  assert.deepEqual(P.objetivosComValidacaoDocente(crVal), ['OBJ-V']);
-  assert.deepEqual(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.objetivosComValidacaoDocente(crVal)), []);
+  assert.equal(P.referenciasComValidacaoDocente(crVal).length, 1);
+  assert.equal(P.localizarEmOutroVolume(objs, outrosVolumes, 1, P.referenciasComValidacaoDocente(crVal)).length, 1,
+    'outra referência do mesmo objetivo continua buscável');
+  // Supressão só no escopo exato: validar a própria referência de outro volume a retira, e só ela.
+  const valExata = [{ codigoObjetivo: 'OBJ-V', obra: 'Obra B', volume: 'Volume 3', secao: 'Porcentagem em outro volume' }];
+  assert.deepEqual(P.localizarEmOutroVolume(objs, outrosVolumes, 1, valExata), []);
+});
+
+test('PR #106 P0: identidade objetivo+obra+volume+seção — colisão entre volumes, revogação, persistência, incompletos', () => {
+  const objs = [{ id: 'OBJ-C', descricao: 'Frações equivalentes.', bnccCodigos: ['EF06MA07'] }];
+  const mk = (volume, bim) => ({ workId: 'W-' + volume, title: 'Livro do Estudante', volume, sectionTitle: 'Frações equivalentes', pages: { start: 10, end: 15 }, bimestreDeclarado: bim, bimestreOrigem: 'secao', declaredSkills: ['EF06MA07'] });
+  const refs = [mk('Volume 2', 2), mk('Volume 3', 3)];
+  const id1 = { codigoObjetivo: 'OBJ-C', obra: 'Livro do Estudante', volume: 'Volume 2', secao: 'Frações equivalentes' };
+  const id2 = Object.assign({}, id1, { volume: 'Volume 3' });
+  // A: validar a 1ª não valida a 2ª (mesma obra/seção, volume diferente).
+  const r1 = P.registrarValidacaoDocente([], Object.assign({}, id1, { validadoPor: 'Prof. Teste', justificativa: 'Volume 2 desenvolve o objetivo.' }));
+  assert.equal(r1.ok, true);
+  let cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2, validacoesDocentes: r1.validacoes });
+  let cors = cr.porObjetivo[0].correspondencias;
+  assert.equal(cors.find((c) => c.volume === 'Volume 2').validacaoDocenteRegistrada, true);
+  assert.equal(cors.find((c) => c.volume === 'Volume 3').validacaoDocenteRegistrada, false);
+  assert.equal(cors.find((c) => c.volume === 'Volume 3').validacaoPedagogicaPendente, true);
+  // 2ª continua buscável em outro volume; validar a 1ª não a suprime.
+  const achados = P.localizarEmOutroVolume(objs, refs, 2, P.referenciasComValidacaoDocente(cr));
+  assert.equal(achados.length, 1);
+  assert.equal(achados[0].achados[0].volume, 'Volume 3');
+  // C: duas validações distintas persistem independentes (round-trip JSON = reload).
+  const r2 = P.registrarValidacaoDocente(r1.validacoes, Object.assign({}, id2, { validadoPor: 'Prof. Teste', justificativa: 'Volume 3 também desenvolve, em retomada.' }));
+  const persistidas = JSON.parse(JSON.stringify(r2.validacoes));
+  assert.equal(persistidas.length, 2);
+  cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2, validacoesDocentes: persistidas });
+  cors = cr.porObjetivo[0].correspondencias;
+  assert.ok(cors.every((c) => c.validacaoDocenteRegistrada === true));
+  assert.equal(cors.find((c) => c.volume === 'Volume 2').validacaoDocente.justificativa, 'Volume 2 desenvolve o objetivo.');
+  assert.equal(cors.find((c) => c.volume === 'Volume 3').validacaoDocente.justificativa, 'Volume 3 também desenvolve, em retomada.');
+  // B: revogar a 1ª restaura pendente só nela; 2ª inalterada; busca volta a considerá-la.
+  const aposRevogar = P.revogarValidacaoDocente(persistidas, id1);
+  assert.equal(aposRevogar.length, 1);
+  assert.equal(aposRevogar[0].volume, 'Volume 3');
+  cr = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2, validacoesDocentes: aposRevogar });
+  cors = cr.porObjetivo[0].correspondencias;
+  assert.equal(cors.find((c) => c.volume === 'Volume 2').validacaoPedagogicaPendente, true);
+  assert.equal(cors.find((c) => c.volume === 'Volume 3').validacaoDocenteRegistrada, true);
+  assert.equal(P.localizarEmOutroVolume(objs, refs, 3, P.referenciasComValidacaoDocente(cr)).length, 1,
+    'revogada volta a ser achada na busca (Volume 2 fora do 3º bimestre)');
+  // Revogar com alvo incompleto (sem volume) não revoga nada.
+  assert.equal(P.revogarValidacaoDocente(persistidas, { codigoObjetivo: 'OBJ-C', obra: 'Livro do Estudante', secao: 'Frações equivalentes' }).length, 2);
+  // D: incompletos não registram, não validam, não suprimem, não contaminam.
+  const incompletos = [
+    Object.assign({}, id1, { justificativa: 'sem professor' }),
+    Object.assign({}, id1, { validadoPor: 'Prof. Teste' }),
+    { codigoObjetivo: 'OBJ-C', obra: 'Livro do Estudante', secao: 'Frações equivalentes', validadoPor: 'Prof. Teste', justificativa: 'sem volume' },
+    { codigoObjetivo: 'OBJ-C', volume: 'Volume 2', secao: 'Frações equivalentes', validadoPor: 'Prof. Teste', justificativa: 'sem obra' },
+    { codigoObjetivo: 'OBJ-C', obra: 'Livro do Estudante', volume: 'Não informado', secao: 'Frações equivalentes', validadoPor: 'Prof. Teste', justificativa: 'volume placeholder' }
+  ];
+  incompletos.forEach((inc) => assert.equal(P.registrarValidacaoDocente([], inc).ok, false));
+  assert.deepEqual(P.normalizarValidacoesDocentes(incompletos), []);
+  const crInc = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 2, validacoesDocentes: incompletos });
+  assert.ok(crInc.porObjetivo[0].correspondencias.every((c) => c.validacaoDocenteRegistrada === false));
+  assert.equal(P.localizarEmOutroVolume(objs, refs, 2, incompletos).length, 1);
 });
 
 test('revisão PR #105 P1.2: ambas as versões da duplicata divergente recebem o mesmo id de conflito', () => {
@@ -831,10 +884,10 @@ test('validação docente: registro exige quem+justificativa, revoga e reflete e
   const objs = [{ id: 'OBJ-V', descricao: 'Porcentagem.', bnccCodigos: ['EF06MA13'] }];
   const refs = [{ workId: 'A', title: 'Obra A', volume: 'Volume 1', sectionTitle: 'Porcentagem', pages: { start: 1, end: 5 }, bimestreDeclarado: 1, bimestreOrigem: 'secao', declaredSkills: ['EF06MA13'] }];
   // Sem justificativa ou sem nome: não registra, continua pendente.
-  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: '  ' }).ok, false);
-  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', justificativa: 'ok' }).ok, false);
+  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', volume: 'Volume 1', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: '  ' }).ok, false);
+  assert.equal(P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', volume: 'Volume 1', secao: 'Porcentagem', justificativa: 'ok' }).ok, false);
   // Registro válido + round-trip JSON (persistência local).
-  const r = P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Trabalha porcentagem com exemplos e exercícios.' });
+  const r = P.registrarValidacaoDocente([], { codigoObjetivo: 'OBJ-V', obra: 'Obra A', volume: 'Volume 1', secao: 'Porcentagem', validadoPor: 'Prof. Teste', justificativa: 'Trabalha porcentagem com exemplos e exercícios.' });
   assert.equal(r.ok, true);
   const persistidas = JSON.parse(JSON.stringify(r.validacoes));
   assert.equal(persistidas[0].validadoPor, 'Prof. Teste');
@@ -848,14 +901,18 @@ test('validação docente: registro exige quem+justificativa, revoga e reflete e
   const origem = rast.aulas[0].origens[0];
   assert.equal(origem.validacaoDocenteRegistrada, true);
   assert.equal(origem.validacaoDocente.validadoPor, 'Prof. Teste');
+  assert.equal(origem.volume, 'Volume 1');
+  assert.equal(origem.validacaoDocente.volume, 'Volume 1');
   assert.equal(origem.pendenciaConfirmacaoDocente, false);
   const req = P.buildPlanoRequest({ ano: 6, bimestre: 1, objetivos: objs, mrdReferencias: refs, cruzamentoMrd: cr });
   assert.match(req, /validacoesDocentesRegistradas/);
   assert.match(req, /Prof\. Teste/);
+  assert.match(req, /"volume": "Volume 1"/);
+  assert.match(req, /somente esta referência exata/);
   // Revogar: volta pendente e a busca em outros volumes volta.
-  const revogadas = P.revogarValidacaoDocente(persistidas, { codigoObjetivo: 'OBJ-V', obra: 'Obra A', secao: 'Porcentagem' });
+  const revogadas = P.revogarValidacaoDocente(persistidas, { codigoObjetivo: 'OBJ-V', obra: 'Obra A', volume: 'Volume 1', secao: 'Porcentagem' });
   assert.deepEqual(revogadas, []);
   const cr2 = P.cruzarObjetivosComMrd(objs, refs, { ano: 6, bimestre: 1, validacoesDocentes: revogadas });
   assert.equal(cr2.porObjetivo[0].correspondencias[0].validacaoPedagogicaPendente, true);
-  assert.deepEqual(P.objetivosComValidacaoDocente(cr2), []);
+  assert.deepEqual(P.referenciasComValidacaoDocente(cr2), []);
 });
