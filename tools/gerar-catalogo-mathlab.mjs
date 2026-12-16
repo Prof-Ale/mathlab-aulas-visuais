@@ -58,6 +58,12 @@ for (const m of brutos) {
   }
 }
 
+for (const m of brutos) {
+  for (const v of (Array.isArray(m.vinculosObjetivos) ? m.vinculosObjetivos : [])) {
+    if (!/^OBJ-\d{3}$/.test(String(v.objetivoId || ''))) problemas.push('vinculo objetivoId invalido: ' + m.id);
+    if (v.status !== 'sugerido') problemas.push('vinculo objetivo nao-sugerido (aprovacao e do professor): ' + m.id + ' ' + v.objetivoId);
+  }
+}
 /* Módulos que realmente existem no app (destino do link MathLab/#id). */
 const html = fs.readFileSync(caminhoIndex, 'utf8');
 const re = /id:\s*'([a-z0-9_]+)',\s*ano:\s*(\d+),\s*ic:\s*'([^']*)',\s*nome:\s*'((?:[^'\\]|\\.)*)'(?:,\s*sub:\s*'((?:[^'\\]|\\.)*)')?/g;
@@ -90,6 +96,7 @@ const mods = brutos.map((m) => {
   if (m.naturezaVinculo) out.naturezaVinculo = m.naturezaVinculo;
   if (m.posicaoSalaProfAle) out.posicaoSalaProfAle = m.posicaoSalaProfAle;
   if (m.observacaoDecisao) out.observacaoDecisao = m.observacaoDecisao;
+  if (Array.isArray(m.vinculosObjetivos) && m.vinculosObjetivos.length) out.vinculosObjetivos = m.vinculosObjetivos;
   return out;
 }).sort((a, b) => a.ano - b.ano || a.nome.localeCompare(b.nome, 'pt-BR'));
 
@@ -167,6 +174,7 @@ const corpo = `/* MathLab Aulas Visuais: catálogo dos módulos de prática do M
       Array.isArray(u.objetivos) ? u.objetivos.join(' ') : u.objetivos].filter(Boolean).join(' ');
     const termosUnidade = termos(textoUnidade);
     const anoUnidade = Number.isInteger(u.ano) ? u.ano : 0;
+    const objetivosUnidade = new Set([].concat(u.objetivoIds || [], u.objetivosIds || []).map((x) => String(x || '').trim().toUpperCase()).filter((x) => /^OBJ-\\d{3}$/.test(x)));
     const candidatos = [];
     MODULOS.forEach((m) => {
       if (m.status !== 'confirmado') return;
@@ -177,24 +185,26 @@ const corpo = `/* MathLab Aulas Visuais: catálogo dos módulos de prática do M
       let pontosTexto = 0;
       noNome.forEach((superficie, r) => { if (termosUnidade.has(r)) { pontosTexto += 2; termosComuns.push(superficie); } });
       noSub.forEach((superficie, r) => { if (termosUnidade.has(r) && !noNome.has(r)) { pontosTexto += 1; termosComuns.push(superficie); } });
-      if (!bnccComuns.length && pontosTexto < 2) return;
-      const criterio = bnccComuns.length && pontosTexto >= 2 ? 'bncc+texto' : bnccComuns.length ? 'bncc' : 'texto';
+      const vinculos = (m.vinculosObjetivos || []).filter((v) => objetivosUnidade.has(String(v.objetivoId).toUpperCase()));
+      if (!bnccComuns.length && !vinculos.length && pontosTexto < 2) return;
+      const criterio = vinculos.length ? 'objetivo-sugerido' : bnccComuns.length && pontosTexto >= 2 ? 'bncc+texto' : bnccComuns.length ? 'bncc' : 'texto';
       const partes = [];
       if (bnccComuns.length) partes.push('BNCC em comum com a unidade: ' + bnccComuns.join(', ') + '.');
       else if (!(m.bncc || []).length) partes.push('Sem habilidade BNCC direta declarada no catálogo; sugestão só por texto.');
       else if (codigos.length) partes.push('Sem BNCC em comum com a unidade; sugestão só por texto.');
+      vinculos.forEach((v) => partes.push('Vínculo sugerido (não aprovado) com ' + v.objetivoId + ' (' + (v.natureza || 'natureza não declarada') + '): ' + (v.evidencia || 'sem evidência registrada') + ' Fonte: ' + (v.fonte || 'não declarada') + '.'));
       if (termosComuns.length) partes.push('Termos em comum com o tema/texto da unidade: ' + termosComuns.join(', ') + '.');
       if (m.naturezaVinculo) partes.push('Natureza do vínculo declarada no catálogo: ' + m.naturezaVinculo + '.');
       if (m.revisadoPor) partes.push('Vínculo BNCC confirmado por ' + m.revisadoPor + (m.revisadoEm ? ' em ' + m.revisadoEm : '') + '.');
       candidatos.push({
         moduloId: m.id, nome: m.nome, ano: m.ano, status: 'sugerido', criterio,
-        bnccComuns, termosComuns, pontosTexto,
+        bnccComuns, termosComuns, pontosTexto, vinculosObjetivos: vinculos,
         naturezaVinculo: m.naturezaVinculo || '', revisadoPor: m.revisadoPor || '', revisadoEm: m.revisadoEm || '',
         explicacao: partes.join(' '),
         _distAno: anoUnidade ? Math.abs(m.ano - anoUnidade) : 0,
       });
     });
-    candidatos.sort((a, b) => b.bnccComuns.length - a.bnccComuns.length
+    candidatos.sort((a, b) => b.bnccComuns.length - a.bnccComuns.length || b.vinculosObjetivos.length - a.vinculosObjetivos.length
       || b.pontosTexto - a.pontosTexto
       || a._distAno - b._distAno
       || a.nome.localeCompare(b.nome, 'pt-BR')
