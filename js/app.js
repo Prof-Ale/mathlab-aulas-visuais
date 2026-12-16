@@ -1841,6 +1841,8 @@
     return autoCard + humCard;
   }
 
+
+  function scriptalabCard(){return '<div class="card"><h3>ScriptaLab — revisão textual completa</h3><p class="muted">Envie os blocos de texto ao ScriptaLab, escolha os serviços lá, aprove item a item e importe o pacote de revisão. Só o conteúdo dos blocos vai; validação humana nunca volta carregada.</p><div class="btns"><button class="b" data-a="dlscriptalab">Enviar ao ScriptaLab</button><label class="b ghost">Importar revisão ScriptaLab<input type="file" accept=".json,application/json" data-a="importscriptalab" hidden></label></div><div id="scriptalabOut" aria-live="polite"></div></div>';}
   function vAud() {
     const d = S.draft, rec = mat(), a = C.audit(d), rv = C.estadoRevisao(d);
     d.meta = d.meta || {};
@@ -1862,7 +1864,7 @@
       fonteAud(d) +
       '<div class="card"><h3>10 categorias</h3>' + a.categories.map((c) => '<div class="cat"><span>' + esc(c.name) + '</span><div class="bar"><i style="width:' + c.score * 10 + '%;background:' + (c.score >= 8 ? 'var(--ok)' : c.score >= 5 ? 'var(--warn)' : 'var(--bad)') + '"></i></div><b>' + c.score + '</b></div>' + c.findings.map((f) => '<div class="find ' + f.sev + '">' + (f.sev === 'hard' ? '⛔' : f.sev === 'warn' ? '⚠️' : 'ℹ️') + ' ' + esc(f.msg) + '</div>').join('')).join('') + '</div>' +
       revisaoDocenteCardHtml(d, rec) +
-      revisaoPtCard() + ortografiaCard();
+      revisaoPtCard() + ortografiaCard() + scriptalabCard();
   }
 
   /* ---------- Apostila completa ---------- */
@@ -2709,6 +2711,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (!pr.ok) { toast(pr.error, true); return; }
       toast((await copy(pr.texto)) ? 'Pedido de reparo copiado. Cole no mesmo Gem que gerou o material.' : 'Não consegui copiar automaticamente.', false);
     },
+
+    dlscriptalab: () => { try{ const src=window.MathLabScriptaLabBridge.exportSource(S.draft,S.mid); dl(slug(S.draft.title)+'.mathlab.json','application/json',JSON.stringify(src,null,2)); toast('Arquivo para o ScriptaLab baixado. Abra lá, escolha os serviços e aprove.',false);}catch(e){toast(e.message,true);} },
+    importscriptalab: async (el) => { const f=el.files&&el.files[0]; if(!f)return; const antes=C.clone(S.draft),snapAntes=snapshotRevisao(S.draft); const r=window.MathLabScriptaLabBridge.applyReview(S.draft,await f.text(),{materialId:S.mid}); el.value=''; if(!r.ok){toast(r.error,true);return;} S.revUndo=antes;S.draft=r.material;S.dirty=true;const snapDepois=snapshotRevisao(S.draft);S.audSnap=snapDepois;S.revDelta={mid:S.mid,titulo:'Depois da revisão ScriptaLab ('+r.changed.length+' bloco(s))',before:snapAntes,after:snapDepois,changed:r.changed.length};toast('Revisão ScriptaLab aplicada. Confira e salve; validação docente precisa ser refeita.',false);render(); },
     applyrepair: () => {
       const antes = C.clone(S.draft), snapAntes = snapshotRevisao(S.draft);
       let r;
