@@ -37,6 +37,9 @@ const corpo = `/* MathLab Aulas Visuais: catálogo dos módulos de prática do M
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const BASE = 'https://prof-ale.github.io/MathLab/';
+  /* Fonte única da meta de acertos: texto do bloco e evidenciaEsperada leem daqui. */
+  const META_ACERTOS = 10;
+  function evidenciaFixacao() { return 'Acertar ' + META_ACERTOS + ' questões no módulo antes de seguir para a próxima unidade.'; }
   const MODULOS = ${JSON.stringify(mods)};
   const POR_ID = Object.create(null);
   MODULOS.forEach((m) => { POR_ID[m.id] = m; });
@@ -57,7 +60,7 @@ const corpo = `/* MathLab Aulas Visuais: catálogo dos módulos de prática do M
   /* Texto de um bloco "Para fixar no MathLab" (Markdown simples, serve para tela, livro e PDF). */
   function textoFixacao(ids, opt) {
     const o = opt || {};
-    const meta = Number(o.meta) > 0 ? Number(o.meta) : 10;
+    const meta = META_ACERTOS;
     const mods = (Array.isArray(ids) ? ids : [ids]).map((i) => POR_ID[i]).filter(Boolean);
     if (!mods.length) return '';
     const linhas = mods.map((m) => '**' + m.nome + '** (' + serieRotulo(m.ano) + '): ' + (m.sub ? m.sub + '. ' : '') + '[Abrir no MathLab](' + link(m.id) + ')');
@@ -74,7 +77,7 @@ const corpo = `/* MathLab Aulas Visuais: catálogo dos módulos de prática do M
   function listaParaPedido(etapa) {
     return porEtapa(etapa).map((m) => '- ' + m.id + ': ' + m.nome + ' (' + serieRotulo(m.ano) + ')').join('\\n');
   }
-  return { BASE, MODULOS, serieRotulo, etapaDe, link, porEtapa, buscar, textoFixacao, citados, listaParaPedido };
+  return { BASE, META_ACERTOS, evidenciaFixacao, MODULOS, serieRotulo, etapaDe, link, porEtapa, buscar, textoFixacao, citados, listaParaPedido };
 });
 `;
 if (check) {

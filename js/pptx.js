@@ -1,8 +1,8 @@
 /* Exportador PPTX (OOXML 16:9) 100% offline no navegador e em Node.js — zero dependências externas. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'));
-  else root.MathLabPptx = factory(root.MathLabCore);
-})(typeof self !== 'undefined' ? self : this, function (C) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core.js'), require('./qr-svg.js'));
+  else root.MathLabPptx = factory(root.MathLabCore, root.MathLabQrSvg);
+})(typeof self !== 'undefined' ? self : this, function (C, QR) {
   'use strict';
 
   /* ---------- Utilitários UTF-8, XML e ZIP (STORE + CRC-32) ---------- */
@@ -217,6 +217,27 @@
       '<p:spPr><a:xfrm><a:off x="' + x + '" y="' + y + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
   }
 
+  /* QR vetorial no slide: módulos escuros como retângulos OOXML (sem imagem,
+     escaneável na projeção), quiet zone de 4 módulos sobre fundo branco. */
+  function qrShapes(nextId, mod, x, y, lado) {
+    const out = [];
+    if (!QR) return { shapes: out, nextId };
+    const qr = QR.qrMatrix(mod.url);
+    const total = qr.size + 8;
+    const cel = lado / total;
+    out.push(rectShape(nextId++, 'QRfundo-' + mod.id, Math.round(x), Math.round(y), Math.round(lado), Math.round(lado), 'FFFFFF', '0D2B5B'));
+    for (let yy = 0; yy < qr.size; yy++) {
+      let xx = 0;
+      while (xx < qr.size) {
+        if (!qr.modules[yy][xx]) { xx++; continue; }
+        const ini = xx;
+        while (xx < qr.size && qr.modules[yy][xx]) xx++;
+        out.push(rectShape(nextId++, 'QR-' + mod.id, Math.round(x + (ini + 4) * cel), Math.round(y + (yy + 4) * cel), Math.ceil((xx - ini) * cel), Math.ceil(cel), '000000'));
+      }
+    }
+    return { shapes: out, nextId };
+  }
+
   /* ---------- Montagem de cada slide XML (16:9 = 12192000 x 6858000 EMU) ---------- */
   const W = 12192000, H = 6858000;
 
@@ -260,7 +281,8 @@
       const hasCallout = !!(s.callout && s.callout.text);
       const bodyTop = 1220000;
       const bodyHeight = hasCallout ? 4020000 : 5050000;
-      const bodyWidth = hasImg ? 6100000 : 11092000;
+      const mods = Array.isArray(s.modulos) ? s.modulos : [];
+      const bodyWidth = mods.length ? 7200000 : (hasImg ? 6100000 : 11092000);
 
       let lines = [];
       if (s.kind === 'lista' || s.kind === 'refs') {
@@ -275,8 +297,8 @@
       if (hasImg) {
         /* Encaixe "contain" centrado: a caixa final tem o aspecto exato da
            imagem; esticar para a caixa disponível distorcia a escala. */
-        const boxX = lines.length ? 6880000 : 1800000;
-        const boxW = lines.length ? 4760000 : 8592000;
+        const boxX = mods.length ? 550000 : (lines.length ? 6880000 : 1800000);
+        const boxW = mods.length ? 7200000 : (lines.length ? 4760000 : 8592000);
         const boxH = Math.min(bodyHeight, 4400000);
         const scale = Math.min(boxW / imgSize.w, boxH / imgSize.h);
         const picW = Math.round(imgSize.w * scale);
@@ -285,6 +307,14 @@
         const picY = Math.round(bodyTop + (boxH - picH) / 2);
         shapes.push(picShape(nextId++, 'Figura', 'rId2', picX, picY, picW, picH, s.title));
       }
+      mods.slice(0, 3).forEach((mod, mi) => {
+        const lado = mods.length > 1 ? 1450000 : 2100000;
+        const qx = 8050000, qy = bodyTop + mi * (lado + 620000);
+        const r = qrShapes(nextId, mod, qx, qy, lado);
+        r.shapes.forEach((sh) => shapes.push(sh)); nextId = r.nextId;
+        shapes.push(textShape(nextId++, 'QRrotulo-' + mod.id, qx - 250000, qy + lado + 30000, lado + 700000, 560000,
+          singleRunP('Aponte a câmera: ' + mod.nome, 1200, '0D2B5B', true, 'ctr') + singleRunP(mod.url, 1000, '1D2433', false, 'ctr')));
+      });
       if (hasCallout) {
         const cMeta = (C.CALLOUTS && C.CALLOUTS[s.callout.kind]) || ['DESTAQUE', 'gold'];
         const coFill = s.callout.kind === 'atencao' ? 'FDE8E8' : s.callout.kind === 'sabia' ? 'E0F2FE' : 'FFF3C4';
