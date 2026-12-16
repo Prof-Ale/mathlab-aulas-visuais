@@ -316,8 +316,8 @@
     },
     organizar: {
       label: 'Organizar',
-      desc: '<strong>Organizar</strong> — sua biblioteca, biblioteca MRD global, livros, slides e vídeo curto, e diário docente.',
-      tabs: [['biblioteca', '📚 Biblioteca'], ['mrd', 'Biblioteca MRD'], ['livro', '📖 Livro'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
+      desc: '<strong>Organizar</strong> — sua biblioteca, biblioteca MRD global, livros, o Escritor de Livros, slides e vídeo curto, e diário docente.',
+      tabs: [['biblioteca', '📚 Biblioteca'], ['mrd', 'Biblioteca MRD'], ['livro', '📖 Livro'], ['escritor', '✍️ Escritor de Livros'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
     }
   };
   const NEED = ['editor', 'poster', 'apostila', 'auditoria', 'exportar'];
@@ -463,7 +463,7 @@
       return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
-    const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, isolab: vIsoLab, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
+    const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, isolab: vIsoLab, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, escritor: vEscritor, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
     main.setAttribute('role', 'tabpanel');
     main.setAttribute('aria-labelledby', S.tab === 'ajuda' ? 'helpTopBtn' : 'tab-' + S.tab);
     const body = NEED.includes(S.tab) && !S.draft ? emptyStateFor(S.tab) : v();
@@ -1226,6 +1226,12 @@
     const a = C.estadoAcumulado(bp, i), n = a.terms.length + a.notation.length + a.assumed.length + a.usados.length; if (!n) return '';
     return '<details id="plano-acum"><summary>O que as unidades 1 a ' + i + ' já ensinaram (vai junto com o pedido)</summary><ul>' +
       [['Termos', a.terms], ['Notação', a.notation], ['Já ensinado', a.assumed], ['Exemplos e atividades usados', a.usados]].filter((x) => x[1].length).map((x) => '<li><b>' + x[0] + ':</b> ' + esc(x[1].join('; ')) + '</li>').join('') + '</ul></details>';
+  }
+
+  /* ---------- Escritor Inteligente de Livros (módulo js/escritor-livro.js) ---------- */
+  function vEscritor() {
+    return window.MathLabEscritorLivro ? window.MathLabEscritorLivro.render()
+      : '<div class="card empty"><h2>Escritor de Livros indisponível</h2><p>O módulo js/escritor-livro.js não carregou nesta página.</p></div>';
   }
 
   /* ---------- Biblioteca ---------- */

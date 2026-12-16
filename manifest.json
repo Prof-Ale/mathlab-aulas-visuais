@@ -15,7 +15,8 @@
     "reparo": "mathlab.repair/1",
     "dominio": "mathlab.domain/1",
     "planoBimestre": "mathlab.plano-bimestre/1",
-    "videoCurto": "mathlab.video-curto/1"
+    "videoCurto": "mathlab.video-curto/1",
+    "livroEscritor": "mathlab.book/1"
   },
   "instrucoes": {
     "versao": "2.6.0",
@@ -54,6 +55,7 @@
     "js/curriculo-sp-2027.js",
     "js/editorial-prompt.js",
     "js/editorial-audit-ext.js",
+    "js/escritor-livro.js",
     "js/app.js"
   ],
   "compatibilidade": {
@@ -124,6 +126,24 @@
         "buildIllustrationPrompt",
         "anexar imagem por bloco",
         "revisão docente vinculada ao hash do conteúdo e versão do motor"
+      ]
+    },
+    "escritorLivros": {
+      "versao": "1.0.0",
+      "arquivo": "js/escritor-livro.js",
+      "schema": "schema/mathlab.book.1.schema.json",
+      "testes": [
+        "tests/escritor-livro.test.js"
+      ],
+      "documentacao": "docs/11-ESCRITOR-LIVROS.md",
+      "modo": "offline, sem API: prompts por lotes para LLM externa e importacao das respostas",
+      "etapas": [
+        "briefing e voz",
+        "pesquisa e fontes",
+        "esqueleto e capitulos",
+        "lotes para a LLM",
+        "revisao conjunta",
+        "diagramacao e fechamento"
       ]
     }
   },
