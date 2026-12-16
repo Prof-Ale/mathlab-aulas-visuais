@@ -90,6 +90,11 @@ test('localizarEmOutroVolume mostra onde o livro traz o conteúdo que o Guia põ
   assert.equal(out.length, 1);
   assert.equal(out[0].achados[0].volume, 'Volume 3');
   assert.equal(out[0].achados[0].bimestre, 3);
-  /* objetivo já confirmado no bimestre não entra */
-  assert.equal(P.localizarEmOutroVolume(obj, s.getVolumeReferences(), 4, ['OBJ-011']).length, 0);
+  /* código de objetivo solto não suprime: supressão é por referência exata validada */
+  assert.equal(P.localizarEmOutroVolume(obj, s.getVolumeReferences(), 4, ['OBJ-011']).length, 1);
+  const achado = out[0].achados[0];
+  const idExata = { codigoObjetivo: 'OBJ-011', obra: achado.obra, volume: achado.volume, secao: achado.secao };
+  assert.equal(P.localizarEmOutroVolume(obj, s.getVolumeReferences(), 4, [idExata]).length, 0);
+  assert.equal(P.localizarEmOutroVolume(obj, s.getVolumeReferences(), 4, [Object.assign({}, idExata, { volume: 'Volume 1' })]).length, 1,
+    'mesma obra/seção em outro volume não é suprimida');
 });

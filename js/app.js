@@ -840,7 +840,7 @@
       '</div>' +
       (ctx.contextoCompleto
         ? '<div class="find ok" id="pl-ctx-status">Contexto curricular completo: ' + esc(ctx.ano) + 'º ano/série, ' + esc(ctx.bimestre) + 'º bimestre · versão ' + esc(ctx.versaoCurricular) + ' (' + ctx.objetivos.length + ' objetivo(s), ' + ctx.habilidades.length + ' habilidade(s) BNCC' +
-            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => x.melhorClassificacao === 'confirmada_por_evidencia').length + ' confirmada(s) na MRD') : '') +
+            (ctx.mrdCruzamento ? (', ' + ctx.mrdCruzamento.porObjetivo.filter((x) => (x.melhorClassificacao === 'documental_por_codigo_declarado' || x.melhorClassificacao === 'confirmada_por_evidencia')).length + ' documental(is) por código BNCC declarado na MRD (validação pedagógica pendente)') : '') +
           ').</div>'
         : '<div class="find warn" id="pl-ctx-status">Contexto curricular incompleto: ' + esc(ctx.contextoMotivo || 'informe ano/série e bimestre') + '. O sistema não infere bimestre nem declara compatibilidade curricular definitiva sem essa seleção.</div>') +
       (ctx.mrdReferencias.length
@@ -881,7 +881,7 @@
   function bimLoad() {
     if (S.bim) return S.bim;
     let d = null; try { d = JSON.parse(localStorage.getItem('mathlab.bim') || 'null'); } catch (e) { d = null; }
-    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null }, d || {}, { res: null });
+    S.bim = Object.assign({ ano: '6', bimestre: '1', maxAulas: '', min: '50', fontes: [], fn: '', ft: 'livro_bimestre', fs: '', resp: '', res: null, aprovPor: '', motivoRev: '', editorial: null, fila: null, validacoesDocentes: [] }, d || {}, { res: null });
     return S.bim;
   }
   function bimPersist() {
@@ -890,7 +890,7 @@
       localStorage.setItem('mathlab.bim', JSON.stringify({
         ano: b.ano, bimestre: b.bimestre, maxAulas: b.maxAulas, min: b.min,
         fontes: b.fontes, resp: b.resp, aprovPor: b.aprovPor || '', motivoRev: b.motivoRev || '',
-        editorial: b.editorial || null, fila: b.fila || null
+        editorial: b.editorial || null, fila: b.fila || null, validacoesDocentes: Array.isArray(b.validacoesDocentes) ? b.validacoesDocentes : []
       }));
     } catch (e) { /* ignora */ }
   }
@@ -902,7 +902,7 @@
     const svc = mrdSvc();
     const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
-    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre) }) : null;
+    const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre), validacoesDocentes: b.validacoesDocentes || [] }) : null;
     const versaoCurricular = curr && curr.versaoCurricular;
     const contextoAtual = {
       ano: Number(b.ano),
@@ -914,6 +914,7 @@
       mrdHashAlgorithm: st.hashAlgorithm || null,
       mrdIsCryptographic: Boolean(st.isCryptographicHash),
       mrdReferencias,
+      validacoesDocentes: b.validacoesDocentes || [],
       fontes,
       minutosPorAula: Number(b.min) || 50,
       maxAulas: b.maxAulas
@@ -922,11 +923,31 @@
     try {
       const svcV = mrdSvc();
       if (P && cruzamentoMrd && svcV && svcV.getVolumeReferences && Number(b.ano) === 6) {
-        const okIds = cruzamentoMrd.porObjetivo.filter((po) => po.correspondencias.some((c) => c.classificacao === 'confirmada_por_evidencia')).map((po) => po.objetivoId || po.codigoObjetivo);
-        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), okIds);
+        /* Documental (ou alias legado) não suprime a busca em outros volumes.
+           Validação docente suprime só a referência exata validada
+           (objetivo+obra+volume+seção), nunca o objetivo inteiro. */
+        const refsValidadas = P.referenciasComValidacaoDocente ? P.referenciasComValidacaoDocente(cruzamentoMrd) : [];
+        foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), refsValidadas);
       }
     } catch (_) { foraDoBimestre = []; }
     return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
+  }
+  function validacaoDocenteHtml(c, b) {
+    if (!c.obra || c.classificacao === 'ausencia_de_referencia' || c.classificacao === 'inconclusivo') return '';
+    const idRef = c.identidadeReferencia || null;
+    if (!idRef) return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span><br><small class="muted">Identificação da referência incompleta (obra, volume ou seção ausente): não é possível registrar validação inequívoca desta referência.</small></div>';
+    const chave = [idRef.codigoObjetivo, idRef.obra, idRef.volume, idRef.secao].map(encodeURIComponent).join('|');
+    if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
+      return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
+        (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
+        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Revogar validação</button></div></div>';
+    }
+    const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Array.from(chave).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) >>> 0), 7).toString(36);
+    return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span>' +
+      '<label for="' + idJ + '">Justificativa da validação docente (' + esc(c.codigoObjetivo) + ')</label>' +
+      '<input id="' + idJ + '" data-val-just="' + chave + '" placeholder="Por que esta seção desenvolve o objetivo?">' +
+      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Registrar validação docente</button></div>' +
+      '<small class="muted">Usa o nome em “Professor responsável” (portão editorial). Sem registro, a busca em outros volumes continua.</small></div>';
   }
   function vBimestre() {
     const x = bimContexto(), b = x.b, P = x.P;
@@ -961,16 +982,16 @@
     }
     if (x.cruzamentoMrd && x.objetivos.length) {
       const cr = x.cruzamentoMrd;
-      const badgeCls = { confirmada_por_evidencia: 'ok', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
+      const badgeCls = { documental_por_codigo_declarado: 'warn', confirmada_por_evidencia: 'warn', parcialmente_sustentada: 'warn', inconclusivo: 'warn', divergente: 'bad' };
       h += '<div class="card" id="bim-mrd-cruzamento"><h3>Relatório de correspondência MRD x Currículo 2027</h3>' +
-        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Similaridade textual aparece apenas como indício; ausência de evidência resulta em Inconclusivo.</p>' +
+        '<p class="muted">Cruzamento com as referências selecionadas na Biblioteca MRD (' + x.mrdReferencias.length + ' marcada(s)). Código BNCC declarado em comum é correspondência apenas documental e não valida pedagogicamente a seção; similaridade textual é apenas indício; ausência de evidência resulta em Inconclusivo.</p>' +
         '<table><thead><tr><th>Objetivo</th><th>Habilidade</th><th>Obra / Volume / Seção</th><th>Páginas / Bimestre</th><th>Classificação e evidência</th></tr></thead><tbody>' +
         cr.porObjetivo.flatMap((po) => po.correspondencias.map((c) =>
           '<tr><td><code>' + esc(c.codigoObjetivo) + '</code> ' + esc(c.descricao) + '</td>' +
           '<td>' + esc((c.habilidadeRelacionada || []).join(', ') || 'Não declarada') + '</td>' +
           '<td><b>' + esc(c.obra) + '</b><br><span class="muted">' + esc(c.volume) + ' · ' + esc(c.secao) + '</span></td>' +
           '<td>' + esc(c.paginas) + '<br><span class="muted">' + esc(c.bimestreDeclarado) + '</span></td>' +
-          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small></td></tr>'
+          '<td><span class="pill ' + (badgeCls[c.classificacao] || 'warn') + '">' + esc(c.classificacaoRotulo) + '</span><br><small class="muted">' + esc(c.evidencia) + '</small>' + validacaoDocenteHtml(c, b) + '</td></tr>'
         )).join('') +
         '</tbody></table>' +
         (cr.divergenciasSequencia.length ? '<div class="find warn" style="margin-top:8px"><b>Divergências de sequência / outro bimestre (' + cr.divergenciasSequencia.length + '):</b> ' + cr.divergenciasSequencia.map((d) => esc(d)).join(' | ') + '</div>' : '') +
@@ -1113,14 +1134,27 @@
     if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
     return C.fromMarkdown(S.apres.md, {});
   }
+  function sugestoesModulo(d) {
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    return C.sugerirModulosParaMaterial(d, curr ? curr.objetivos : []);
+  }
   function fixacaoHtml(d) {
     const K = C.CATALOGO_MATHLAB;
     if (!K) return '';
     const etapa = C.calibrateStage(d.level).id;
     const ano = C.anoDoNivel(d.level);
     const mods = K.porEtapa(etapa).filter((m) => !ano || m.ano === ano);
-    if (!mods.length) return '';
-    return '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
+    const sugestoes = sugestoesModulo(d);
+    const sugHtml = sugestoes.length
+      ? '<div id="sugestoes-modulo" style="margin-top:.8rem"><h4 style="margin:0 0 .3rem">Sugestões de módulo para esta unidade</h4>' +
+        '<p class="muted" style="margin:0 0 .5rem">Sugestão automática determinística (primeiro a BNCC declarada da unidade, depois o texto). Nada é adicionado sem o seu clique: código BNCC em comum é correspondência documental, não validação pedagógica automática.</p>' +
+        sugestoes.map((s) => '<div class="find info" style="margin:0 0 .5rem"><b>' + esc(s.nome) + '</b> (' + esc(K.serieRotulo(s.ano)) + ') ' +
+          '<span class="pill warn">sugerido</span> <span class="pill">' + esc(s.criterio === 'bncc+texto' ? 'BNCC + texto' : s.criterio === 'bncc' ? 'BNCC' : 'texto') + '</span>' +
+          '<p style="margin:.35rem 0">' + esc(s.explicacao) + '</p>' +
+          '<button class="b sm" type="button" data-a="aprovarmodulo" data-id="' + esc(s.moduloId) + '">Aprovar e adicionar bloco</button></div>').join('') + '</div>'
+      : '';
+    if (!mods.length) return sugHtml;
+    return sugHtml + '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
       mods.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.nome + ' (' + K.serieRotulo(m.ano) + ')') + '</option>').join('') +
       '</select><button class="b ghost" data-a="addfixacao">+ Para fixar no MathLab</button></div><p class="muted">Cria um bloco de atividade com o módulo, o link direto e a meta de acertos.</p>';
   }
@@ -1673,6 +1707,7 @@
         : '<p class="muted">A revisão docente ficará disponível quando este bloco tiver uma figura automática, SVG autoral ou imagem anexada.</p>';
       return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
+      ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p>' + (b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado' ? '<p class="muted">Vínculo aprovado pelo professor (' + esc(b.mathlab.sugestao.criterio) + (b.mathlab.sugestao.aprovadoEm ? ', ' + esc(b.mathlab.sugestao.aprovadoEm) : '') + '): ' + esc(b.mathlab.sugestao.explicacao) + '</p>' : '') + '</div>' : '') +
       area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) +
       '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
@@ -1812,6 +1847,8 @@
     return autoCard + humCard;
   }
 
+
+  function scriptalabCard(){return '<div class="card"><h3>ScriptaLab — revisão textual completa</h3><p class="muted">Envie os blocos de texto ao ScriptaLab, escolha os serviços lá, aprove item a item e importe o pacote de revisão. Só o conteúdo dos blocos vai; validação humana nunca volta carregada.</p><div class="btns"><button class="b" data-a="dlscriptalab">Enviar ao ScriptaLab</button><label class="b ghost">Importar revisão ScriptaLab<input type="file" accept=".json,application/json" data-a="importscriptalab" hidden></label></div><div id="scriptalabOut" aria-live="polite"></div></div>';}
   function vAud() {
     const d = S.draft, rec = mat(), a = C.audit(d), rv = C.estadoRevisao(d);
     d.meta = d.meta || {};
@@ -1833,7 +1870,7 @@
       fonteAud(d) +
       '<div class="card"><h3>10 categorias</h3>' + a.categories.map((c) => '<div class="cat"><span>' + esc(c.name) + '</span><div class="bar"><i style="width:' + c.score * 10 + '%;background:' + (c.score >= 8 ? 'var(--ok)' : c.score >= 5 ? 'var(--warn)' : 'var(--bad)') + '"></i></div><b>' + c.score + '</b></div>' + c.findings.map((f) => '<div class="find ' + f.sev + '">' + (f.sev === 'hard' ? '⛔' : f.sev === 'warn' ? '⚠️' : 'ℹ️') + ' ' + esc(f.msg) + '</div>').join('')).join('') + '</div>' +
       revisaoDocenteCardHtml(d, rec) +
-      revisaoPtCard() + ortografiaCard();
+      revisaoPtCard() + ortografiaCard() + scriptalabCard();
   }
 
   /* ---------- Apostila completa ---------- */
@@ -2268,6 +2305,22 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     bimsel: (el) => { const b = bimLoad(); b[el.dataset.k] = el.value; if (el.dataset.k === 'ano' || el.dataset.k === 'bimestre') b.res = null; bimPersist(); render(); },
     bimaddfonte: () => { const b = bimLoad(); if (!b.fn.trim()) { toast('Dê um nome à fonte.', true); return; } b.fontes.push({ nome: b.fn.trim(), tipo: b.ft, sumario: b.fs }); b.fn = ''; b.fs = ''; b.res = null; bimPersist(); render(); },
     bimdelfonte: (el) => { const b = bimLoad(); b.fontes.splice(Number(el.dataset.i), 1); bimPersist(); render(); },
+    bimregistrarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
+      const input = document.getElementById(el.dataset.just);
+      const r = P.registrarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao, validadoPor: b.aprovPor, justificativa: input ? input.value : '' });
+      if (!r.ok) { toast(r.error + ' Preencha “Professor responsável” no portão editorial e a justificativa.', true); return; }
+      b.validacoesDocentes = r.validacoes; bimPersist(); render();
+      toast('Validação docente registrada para ' + codigoObjetivo + '.', false);
+    },
+    bimrevogarvalidacao: (el) => {
+      const b = bimLoad(), P = window.MathLabPlanejamento;
+      const [codigoObjetivo, obra, volume, secao] = String(el.dataset.chave || '').split('|').map(decodeURIComponent);
+      b.validacoesDocentes = P.revogarValidacaoDocente(b.validacoesDocentes || [], { codigoObjetivo, obra, volume, secao });
+      bimPersist(); render();
+      toast('Validação docente revogada para ' + codigoObjetivo + '; volta a pendente.', false);
+    },
     bimcopy: async () => {
       const x = bimContexto(); if (!x.objetivos.length) { toast('Não há objetivos para este ano e bimestre.', true); return; }
       const txt = x.P.buildPlanoRequest({ ano: Number(x.b.ano), bimestre: Number(x.b.bimestre), objetivos: x.objetivos, fontes: x.fontes, mrdReferencias: x.mrdReferencias, cruzamentoMrd: x.cruzamentoMrd, maxAulas: x.b.maxAulas, minutosPorAula: x.b.min, versaoCurricular: x.versaoCurricular });
@@ -2664,6 +2717,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (!pr.ok) { toast(pr.error, true); return; }
       toast((await copy(pr.texto)) ? 'Pedido de reparo copiado. Cole no mesmo Gem que gerou o material.' : 'Não consegui copiar automaticamente.', false);
     },
+
+    dlscriptalab: () => { try{ const src=window.MathLabScriptaLabBridge.exportSource(S.draft,S.mid); dl(slug(S.draft.title)+'.mathlab.json','application/json',JSON.stringify(src,null,2)); toast('Arquivo para o ScriptaLab baixado. Abra lá, escolha os serviços e aprove.',false);}catch(e){toast(e.message,true);} },
+    importscriptalab: async (el) => { const f=el.files&&el.files[0]; if(!f)return; const antes=C.clone(S.draft),snapAntes=snapshotRevisao(S.draft); const r=window.MathLabScriptaLabBridge.applyReview(S.draft,await f.text(),{materialId:S.mid}); el.value=''; if(!r.ok){toast(r.error,true);return;} S.revUndo=antes;S.draft=r.material;S.dirty=true;const snapDepois=snapshotRevisao(S.draft);S.audSnap=snapDepois;S.revDelta={mid:S.mid,titulo:'Depois da revisão ScriptaLab ('+r.changed.length+' bloco(s))',before:snapAntes,after:snapDepois,changed:r.changed.length};toast('Revisão ScriptaLab aplicada. Confira e salve; validação docente precisa ser refeita.',false);render(); },
     applyrepair: () => {
       const antes = C.clone(S.draft), snapAntes = snapshotRevisao(S.draft);
       let r;
@@ -2783,7 +2839,20 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: K.evidenciaFixacao(), sugestao: { status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [], explicacao: 'Módulo escolhido manualmente pelo professor no Editor.', aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) } }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+    },
+    aprovarmodulo: (el) => {
+      /* Recomputa a sugestão a partir da unidade e do catálogo atuais:
+         o clique aprova, mas a evidência gravada não vem do DOM. */
+      const sugestao = sugestoesModulo(S.draft).find((s) => s.moduloId === el.dataset.id);
+      const bloco = sugestao && C.aprovarSugestaoModulo(S.draft, sugestao, { aprovadoPor: S.draft.author || '' });
+      if (!bloco) { toast('Sugestão não está mais disponível para esta unidade.', true); render(); return; }
+      S.dirty = true; toast('Módulo aprovado e bloco adicionado. Suas edições foram preservadas.'); render();
+    },
+    trocarmodulo: (el) => {
+      const b = S.draft.blocks[+el.dataset.i]; if (!b) return;
+      if (!el.value) { if (b.mathlab) { b.mathlab.moduloId = ''; delete b.mathlab.sugestao; } S.dirty = true; render(); return; }
+      if (C.trocarModuloBloco(b, el.value, { aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) })) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {

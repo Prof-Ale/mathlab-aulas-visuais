@@ -8,6 +8,9 @@
   /* Catálogo dos módulos do MathLab (opcional: sem ele, o material só deixa de indicar módulos). */
   let CATALOGO = null;
   try { CATALOGO = (typeof module === 'object' && module.exports) ? require('./catalogo-mathlab.js') : (typeof self !== 'undefined' ? self.MathLabCatalogo : null); } catch (e) { CATALOGO = null; }
+  /* QR offline (opcional: sem ele, o bloco impresso mostra só a URL em texto). */
+  let QR_SVG = null;
+  try { QR_SVG = (typeof module === 'object' && module.exports) ? require('./qr-svg.js') : (typeof self !== 'undefined' ? self.MathLabQrSvg : null); } catch (e) { QR_SVG = null; }
 
   let ILLUSTRATED_ENGINE = null;
   try { ILLUSTRATED_ENGINE = (typeof module === 'object' && module.exports) ? require('./illustrated-engine.js') : (typeof self !== 'undefined' ? self.MathLabIllustratedEngine : null); } catch (e) { ILLUSTRATED_ENGINE = null; }
@@ -1186,6 +1189,34 @@
     };
   }
 
+  /* Vínculo com módulo MathLab: whitelist explícita (bloco e questão).
+     A evidência da sugestão só sobrevive com status 'aprovado' — sugestão
+     ainda não aprovada pelo professor não é gravada no material, não gera
+     link/QR para o aluno e não atravessa importação/exportação. */
+  function normalizeMathlab(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {
+      moduloId: String(v.moduloId || ''),
+      grupoIds: Array.isArray(v.grupoIds) ? [...new Set(v.grupoIds.map(String).filter(Boolean))] : [],
+      evidenciaEsperada: String(v.evidenciaEsperada || ''),
+    };
+    const s = v.sugestao;
+    if (s && typeof s === 'object' && !Array.isArray(s) && s.status === 'aprovado'
+      && ['bncc', 'texto', 'bncc+texto', 'manual', 'objetivo-sugerido'].includes(s.criterio)) {
+      out.sugestao = {
+        status: 'aprovado',
+        criterio: s.criterio,
+        bnccComuns: [...new Set((Array.isArray(s.bnccComuns) ? s.bnccComuns : []).map((c) => String(c).trim().toUpperCase())
+          .filter((c) => /^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(c)))],
+        termosComuns: (Array.isArray(s.termosComuns) ? s.termosComuns : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 12),
+        explicacao: String(s.explicacao || '').trim().slice(0, 600),
+        aprovadoPor: String(s.aprovadoPor || '').trim().slice(0, 120),
+        aprovadoEm: /^\d{4}-\d{2}-\d{2}$/.test(String(s.aprovadoEm || '')) ? String(s.aprovadoEm) : '',
+      };
+    }
+    return out;
+  }
+
   /* Bloco ecossistema (contrato 2.4): whitelist explícita. Mediação pedagógica
      (erroComum, perguntaDisparadora, suporteDUA) mora no Aulas Visuais; o
      catálogo IsoLab exporta só o que é da cena. Campo não previsto é
@@ -1257,11 +1288,7 @@
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
       if ([1, 2, 3].includes(b.nivel)) blkObj.nivel = b.nivel;
       if (b.criterioNivel) blkObj.criterioNivel = String(b.criterioNivel);
-      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = {
-        moduloId: String(b.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(b.mathlab.grupoIds) ? [...new Set(b.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(b.mathlab.evidenciaEsperada || ''),
-      };
+      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = normalizeMathlab(b.mathlab);
       if (b.dua && typeof b.dua === 'object') {
         const d = b.dua;
         blkObj.dua = {
@@ -1298,11 +1325,7 @@
       resolucao: String(q.resolucao || ''),
       verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
         ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
-      mathlab: q.mathlab && typeof q.mathlab === 'object' ? {
-        moduloId: String(q.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(q.mathlab.grupoIds) ? [...new Set(q.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(q.mathlab.evidenciaEsperada || ''),
-      } : undefined,
+      mathlab: normalizeMathlab(q.mathlab),
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
@@ -2277,6 +2300,10 @@
     '.mlh2{font-family:"Fredoka","Trebuchet MS",sans-serif;font-size:28px;line-height:1.08;margin:0 0 10px;color:var(--tt);border-left:6px solid var(--ac);padding-left:12px}',
     '.mlsub-hand{font-family:"Caveat","Patrick Hand",cursive;font-size:22px;font-weight:700;color:#2c4a8f;margin:-4px 0 12px}',
     '.mlc{position:relative;background:#fff;border:2.5px solid var(--c);border-radius:14px;padding:38px 18px 14px;margin:22px 0 14px;font-size:14.5px;line-height:1.52;box-shadow:3px 3px 0 rgba(20,38,79,.08)}',
+    '.mlqr{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}',
+    '.mlqr-item{display:flex;gap:12px;align-items:center;border:2px solid #0D2B5B;border-radius:12px;background:#fffbea;padding:10px 14px;break-inside:avoid;page-break-inside:avoid}',
+    '.mlqr-item svg{flex:0 0 auto;border:1.5px solid #0D2B5B;border-radius:6px;background:#fff}',
+    '.mlqr-item b{display:block;color:#0D2B5B}.mlqr-url{word-break:break-all;font-weight:700;font-size:12.5px}',
     '.mlc-tag{position:absolute;top:-3px;left:-3px;display:flex;align-items:center;gap:7px;background:var(--c);color:#fff;border-radius:14px 12px 12px 0;padding:4px 14px 4px 7px;font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:700;font-size:15px;max-width:94%}',
     '.mlc-num{display:inline-flex;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--c);align-items:center;justify-content:center;font-size:14px}',
     '.mlc-ped{display:inline-block;margin:0 0 8px;padding:2px 10px;border-radius:99px;background:#f3f6fc;border:1.5px solid var(--c);color:var(--c);font-size:11.5px;font-weight:800;letter-spacing:.2px}',
@@ -2349,8 +2376,132 @@
 
   const BLOCK_COLOR = { problematizacao: 3, contexto: 1, conceito: 1, exemplo: 2, visual: 1, atividade: 3, exercicios: 5, gabarito: 2, avaliacao: 4, acessibilidade: 5, nota: 4 };
 
-  function blockWeight(b) {
-    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0);
+  /* Módulos MathLab de um bloco: o estruturado (escolha do professor/IA em
+     mathlab.moduloId) mais os citados por link no texto, só ids do catálogo. */
+  function modulosDoBloco(b, conteudo) {
+    if (!CATALOGO) return [];
+    const ids = [];
+    const add = (id) => { if (id && CATALOGO.link(id) && !ids.includes(id)) ids.push(id); };
+    if (b.mathlab) add(String(b.mathlab.moduloId || ''));
+    CATALOGO.citados(conteudo === undefined ? b.content : conteudo).validos.forEach(add);
+    return ids.map((id) => CATALOGO.MODULOS.find((m) => m.id === id)).filter(Boolean);
+  }
+  /* Cartão impresso por módulo: QR offline + URL em texto (papel não clica). */
+  function qrModulosHtml(b, conteudo, tamanho) {
+    const mods = modulosDoBloco(b, conteudo);
+    if (!mods.length) return '';
+    const itens = mods.map((m) => {
+      const url = CATALOGO.link(m.id);
+      const qr = QR_SVG ? QR_SVG.qrSvg(url, { titulo: 'QR Code para o módulo MathLab: ' + m.nome, tamanho: tamanho || 132 }) : '';
+      return '<div class="mlqr-item">' + qr + '<div><b>' + esc(m.nome) + ' (' + esc(CATALOGO.serieRotulo(m.ano)) + ')</b>'
+        + '<span>Aponte a câmera do celular ou digite:</span><br><span class="mlqr-url">' + esc(url) + '</span></div></div>';
+    }).join('');
+    return '<div class="mlqr" role="note" aria-label="Módulos do MathLab para praticar">' + itens + '</div>';
+  }
+
+  /* Troca o módulo de um bloco existente sem apagar/refazer: moduloId e
+     evidenciaEsperada (fonte única do catálogo) e o link citado no texto. */
+  function trocarModuloBloco(b, novoId, opt) {
+    if (!CATALOGO || !b || !CATALOGO.link(novoId)) return false;
+    const o = opt || {};
+    const antigo = b.mathlab && b.mathlab.moduloId;
+    /* Troca manual substitui a evidência da sugestão anterior: evidência
+       velha apontando para outro módulo seria registro falso. */
+    b.mathlab = Object.assign({}, b.mathlab || {}, {
+      moduloId: novoId, grupoIds: (b.mathlab && b.mathlab.grupoIds) || [],
+      evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+      sugestao: {
+        status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [],
+        explicacao: 'Módulo escolhido/trocado manualmente pelo professor no Editor.',
+        aprovadoPor: String(o.aprovadoPor || ''), aprovadoEm: String(o.aprovadoEm || ''),
+      },
+    });
+    if (antigo && antigo !== novoId && typeof b.content === 'string') {
+      b.content = b.content.split(CATALOGO.link(antigo)).join(CATALOGO.link(novoId));
+      const mAnt = CATALOGO.MODULOS.find((m) => m.id === antigo), mNovo = CATALOGO.MODULOS.find((m) => m.id === novoId);
+      if (mAnt && mNovo) {
+        /* Só o trecho do módulo muda; edições docentes no resto do bloco ficam. */
+        const trechoAnt = '**' + mAnt.nome + '** (' + CATALOGO.serieRotulo(mAnt.ano) + '): ' + (mAnt.sub ? mAnt.sub + '. ' : '');
+        const trechoNovo = '**' + mNovo.nome + '** (' + CATALOGO.serieRotulo(mNovo.ano) + '): ' + (mNovo.sub ? mNovo.sub + '. ' : '');
+        if (b.content.includes(trechoAnt)) b.content = b.content.split(trechoAnt).join(trechoNovo);
+        else b.content = b.content.split('**' + mAnt.nome + '**').join('**' + mNovo.nome + '**');
+      }
+    }
+    return true;
+  }
+
+  /* BNCC declarada da unidade (material): curriculum.bnccCodigos, objetivos
+     do Currículo Priorizado resolvidos na base local e códigos escritos pelo
+     professor em tema/objetivos. Nada é inferido do conteúdo dos blocos. */
+  function bnccDaUnidade(material, objetivosCurriculo) {
+    const m = material || {};
+    const codigos = [];
+    const add = (c) => {
+      const cod = String(c || '').trim().toUpperCase();
+      if (/^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(cod) && !codigos.includes(cod)) codigos.push(cod);
+    };
+    ((m.curriculum && m.curriculum.bnccCodigos) || []).forEach(add);
+    const objetivoIds = [...new Set([].concat(
+      (m.curriculum && m.curriculum.objetivoIds) || [],
+      (m.meta && m.meta.curriculoIds) || []).map(String).filter(Boolean))];
+    const porObjetivo = new Map((Array.isArray(objetivosCurriculo) ? objetivosCurriculo : []).map((o) => [o.id, o]));
+    objetivoIds.forEach((id) => { const o = porObjetivo.get(id); if (o) (o.bnccCodigos || []).forEach(add); });
+    const textoDeclarado = [m.topic, m.title].concat(Array.isArray(m.objectives) ? m.objectives : []).join(' ');
+    (textoDeclarado.match(/\b(?:EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})\b/g) || []).forEach(add);
+    let ano = 0;
+    if (m.curriculum && Number.isInteger(m.curriculum.ano)) ano = m.curriculum.ano;
+    else if (m.curriculum && Number.isInteger(m.curriculum.serie)) ano = 9 + m.curriculum.serie;
+    else ano = anoDoNivel(m.level);
+    return { bnccCodigos: codigos, objetivoIds, ano };
+  }
+
+  /* Sugestões para o Editor: determinísticas, explicáveis e só sugeridas.
+     Módulo já presente no material não é sugerido de novo. Material que não
+     é de Matemática não recebe sugestão de módulo de prática. */
+  function sugerirModulosParaMaterial(material, objetivosCurriculo, opt) {
+    if (!CATALOGO || !material || !/matem/.test(strip(material.discipline))) return [];
+    const unidade = bnccDaUnidade(material, objetivosCurriculo);
+    const jaNoMaterial = new Set();
+    (material.blocks || []).forEach((b) => modulosDoBloco(b).forEach((mod) => jaNoMaterial.add(mod.id)));
+    return CATALOGO.sugerirModulos({
+      bnccCodigos: unidade.bnccCodigos, objetivoIds: unidade.objetivoIds, ano: unidade.ano,
+      titulo: material.title, tema: material.topic, objetivos: material.objectives,
+    }, opt).filter((s) => !jaNoMaterial.has(s.moduloId));
+  }
+
+  /* Aprovação docente da sugestão: ÚNICO caminho que grava moduloId a partir
+     de uma sugestão. Acrescenta um bloco novo (edições existentes intactas)
+     com moduloId + evidenciaEsperada + evidência da sugestão aprovada.
+     Devolve o bloco criado, ou null se a sugestão não é aprovável. */
+  function aprovarSugestaoModulo(material, sugestao, opt) {
+    if (!CATALOGO || !material || !Array.isArray(material.blocks) || !sugestao) return null;
+    const moduloId = String(sugestao.moduloId || '');
+    if (sugestao.status !== 'sugerido' || !CATALOGO.link(moduloId)) return null;
+    if ((material.blocks || []).some((b) => b.mathlab && b.mathlab.moduloId === moduloId)) return null;
+    const o = opt || {};
+    const bloco = {
+      id: uid('b'), type: 'atividade', title: 'Para fixar no MathLab',
+      content: CATALOGO.textoFixacao([moduloId]), svg: '',
+      mathlab: {
+        moduloId, grupoIds: [], evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+        sugestao: {
+          status: 'aprovado',
+          criterio: ['bncc', 'texto', 'bncc+texto', 'objetivo-sugerido'].includes(sugestao.criterio) ? sugestao.criterio : 'texto',
+          bnccComuns: Array.isArray(sugestao.bnccComuns) ? sugestao.bnccComuns.slice() : [],
+          termosComuns: Array.isArray(sugestao.termosComuns) ? sugestao.termosComuns.slice() : [],
+          explicacao: String(sugestao.explicacao || ''),
+          aprovadoPor: String(o.aprovadoPor || ''),
+          aprovadoEm: String(o.aprovadoEm || new Date().toISOString().slice(0, 10)),
+        },
+      },
+      illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' },
+    };
+    material.blocks.push(bloco);
+    return bloco;
+  }
+
+  function blockWeight(b, conteudo) {
+    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + modulosDoBloco(b, conteudo).length * 130;
   }
 
   const BOOK_SCRIPT = "<script>(function(){\nvar LIMIT=1030,done=false;\nfunction pages(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));}\nfunction mk(src,kind){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind',kind||'content');d.setAttribute('data-moved','1');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction cbot(p){var pr=p.getBoundingClientRect(),mb=0,ch=p.children;for(var j=0;j<ch.length;j++){if(ch[j].classList.contains('mlpf'))continue;var r=ch[j].getBoundingClientRect(),m=parseFloat(getComputedStyle(ch[j]).marginBottom)||0;if(r.bottom-pr.top+m>mb)mb=r.bottom-pr.top+m;}return mb;}\nfunction over(p){return cbot(p)>LIMIT;}\nfunction isHead(el){return el&&/^H[2-6]$/.test(el.tagName);}\nfunction bodyKids(sec){return Array.prototype.filter.call(sec.children,function(c){return !c.classList.contains('mlc-tag')&&!c.classList.contains('mlc-ped');});}\nfunction mkCont(sec){var s=document.createElement('section');s.className='mlc mlmove mlc-cont';s.setAttribute('style',sec.getAttribute('style')||'');var ttl=sec.getAttribute('data-t')||(sec.querySelector('.mlc-tag')?sec.querySelector('.mlc-tag').textContent.replace(/^\\d+\\s*/,''):'');var t=document.createElement('div');t.className='mlc-tag mlc-tag-cont';t.innerHTML='<span class=\"mlc-num\">↪</span>'+ttl.replace(/</g,'&lt;').replace(/>/g,'&gt;')+' (continuação)';s.appendChild(t);return s;}\nfunction splitList(p,sec,cont,listEl){var items=Array.prototype.slice.call(listEl.children);if(items.length<2)return false;var cl=document.createElement(listEl.tagName.toLowerCase());if(listEl.className)cl.className=listEl.className;var moved=[];while(over(p)&&items.length>1){var it=items.pop();moved.unshift(it);cl.insertBefore(it,cl.firstChild);}if(!moved.length)return false;if(listEl.tagName==='OL'){var base=parseInt(listEl.getAttribute('start')||'1',10);cl.setAttribute('start',String(base+items.length));}var ref=cont.children[1]||null;cont.insertBefore(cl,ref);return true;}\nfunction splitSec(p,sec,list,idx){var bk=bodyKids(sec);if(bk.length<1)return false;var nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(idx+1,0,nx);var cont=mkCont(sec);nx.insertBefore(cont,nx.querySelector('.mlpf'));var guard=0;while(over(p)&&bodyKids(sec).length>1&&guard++<80){var cur=bodyKids(sec),last=cur[cur.length-1];cont.insertBefore(last,cont.children[1]||null);}if(over(p)&&bodyKids(sec).length===1){var only=bodyKids(sec)[0];if(only&&(only.tagName==='UL'||only.tagName==='OL'))splitList(p,sec,cont,only);}var rem=bodyKids(sec);while(rem.length>1&&isHead(rem[rem.length-1])){var hd=rem.pop();cont.insertBefore(hd,cont.children[1]||null);}function contH(){var t=0;bodyKids(cont).forEach(function(e){t+=e.getBoundingClientRect().height;});return t;}var g2=0;while(contH()<200&&rem.length>2&&g2++<4){rem.pop();var pv=bodyKids(sec).pop();if(!pv)break;cont.insertBefore(pv,cont.children[1]||null);rem=bodyKids(sec);while(rem.length>2&&isHead(rem[rem.length-1])){cont.insertBefore(rem.pop(),cont.children[1]||null);}}return bodyKids(cont).length>0;}\nfunction run(){\n if(done)return;done=true;\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i],guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1],nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')!==p.getAttribute('data-kind')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n  if(over(p)&&kids(p).length===1){\n   var onlySec=kids(p)[0];\n   if(onlySec&&onlySec.classList.contains('mlc'))splitSec(p,onlySec,list,i);\n  }\n }\n var all1=pages();\n for(var j=0;j<all1.length-1;j++){\n  var curP=all1[j],nxtP=all1[j+1];\n  if(!curP.parentNode||!nxtP.parentNode)continue;\n  var ck=curP.getAttribute('data-kind'),nk=nxtP.getAttribute('data-kind');\n  if((ck==='intro'||ck==='final')&&nk===ck&&nxtP.getAttribute('data-moved')==='1'){\n   var nkids=kids(nxtP);\n   while(nkids.length){\n    var mv=nkids[0],fp=curP.querySelector('.mlpf');\n    curP.insertBefore(mv,fp);\n    if(over(curP)){nxtP.insertBefore(mv,nxtP.querySelector('.mlmove')||nxtP.querySelector('.mlpf'));break;}\n    nkids.shift();\n   }\n   if(!kids(nxtP).length){nxtP.parentNode.removeChild(nxtP);}\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off,toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+c.getAttribute('data-n')+'.</b> '+c.getAttribute('data-t')+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nfunction start(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(run,0);});}else{run();}}\nif(document.readyState==='complete')start();else window.addEventListener('load',start);\nwindow.addEventListener('beforeprint',function(){done=false;run();});\n})();<\/script>";
@@ -2737,7 +2888,7 @@
         ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
         : null;
       const hasGeneratedIllustration = !!(illustrationSpec && illustrationSpec.kind !== 'none');
-      const bw = blockWeight(b) + (hasGeneratedIllustration ? 190 : 0);
+      const bw = blockWeight(b, blockContent) + (hasGeneratedIllustration ? 190 : 0);
       if (!cur || (w > 0 && w + bw > BUDGET)) open();
       n += 1; w += bw;
       const co = b.callout ? calloutHtml(b.callout.kind, inline(b.callout.text), '') : '';
@@ -2752,7 +2903,7 @@
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
       const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -2894,7 +3045,8 @@
       const [label, icon] = motionScene ? ['Cena Motion Lab', '🎞️'] : (BLOCK_TYPES[b.type] || BLOCK_TYPES.nota);
       const base = String(b.content || '').replace(/\r\n?/g, '\n');
       const raw = (o.docente ? base : semSecoesDocentes(base)).trim();
-      if (!raw && !b.svg && !b.callout) return;
+      const modsBloco = modulosDoBloco(b, raw);
+      if (!raw && !b.svg && !b.callout && !modsBloco.length) return;
       const limite = b.svg ? maxWFig : maxW;
       const headRe = /^\s*#{1,6}\s+[^\n]*$/;
       const pieces = [];
@@ -2929,6 +3081,7 @@
           callout: i === groups.length - 1 && !(b.svg && wc(raw) > maxWFig) ? b.callout : null,
           svg: i === groups.length - 1 && b.svg && wc(raw) <= maxWFig ? b.svg : '',
           words: wc(text),
+          modulos: i === groups.length - 1 ? modsBloco.map((m) => ({ id: m.id, nome: m.nome, ano: m.ano, url: CATALOGO.link(m.id) })) : [],
           motionTiming: motionScene ? { id: motionScene.id, start: motionScene.start + (motionScene.end - motionScene.start) * i / groups.length, end: motionScene.start + (motionScene.end - motionScene.start) * (i + 1) / groups.length } : null,
         });
       });
@@ -2963,6 +3116,7 @@
     '.slide[data-motion-id] .fig{grid-column:2;grid-row:3;display:flex;justify-content:center;align-items:center;width:100%;height:100%;min-height:0;margin:0}',
     '.slide[data-motion-id] .fig svg{width:100%;max-width:100%;max-height:100%;height:auto}',
     '.slide[data-motion-id] .co{grid-column:1/-1;grid-row:4;font-size:20px;line-height:1.25;max-height:100px;overflow:auto;margin:0}',
+    '.slide .mlqr{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px}.slide .mlqr-item{display:flex;gap:16px;align-items:center;background:#fff;border:3px solid var(--navy);border-radius:14px;padding:12px 18px;font-size:22px}.slide .mlqr-item svg{flex:none}.slide .mlqr-item b{display:block;margin-bottom:4px}.slide .mlqr-url{font-weight:700;color:var(--navy);word-break:break-all}',
     '.slide .co{border-left:10px solid var(--navy);background:#fff;border-radius:10px;padding:10px 18px;margin-top:12px;font-size:.78em;line-height:1.35}',
     '.slide .co.gold{border-color:#b07d00;background:#fff3b8}.slide .co.know{border-color:#0369a1;background:#e0f2fe}.slide .co.warn{border-color:#b91c1c;background:#fee2e2}.slide .co.prova{border-color:#6d28d9;background:#efe6ff}',
     '.slide .co b{display:block;font-size:.8em;letter-spacing:.3px}',
@@ -3035,8 +3189,9 @@
         if (s.start > 1) body = body.replace('<ol>', '<ol start="' + s.start + '">');
       }
       const fig = s.svg ? '<div class="fig">' + sanitizeSvg(s.svg) + '</div>' : '';
+      const qr = s.modulos && s.modulos.length ? qrModulosHtml({ mathlab: { moduloId: s.modulos[0].id }, content: s.modulos.map((m) => m.url).join(' ') }, undefined, 168) : '';
       const co = s.callout ? '<div class="co ' + CALLOUTS[s.callout.kind][1] + '"><b>' + esc(CALLOUTS[s.callout.kind][0]) + '</b>' + inline(s.callout.text) + '</div>' : '';
-      return head + '<span class="tag"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.label) + '</span><h2>' + esc(s.title) + '</h2>' + (body ? '<div class="body">' + body + '</div>' : '') + fig + co + num + '</section>';
+      return head + '<span class="tag"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.label) + '</span><h2>' + esc(s.title) + '</h2>' + (body ? '<div class="body">' + body + '</div>' : '') + fig + qr + co + num + '</section>';
     });
     const titulo = esc(plan.titulo);
     const motionScenes = plan.slides.map((s,index)=>s.motionTiming?{index,start:s.motionTiming.start,end:s.motionTiming.end,id:s.motionTiming.id}:null).filter(Boolean);
@@ -3201,5 +3356,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo };
 });

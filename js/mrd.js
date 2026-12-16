@@ -1210,23 +1210,122 @@
       };
     }
 
+    function extrairAnosEscolares(valor, etapaContexto) {
+      const txt = String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/º|°|ª/g, 'o');
+      const contexto = String(etapaContexto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const anos = new Set();
+      let isRange = false;
+      if (!txt.trim()) return { anos, isRange };
+      const contextoEF = /ensino fundamental|\bef\b/.test(txt);
+      const contextoEM = /\b(em|ensino medio|medio|serie|series)\b/.test(txt) ||
+        /ensino medio|\bmedio\b/.test(contexto);
+      const forceEm = !contextoEF && contextoEM;
+      const mapAno = (n, usarContextoEM) => {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return null;
+        if (num >= 10 && num <= 12) return String(num);
+        if (usarContextoEM && num >= 1 && num <= 3) return String(num + 9);
+        if (num >= 1 && num <= 9) return String(num);
+        return null;
+      };
+      const reRange = /\b(1[0-2]|[1-9])\s*(?:o)?\s*(?:ao|a|-|–)\s*(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
+      let m;
+      while ((m = reRange.exec(txt)) !== null) {
+        const segEm = forceEm || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const ini = Number(mapAno(m[1], segEm));
+        const fim = Number(mapAno(m[2], segEm));
+        if (Number.isFinite(ini) && Number.isFinite(fim)) {
+          isRange = true;
+          const lo = Math.min(ini, fim);
+          const hi = Math.max(ini, fim);
+          for (let n = lo; n <= hi; n++) anos.add(String(n));
+        }
+      }
+      const reNum = /\b(1[0-2]|[1-9])\s*(?:o)?(?:\s*(?:ano|serie|series))?(?:\s*(?:do\s*)?(?:em|ensino medio))?\b/g;
+      while ((m = reNum.exec(txt)) !== null) {
+        const segEm = forceEm || /\b(em|ensino medio|serie|series)\b/.test(m[0]);
+        const mapped = mapAno(m[1], segEm);
+        if (mapped) anos.add(mapped);
+      }
+      return { anos, isRange };
+    }
+
+    function classificarElegibilidadeCruzamento(obra, anoAlvo) {
+      const secoes = Array.isArray(obra && obra.secoes) ? obra.secoes : [];
+      const alvo = String(anoAlvo || '').trim();
+      const alvoInfo = extrairAnosEscolares(alvo);
+      const obraAnos = extrairAnosEscolares(obra && obra.anoEscolar, obra && obra.etapa);
+      const secInfos = secoes.map((s) => extrairAnosEscolares(s && s.anoEscolar, (s && s.etapa) || (obra && (obra.etapa || obra.anoEscolar))));
+      const secAnosDistintos = new Set();
+      let hasRange = obraAnos.isRange;
+      for (const info of secInfos) {
+        if (info.isRange) hasRange = true;
+        info.anos.forEach((a) => secAnosDistintos.add(a));
+      }
+      const todosAnos = new Set([...obraAnos.anos, ...secAnosDistintos]);
+      const contradicaoObraSecao = obraAnos.anos.size === 1 && secAnosDistintos.size > 0 &&
+        !Array.from(secAnosDistintos).some((a) => obraAnos.anos.has(a));
+      const matchAlvo = alvoInfo.anos.size > 0 && Array.from(alvoInfo.anos).some((a) => todosAnos.has(a));
+      const multiano = hasRange || todosAnos.size > 1;
+      const tipo = normText(obra && obra.tipoMaterial);
+      const titulo = normText(obra && obra.titulo);
+      const apoio = /resolucao|gabarito|caderno de respostas|formacao|documento curricular/.test(tipo + ' ' + titulo);
+      let categoria = 'revisao_manual';
+      let motivo = 'Metadados de etapa/ano não permitem determinar elegibilidade automaticamente.';
+      if (!secoes.length) {
+        categoria = 'apoio_sem_secoes';
+        motivo = 'Material sem seções estruturadas; permanece disponível como apoio, fora do cruzamento principal.';
+      } else if (apoio) {
+        categoria = 'apoio_complementar';
+        motivo = 'Tipo de material identificado como apoio complementar; não integra o cruzamento principal.';
+      } else if (todosAnos.size === 0 || contradicaoObraSecao) {
+        categoria = 'revisao_manual';
+        motivo = contradicaoObraSecao
+          ? 'Metadados contraditórios entre o ano da obra e os anos declarados nas seções; requer revisão manual.'
+          : 'Metadados de ano escolar ausentes ou incompletos; requer revisão manual.';
+      } else if (matchAlvo && multiano) {
+        categoria = 'estruturado_multiano';
+        motivo = 'Material estruturado abrange múltiplos anos escolares; elegibilidade exige recorte explícito das seções.';
+      } else if (matchAlvo && !multiano) {
+        categoria = 'estruturado_ano_especifico';
+        motivo = 'Material estruturado com metadados exclusivos correspondentes ao ano solicitado.';
+      }
+      return {
+        categoria,
+        elegivelAutomaticamente: categoria === 'estruturado_ano_especifico',
+        requerRevisaoDocente: categoria === 'estruturado_multiano' || categoria === 'revisao_manual',
+        anosDetectados: Array.from(todosAnos).sort((a, b) => Number(a) - Number(b)),
+        motivo,
+        totalSecoes: secoes.length,
+        anoAlvo: alvo || null
+      };
+    }
+
     function listWorks(filter) {
       if (!state.catalog) return [];
       const f = filter || {};
       const q = normText(f.busca || '');
       const targetVolNum = f.volume ? parseVolumeLabel(f.volume) : null;
+      const alvoFiltro = f.anoEscolar ? extrairAnosEscolares(f.anoEscolar) : null;
       return state.catalog.obras.filter((o) => {
-        if (f.anoEscolar && !String(o.anoEscolar || '').toLowerCase().includes(String(f.anoEscolar).toLowerCase())) return false;
+        const elegibilidade = classificarElegibilidadeCruzamento(o, f.anoEscolar);
+        if (f.anoEscolar) {
+          const anosExpandidos = elegibilidade.anosDetectados || [];
+          const correspondeAno = alvoFiltro && alvoFiltro.anos.size > 0
+            ? Array.from(alvoFiltro.anos).some((a) => anosExpandidos.includes(a))
+            : normText([o.anoEscolar, ...(Array.isArray(o.secoes) ? o.secoes.map((s) => s.anoEscolar) : [])].filter(Boolean).join(' ')).includes(normText(f.anoEscolar));
+          if (!correspondeAno) return false;
+        }
         if (f.volume) {
           if (!isObra6Ano(o)) return false;
           const cls = classificarVolumeObra(o, state.volumeConfirmations);
           if (f.oficial && !volumeOficial(cls)) return false;
           if (targetVolNum) {
             if (cls.volumeNumero !== targetVolNum && !cls.volumesCandidatos.includes(targetVolNum)) return false;
-          } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) {
-            return false;
-          }
+          } else if (!cls.volume || cls.volume.toLowerCase() !== String(f.volume).toLowerCase()) return false;
         }
+        if (f.perfil === 'cruzamento' && !elegibilidade.elegivelAutomaticamente) return false;
+        if (f.perfil === 'apoio' && !['apoio_sem_secoes', 'apoio_complementar', 'estruturado_multiano', 'revisao_manual'].includes(elegibilidade.categoria)) return false;
         if (q) {
           const text = normText([o.titulo, o.subtitulo, o.editora, o.colecao, o.id, ...(o.secoes || []).map((s) => s.titulo)].filter(Boolean).join(' '));
           if (!text.includes(q)) return false;
@@ -1235,10 +1334,10 @@
       }).map((o) => {
         const out = clone(o);
         out._volumeClassificacao = classificarVolumeObra(o, state.volumeConfirmations);
+        out._elegibilidadeCruzamento = classificarElegibilidadeCruzamento(o, f.anoEscolar);
         return out;
       });
     }
-
     async function persistCurrentState(nextSelections, nextConfirmations) {
       if (!state.catalog) return { ok: false, persisted: false, error: 'Nenhuma biblioteca MRD importada.' };
       const selsToSave = nextSelections !== undefined ? nextSelections : state.selections;
@@ -1308,13 +1407,13 @@
 
     /* Seleciona as seções de um dos quatro volumes do 6º ano. Por padrão usa só as obras cujo volume é
        declarado nos metadados ou confirmado pelo professor. Sem nenhuma, cai para a detecção por conteúdo
-       (modo "inferido") e avisa. Nunca mistura obras de outros anos. */
+       (modo "inferido") e avisa. Preserva filtros opcionais (anoEscolar, perfil) de elegibilidade P1.2. */
     async function selectVolume(volumeFilter, selOpts) {
       const so = selOpts || {};
-      let works = so.inferido ? [] : listWorks({ volume: volumeFilter, oficial: true });
+      let works = so.inferido ? [] : listWorks(Object.assign({}, so, { volume: volumeFilter, oficial: true }));
       let modo = 'oficial';
-      if (!works.length) { works = listWorks({ volume: volumeFilter }); modo = 'inferido'; }
-      if (!works.length) return fail('Nenhuma obra do 6º ano corresponde ao volume informado.');
+      if (!works.length) { works = listWorks(Object.assign({}, so, { volume: volumeFilter })); modo = 'inferido'; }
+      if (!works.length) return fail('Nenhuma obra correspondente ao volume informado.');
       const nextSels = clone(state.selections);
       const seen = new Set(nextSels.map((s) => selectionKey(s.workId, s.sectionTitle || '')));
       for (const w of works) {

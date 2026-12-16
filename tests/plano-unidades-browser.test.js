@@ -149,7 +149,7 @@ test('Achado B: E2E completo do Plano por Unidades no navegador (fluxo de 29 pas
     await page.waitForSelector('#pl-ctx-status');
     const ctxOk = await page.innerText('#pl-ctx-status');
     assert.match(ctxOk, /6º ano\/série, 4º bimestre/);
-    assert.match(ctxOk, /confirmada\(s\) na MRD/);
+    assert.match(ctxOk, /documental\(is\) por código BNCC declarado na MRD \(validação pedagógica pendente\)/);
 
     await page.fill('#pl-disc', 'Matemática');
     await page.fill('#pl-lvl', '6º ano EF');
