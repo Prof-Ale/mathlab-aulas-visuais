@@ -366,3 +366,18 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 #motion-validation{margin-top:10px}
 #motion-equivalent{min-height:2.5em;margin:.6em 0}
 @media(max-width:680px){.motion-preview-card .btns{align-items:stretch}.motion-preview-card input[type=range]{width:100%;max-width:none}}
+
+/* Escritor Inteligente de Livros (js/escritor-livro.js) */
+.escritor-livro .esc-hero .bar{margin:10px 0}
+.esc-stats{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.esc-stages{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.escritor-livro h4{margin:18px 0 4px;color:var(--ink2)}
+.esc-chapter,.esc-section{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--surface2)}
+.esc-section{background:var(--card)}
+.esc-chapter>summary,.esc-section>summary{cursor:pointer;padding:4px 0}
+.esc-batch-list{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;max-height:220px;overflow:auto}
+.esc-batch{border:1.5px solid var(--line-strong);background:var(--surface2);color:var(--ink2);border-radius:999px;padding:6px 12px;min-height:38px;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer;text-align:left}
+.esc-batch:hover{border-color:var(--gold)}
+.esc-batch.on{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.esc-check{display:flex;gap:9px;align-items:flex-start;font-weight:600;color:var(--ink2);margin:9px 0;cursor:pointer}
+.esc-check input{margin-top:3px;flex:none}

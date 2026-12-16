@@ -144,6 +144,21 @@ node tools/livro.mjs --demo --saida /tmp/livro      # material de demonstração
 
 ---
 
+## Escritor Inteligente de Livros (`mathlab.book/1`)
+
+A aba **Organizar → ✍️ Escritor de Livros** (`js/escritor-livro.js`, documentação em
+`docs/11-ESCRITOR-LIVROS.md`) conduz uma obra inteira — didática ou não, de 30 a 500 páginas —
+em seis etapas: **briefing e voz do autor** (com amostra real e ritmo medido), **pesquisa e
+fontes** (verificação sempre humana), **esqueleto e capítulos**, **lotes de prompts** completos
+para levar à LLM externa de preferência (Claude, ChatGPT, Gemini ou outra) e importar as
+respostas juntando-as às seções com resumo de continuidade, **revisão conjunta** (análise local
+de linguagem/coerência + lotes de continuidade, checagem factual, correção PT-BR e humanização
+preservando a voz) e **diagramação e fechamento** (HTML paginado para imprimir/PDF, manuscrito
+Markdown para o fluxo Pandoc → PDF editorial/EPUB3/DOCX, checklist e validação do autor).
+Sem servidor, sem API e sem chave: nenhum texto sai do navegador sem o autor copiar o prompt.
+O projeto inteiro exporta/importa em JSON (`mathlab.book/1`, schema em
+`schema/mathlab.book.1.schema.json`).
+
 ## Geração de PDF (dois caminhos distintos)
 
 O projeto separa explicitamente dois tipos de PDF:
@@ -225,7 +240,7 @@ As diretrizes visuais oficiais e a **Ficha Oficial do Personagem Professor Alê 
 
 ### Comandos
 ```bash
-npm test                                  # executa todas as 59 suítes em tests/
+npm test                                  # executa todas as 60 suítes em tests/
 npm run build                             # gera dist/mathlab-standalone.html
 npm run pdf -- --demo apostila-demo.pdf   # gera PDF acessível e reproduzível (requer Playwright)
 ```
@@ -243,7 +258,7 @@ Veja o passo a passo completo para configurar **Claude (Skill)**, **Gemini (Gem)
 
 ## Testes e limitações conhecidas
 
-- **Suíte automatizada:** `npm test` executa 59 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `illustrated-engine`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`, `homologacao-integracao`, `isolab`, `standalone`, `etapa1-mrd-browser`, `plano-unidades-browser`, `mrd-indexeddb-browser`, `isolab-browser`, `b1-mrd-painel`, `b1-mrd-browser`, `validacao-docente-browser`, `modulos-sugestao-browser`). Os testes end-to-end que dependem do `playwright` são ignorados automaticamente quando o pacote não está instalado.
+- **Suíte automatizada:** `npm test` executa 60 arquivos de teste (`planejamento`, `core`, `instrucoes`, `motion`, `motion-browser`, `validacao`, `contrato`, `avisos`, `reparo`, `plano`, `app-bridge`, `pdf`, `dominios`, `livro`, `fontes`, `manifesto`, `illustrated-engine`, `capa-formulas`, `slides`, `banco`, `ortografia`, `revisor-portugues`, `portfolio-perfis`, `central-revisao`, `ui-ux-roadmap`, `pptx-capa-personagem`, `obra-do-zero`, `video`, `arte-personagem`, `catalogo-mathlab`, `ptbr-fmt`, `curriculum-engine`, `curriculum-registry`, `pedagogical-engine`, `editorial-engine`, `quality-engine`, `traceability`, `dua-diretrizes`, `homologacao-integracao`, `isolab`, `standalone`, `etapa1-mrd-browser`, `plano-unidades-browser`, `mrd-indexeddb-browser`, `isolab-browser`, `b1-mrd-painel`, `b1-mrd-browser`, `validacao-docente-browser`, `modulos-sugestao-browser`, `scriptalab-bridge`, `escritor-livro`). Os testes end-to-end que dependem do `playwright` são ignorados automaticamente quando o pacote não está instalado.
 - **Limitações conhecidas:**
   - No navegador, o site exporta HTML, Markdown, JSON, SVG e apresentações **`.pptx`** (`js/pptx.js`); o livro em **PDF editorial, EPUB3 e `.docx`** sai pelo workflow **Gerar Livro** no GitHub Actions ou localmente via `tools/livro.mjs` (o App Node segue com `.docx` de aula individual e Direção AB).
   - Persistência em `localStorage` depende do navegador/perfil local (use o backup JSON da Biblioteca).
