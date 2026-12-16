@@ -2814,7 +2814,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: 'Acertar 10 questões no módulo antes de seguir para a próxima unidade.' }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {
