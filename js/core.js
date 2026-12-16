@@ -1202,7 +1202,7 @@
     };
     const s = v.sugestao;
     if (s && typeof s === 'object' && !Array.isArray(s) && s.status === 'aprovado'
-      && ['bncc', 'texto', 'bncc+texto', 'manual'].includes(s.criterio)) {
+      && ['bncc', 'texto', 'bncc+texto', 'manual', 'objetivo-sugerido'].includes(s.criterio)) {
       out.sugestao = {
         status: 'aprovado',
         criterio: s.criterio,
@@ -2464,7 +2464,7 @@
     const jaNoMaterial = new Set();
     (material.blocks || []).forEach((b) => modulosDoBloco(b).forEach((mod) => jaNoMaterial.add(mod.id)));
     return CATALOGO.sugerirModulos({
-      bnccCodigos: unidade.bnccCodigos, ano: unidade.ano,
+      bnccCodigos: unidade.bnccCodigos, objetivoIds: unidade.objetivoIds, ano: unidade.ano,
       titulo: material.title, tema: material.topic, objetivos: material.objectives,
     }, opt).filter((s) => !jaNoMaterial.has(s.moduloId));
   }
@@ -2486,7 +2486,7 @@
         moduloId, grupoIds: [], evidenciaEsperada: CATALOGO.evidenciaFixacao(),
         sugestao: {
           status: 'aprovado',
-          criterio: ['bncc', 'texto', 'bncc+texto'].includes(sugestao.criterio) ? sugestao.criterio : 'texto',
+          criterio: ['bncc', 'texto', 'bncc+texto', 'objetivo-sugerido'].includes(sugestao.criterio) ? sugestao.criterio : 'texto',
           bnccComuns: Array.isArray(sugestao.bnccComuns) ? sugestao.bnccComuns.slice() : [],
           termosComuns: Array.isArray(sugestao.termosComuns) ? sugestao.termosComuns.slice() : [],
           explicacao: String(sugestao.explicacao || ''),

@@ -171,8 +171,8 @@ test('P2 PR112: troca preserva edição docente e 3 QRs cabem no slide PPTX', ()
 
 test('Fase 2: catálogo consome o contrato oficial do pai (BNCC, natureza, revisado)', () => {
   assert.equal(K.CONTRATO.schema, 'mathlab.catalogo-modulos/1');
-  assert.equal(K.CONTRATO.versao, '2026-12-16');
-  assert.match(K.CONTRATO.fonteCommit, /^6246768/);
+  assert.equal(K.CONTRATO.versao, '2026-12-16-vinculos-sugeridos');
+  assert.match(K.CONTRATO.fonteCommit, /^cc6bc3c/);
   assert.equal(K.MODULOS.length, 95);
   K.MODULOS.forEach((m) => {
     assert.ok(Array.isArray(m.bncc), m.id + ' sem bncc[]');
@@ -207,13 +207,13 @@ test('Fase 2 piloto frações 6º: BNCC primeiro, depois texto, nasce sugerida',
   assert.deepEqual(s[0].bnccComuns, ['EF06MA07']);
   assert.match(s[0].explicacao, /BNCC em comum com a unidade: EF06MA07/);
   assert.match(s[0].explicacao, /confirmado por Prof\. Alê em 2026-12-16/);
-  assert.ok(s.slice(1).every((x) => x.criterio === 'texto' && x.status === 'sugerido'),
+  assert.ok(s.slice(1).every((x) => (x.criterio === 'texto' || x.criterio === 'objetivo-sugerido') && x.status === 'sugerido'),
     'depois da interseção BNCC, só texto, tudo sugerido');
   // Determinística: mesma unidade, mesma ordem e mesma explicação.
   assert.deepEqual(C.sugerirModulosParaMaterial(m, curr.objetivos), s);
   // Sem BNCC declarada, o texto ainda sugere, explicando que é só texto.
   const soTexto = K.sugerirModulos({ ano: 6, tema: 'Frações equivalentes e comparação de frações' });
-  assert.ok(soTexto.length && soTexto.every((x) => x.criterio === 'texto'));
+  assert.ok(soTexto.length && soTexto.every((x) => (x.criterio === 'texto' || x.criterio === 'objetivo-sugerido')));
   // Disciplina que não é Matemática não recebe sugestão.
   assert.deepEqual(C.sugerirModulosParaMaterial(C.normalize({ title: 'Frações', discipline: 'História', level: '6º ano', topic: 'Frações', blocks: [] }), curr.objetivos), []);
 });
@@ -316,4 +316,28 @@ test('Fase 2: Editor mostra sugestão sugerida e só aprova no clique', () => {
   assert.match(app, /Nada é adicionado sem o seu clique/);
   assert.match(app, /aprovarmodulo:[\s\S]{0,400}aprovarSugestaoModulo\(S\.draft, sugestao/);
   assert.ok(!/sugerirModulosParaMaterial\([^)]*\)\.forEach/.test(app), 'sugestão não é aplicada em lote');
+});
+
+test('vínculos sugeridos do pai: sugestão explicável, nunca aprovada', () => {
+  const total = K.MODULOS.reduce((n, m) => n + (m.vinculosObjetivos || []).length, 0);
+  assert.equal(total, 52);
+  assert.ok(K.MODULOS.every((m) => (m.vinculosObjetivos || []).every((v) => v.status === 'sugerido')));
+  const [s] = K.sugerirModulos({ ano: 9, objetivoIds: ['OBJ-033'] });
+  assert.equal(s.criterio, 'objetivo-sugerido');
+  assert.equal(s.status, 'sugerido');
+  assert.match(s.explicacao, /não aprovado/);
+  assert.equal(K.CONTRATO.versao, '2026-12-16-vinculos-sugeridos');
+  assert.equal(K.CONTRATO.fonteCommit, 'cc6bc3c');
+  // Regressão P2 (PR #114): aprovação por objetivo-sugerido sobrevive ao
+  // round-trip salvar/exportar — normalizeMathlab não descarta a sugestão.
+  const m = C.normalize({
+    title: 'Retomada', discipline: 'Matemática', level: '9º ano', topic: 'Racionais',
+    curriculum: { ano: 9, objetivoIds: ['OBJ-033'], bnccCodigos: [] }, blocks: [],
+  });
+  const bloco = C.aprovarSugestaoModulo(m, s, { aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' });
+  assert.ok(bloco);
+  assert.equal(bloco.mathlab.sugestao.criterio, 'objetivo-sugerido');
+  const n = C.normalize(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(n.blocks[0].mathlab.sugestao, bloco.mathlab.sugestao);
+  assert.equal(n.blocks[0].mathlab.moduloId, bloco.mathlab.moduloId);
 });
