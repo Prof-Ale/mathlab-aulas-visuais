@@ -147,3 +147,74 @@ test('integração: aba, script antes do app, manifesto, schema e docs', () => {
   const css = fs.readFileSync(root + '/css/styles.css', 'utf8');
   assert.ok(css.includes('.escritor-livro'));
 });
+
+/* ---- Blindagem P1 (auditoria 2026-12-16): perda de manuscrito ---- */
+
+test('P1: falha de cota ao salvar é reportada, nunca engolida em silêncio', () => {
+  const p = E.exampleProject();
+  const quotaStorage = { setItem() { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; } };
+  const fail = E.persistProject(quotaStorage, p);
+  assert.equal(fail.ok, false);
+  assert.match(fail.message, /NÃO salvou/);
+  assert.match(fail.message, /backup em JSON/);
+  assert.equal(E.persistProject(null, p).ok, false);
+  let saved = null;
+  const okStorage = { setItem(k, v) { saved = [k, v]; } };
+  const ok = E.persistProject(okStorage, p);
+  assert.equal(ok.ok, true);
+  assert.equal(saved[0], E.STORAGE_KEY);
+  assert.equal(JSON.parse(saved[1]).schema, 'mathlab.book/1');
+});
+
+test('P1: esqueleto sobre obra com texto exige confirmação e guarda cópia restaurável', () => {
+  let p = E.exampleProject();
+  p.chapters[0].sections[0].text = 'Texto já escrito pelo autor, não pode sumir.';
+  p = E.planBatches(p);
+  // lote de esqueleto avulso sobre a obra escrita
+  const batch = E.makeBatch(p, { kind: 'esqueleto' });
+  p.batches = [batch].concat(p.batches);
+  const resp = '<<<MATHLAB_BLOCO id="' + batch.id + '" tipo="esqueleto">>>\n' +
+    JSON.stringify({ chapters: [{ title: 'Novo rumo', goal: 'Recomeçar', sections: [{ title: 'Cena nova' }] }] }) +
+    '\n<<<FIM_BLOCO>>>';
+  const refused = E.applyResponse(p, batch.id, resp, 'append');
+  assert.equal(refused.ok, false);
+  assert.equal(refused.needsConfirmation, true);
+  assert.match(refused.project.chapters[0].sections[0].text, /não pode sumir/);
+  const applied = E.applyResponse(p, batch.id, resp, 'append', { confirmReplaceOutline: true });
+  assert.ok(applied.ok);
+  assert.equal(applied.project.chapters[0].title, 'Novo rumo');
+  assert.equal(applied.project.outlineBackups.length, 1);
+  const restored = E.restoreOutlineBackup(applied.project);
+  assert.ok(restored.ok);
+  assert.match(restored.project.chapters[0].sections[0].text, /não pode sumir/);
+  // esqueleto sobre obra sem texto continua direto, sem confirmação
+  const fresh = E.planBatches(E.createProject({ meta: { title: 'Novo' } }));
+  const r2 = E.applyResponse(fresh, fresh.batches[0].id,
+    JSON.stringify({ chapters: [{ title: 'Um', sections: [{ title: 'A' }] }] }), 'append');
+  assert.ok(r2.ok);
+});
+
+test('P1: revisão de seção longa preserva a cauda não enviada à LLM', () => {
+  let p = E.exampleProject();
+  const head = 'Parágrafo inicial com poblema. '.repeat(700); // > 16.000 caracteres
+  const tailMarker = '\n\nCAUDA FINAL DO AUTOR, jamais enviada.';
+  p.chapters[0].sections[0].text = head + tailMarker;
+  assert.ok(p.chapters[0].sections[0].text.length > E.REVIEW_LIMIT);
+  p = E.planBatches(p, { review: true });
+  const batch = p.batches.find((b) => b.kind === 'linguagem');
+  assert.ok(batch.sourceChars > 0 && batch.sourceChars <= E.REVIEW_LIMIT);
+  assert.match(batch.prompt, /TRECHO PARCIAL/);
+  assert.ok(!batch.prompt.includes('CAUDA FINAL DO AUTOR'), 'cauda não vai no prompt');
+  const r = E.applyResponse(p, batch.id, 'Trecho inicial corrigido.', 'append');
+  assert.ok(r.ok);
+  const text = r.project.chapters[0].sections[0].text;
+  assert.ok(text.startsWith('Trecho inicial corrigido.'));
+  assert.ok(text.includes('CAUDA FINAL DO AUTOR, jamais enviada.'), 'cauda preservada intacta');
+  assert.match(r.message, /preservados intactos/);
+  // lote antigo sem sourceChars também não perde a cauda (fallback no limite)
+  const legacy = E.planBatches(p, { review: true });
+  const lb = legacy.batches.find((b) => b.kind === 'humanizar');
+  delete lb.sourceChars;
+  const r2 = E.applyResponse(legacy, lb.id, 'Humanizado.', 'append');
+  assert.ok(r2.project.chapters[0].sections[0].text.includes('CAUDA FINAL DO AUTOR'));
+});

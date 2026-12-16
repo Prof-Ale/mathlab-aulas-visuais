@@ -65,7 +65,12 @@ também é aceita como bloco livre.
   exporta/importa em JSON — esse arquivo é o backup da obra.
 - Persistência em `localStorage` do navegador. Uma obra de 500 páginas (~210 mil palavras) cabe,
   mas o histórico de versões por seção é limitado a 20 para não estourar a cota; baixe o JSON com
-  regularidade em obras grandes.
+  regularidade em obras grandes. Se o navegador recusar o salvamento (cota), a interface avisa de
+  forma visível e cobra o backup em JSON — a falha nunca é silenciosa.
+- Blindagem do manuscrito: aplicar um esqueleto novo sobre capítulos com texto exige confirmação
+  explícita e guarda cópia restaurável dos capítulos anteriores (etapa 3); lotes de linguagem e
+  humanização enviam no máximo 16.000 caracteres da seção, declaram o corte no prompt e a resposta
+  só substitui o trecho enviado — a cauda não revisada é preservada intacta.
 - Nenhuma chamada de rede: pesquisa “de verdade” acontece na LLM que o autor escolher (ou nas
   fontes que ele trouxer); o módulo organiza, cobra verificação e impede que hipótese vire fato.
 - A análise local é por regras (não é um revisor gramatical completo nem substitui a leitura do
@@ -74,5 +79,5 @@ também é aceita como bloco livre.
 ## API do motor (Node e navegador, UMD sem dependências)
 
 `createProject`, `normalizeProject`, `planBatches`, `buildPrompt`, `makeBatch`, `parseResponse`,
-`applyResponse`, `analyzeText`, `analyzeProject`, `voiceMetrics`, `toMarkdown`, `toPrintHtml`,
+`applyResponse`, `persistProject`, `restoreOutlineBackup`, `analyzeText`, `analyzeProject`, `voiceMetrics`, `toMarkdown`, `toPrintHtml`,
 `promptPack`, `exampleProject`, `render`. Testes em `tests/escritor-livro.test.js`.
