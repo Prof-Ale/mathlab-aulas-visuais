@@ -15,7 +15,9 @@
     "reparo": "mathlab.repair/1",
     "dominio": "mathlab.domain/1",
     "planoBimestre": "mathlab.plano-bimestre/1",
-    "videoCurto": "mathlab.video-curto/1"
+    "videoCurto": "mathlab.video-curto/1",
+    "scriptalabSource": "mathlab.scriptalab-source/1",
+    "scriptalabReview": "scriptalab.review/1"
   },
   "instrucoes": {
     "versao": "2.6.0",
@@ -50,6 +52,7 @@
     "js/pedagogical-engine.js",
     "js/editorial-engine.js",
     "js/traceability.js",
+    "js/scriptalab-bridge.js",
     "js/quality-engine.js",
     "js/curriculo-sp-2027.js",
     "js/editorial-prompt.js",
