@@ -8,6 +8,9 @@
   /* Catálogo dos módulos do MathLab (opcional: sem ele, o material só deixa de indicar módulos). */
   let CATALOGO = null;
   try { CATALOGO = (typeof module === 'object' && module.exports) ? require('./catalogo-mathlab.js') : (typeof self !== 'undefined' ? self.MathLabCatalogo : null); } catch (e) { CATALOGO = null; }
+  /* QR offline (opcional: sem ele, o bloco impresso mostra só a URL em texto). */
+  let QR_SVG = null;
+  try { QR_SVG = (typeof module === 'object' && module.exports) ? require('./qr-svg.js') : (typeof self !== 'undefined' ? self.MathLabQrSvg : null); } catch (e) { QR_SVG = null; }
 
   let ILLUSTRATED_ENGINE = null;
   try { ILLUSTRATED_ENGINE = (typeof module === 'object' && module.exports) ? require('./illustrated-engine.js') : (typeof self !== 'undefined' ? self.MathLabIllustratedEngine : null); } catch (e) { ILLUSTRATED_ENGINE = null; }
@@ -2277,6 +2280,10 @@
     '.mlh2{font-family:"Fredoka","Trebuchet MS",sans-serif;font-size:28px;line-height:1.08;margin:0 0 10px;color:var(--tt);border-left:6px solid var(--ac);padding-left:12px}',
     '.mlsub-hand{font-family:"Caveat","Patrick Hand",cursive;font-size:22px;font-weight:700;color:#2c4a8f;margin:-4px 0 12px}',
     '.mlc{position:relative;background:#fff;border:2.5px solid var(--c);border-radius:14px;padding:38px 18px 14px;margin:22px 0 14px;font-size:14.5px;line-height:1.52;box-shadow:3px 3px 0 rgba(20,38,79,.08)}',
+    '.mlqr{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}',
+    '.mlqr-item{display:flex;gap:12px;align-items:center;border:2px solid #0D2B5B;border-radius:12px;background:#fffbea;padding:10px 14px;break-inside:avoid;page-break-inside:avoid}',
+    '.mlqr-item svg{flex:0 0 auto;border:1.5px solid #0D2B5B;border-radius:6px;background:#fff}',
+    '.mlqr-item b{display:block;color:#0D2B5B}.mlqr-url{word-break:break-all;font-weight:700;font-size:12.5px}',
     '.mlc-tag{position:absolute;top:-3px;left:-3px;display:flex;align-items:center;gap:7px;background:var(--c);color:#fff;border-radius:14px 12px 12px 0;padding:4px 14px 4px 7px;font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:700;font-size:15px;max-width:94%}',
     '.mlc-num{display:inline-flex;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--c);align-items:center;justify-content:center;font-size:14px}',
     '.mlc-ped{display:inline-block;margin:0 0 8px;padding:2px 10px;border-radius:99px;background:#f3f6fc;border:1.5px solid var(--c);color:var(--c);font-size:11.5px;font-weight:800;letter-spacing:.2px}',
@@ -2349,8 +2356,31 @@
 
   const BLOCK_COLOR = { problematizacao: 3, contexto: 1, conceito: 1, exemplo: 2, visual: 1, atividade: 3, exercicios: 5, gabarito: 2, avaliacao: 4, acessibilidade: 5, nota: 4 };
 
+  /* Módulos MathLab de um bloco: o estruturado (escolha do professor/IA em
+     mathlab.moduloId) mais os citados por link no texto, só ids do catálogo. */
+  function modulosDoBloco(b) {
+    if (!CATALOGO) return [];
+    const ids = [];
+    const add = (id) => { if (id && CATALOGO.link(id) && !ids.includes(id)) ids.push(id); };
+    if (b.mathlab) add(String(b.mathlab.moduloId || ''));
+    CATALOGO.citados(b.content).validos.forEach(add);
+    return ids.map((id) => CATALOGO.MODULOS.find((m) => m.id === id)).filter(Boolean);
+  }
+  /* Cartão impresso por módulo: QR offline + URL em texto (papel não clica). */
+  function qrModulosHtml(b) {
+    const mods = modulosDoBloco(b);
+    if (!mods.length) return '';
+    const itens = mods.map((m) => {
+      const url = CATALOGO.link(m.id);
+      const qr = QR_SVG ? QR_SVG.qrSvg(url, { titulo: 'QR Code para o módulo MathLab: ' + m.nome, tamanho: 132 }) : '';
+      return '<div class="mlqr-item">' + qr + '<div><b>' + esc(m.nome) + ' (' + esc(CATALOGO.serieRotulo(m.ano)) + ')</b>'
+        + '<span>Aponte a câmera do celular ou digite:</span><br><span class="mlqr-url">' + esc(url) + '</span></div></div>';
+    }).join('');
+    return '<div class="mlqr" role="note" aria-label="Módulos do MathLab para praticar">' + itens + '</div>';
+  }
+
   function blockWeight(b) {
-    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0);
+    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + modulosDoBloco(b).length * 130;
   }
 
   const BOOK_SCRIPT = "<script>(function(){\nvar LIMIT=1030,done=false;\nfunction pages(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));}\nfunction mk(src,kind){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind',kind||'content');d.setAttribute('data-moved','1');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction cbot(p){var pr=p.getBoundingClientRect(),mb=0,ch=p.children;for(var j=0;j<ch.length;j++){if(ch[j].classList.contains('mlpf'))continue;var r=ch[j].getBoundingClientRect(),m=parseFloat(getComputedStyle(ch[j]).marginBottom)||0;if(r.bottom-pr.top+m>mb)mb=r.bottom-pr.top+m;}return mb;}\nfunction over(p){return cbot(p)>LIMIT;}\nfunction isHead(el){return el&&/^H[2-6]$/.test(el.tagName);}\nfunction bodyKids(sec){return Array.prototype.filter.call(sec.children,function(c){return !c.classList.contains('mlc-tag')&&!c.classList.contains('mlc-ped');});}\nfunction mkCont(sec){var s=document.createElement('section');s.className='mlc mlmove mlc-cont';s.setAttribute('style',sec.getAttribute('style')||'');var ttl=sec.getAttribute('data-t')||(sec.querySelector('.mlc-tag')?sec.querySelector('.mlc-tag').textContent.replace(/^\\d+\\s*/,''):'');var t=document.createElement('div');t.className='mlc-tag mlc-tag-cont';t.innerHTML='<span class=\"mlc-num\">↪</span>'+ttl.replace(/</g,'&lt;').replace(/>/g,'&gt;')+' (continuação)';s.appendChild(t);return s;}\nfunction splitList(p,sec,cont,listEl){var items=Array.prototype.slice.call(listEl.children);if(items.length<2)return false;var cl=document.createElement(listEl.tagName.toLowerCase());if(listEl.className)cl.className=listEl.className;var moved=[];while(over(p)&&items.length>1){var it=items.pop();moved.unshift(it);cl.insertBefore(it,cl.firstChild);}if(!moved.length)return false;if(listEl.tagName==='OL'){var base=parseInt(listEl.getAttribute('start')||'1',10);cl.setAttribute('start',String(base+items.length));}var ref=cont.children[1]||null;cont.insertBefore(cl,ref);return true;}\nfunction splitSec(p,sec,list,idx){var bk=bodyKids(sec);if(bk.length<1)return false;var nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(idx+1,0,nx);var cont=mkCont(sec);nx.insertBefore(cont,nx.querySelector('.mlpf'));var guard=0;while(over(p)&&bodyKids(sec).length>1&&guard++<80){var cur=bodyKids(sec),last=cur[cur.length-1];cont.insertBefore(last,cont.children[1]||null);}if(over(p)&&bodyKids(sec).length===1){var only=bodyKids(sec)[0];if(only&&(only.tagName==='UL'||only.tagName==='OL'))splitList(p,sec,cont,only);}var rem=bodyKids(sec);while(rem.length>1&&isHead(rem[rem.length-1])){var hd=rem.pop();cont.insertBefore(hd,cont.children[1]||null);}function contH(){var t=0;bodyKids(cont).forEach(function(e){t+=e.getBoundingClientRect().height;});return t;}var g2=0;while(contH()<200&&rem.length>2&&g2++<4){rem.pop();var pv=bodyKids(sec).pop();if(!pv)break;cont.insertBefore(pv,cont.children[1]||null);rem=bodyKids(sec);while(rem.length>2&&isHead(rem[rem.length-1])){cont.insertBefore(rem.pop(),cont.children[1]||null);}}return bodyKids(cont).length>0;}\nfunction run(){\n if(done)return;done=true;\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i],guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1],nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')!==p.getAttribute('data-kind')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n  if(over(p)&&kids(p).length===1){\n   var onlySec=kids(p)[0];\n   if(onlySec&&onlySec.classList.contains('mlc'))splitSec(p,onlySec,list,i);\n  }\n }\n var all1=pages();\n for(var j=0;j<all1.length-1;j++){\n  var curP=all1[j],nxtP=all1[j+1];\n  if(!curP.parentNode||!nxtP.parentNode)continue;\n  var ck=curP.getAttribute('data-kind'),nk=nxtP.getAttribute('data-kind');\n  if((ck==='intro'||ck==='final')&&nk===ck&&nxtP.getAttribute('data-moved')==='1'){\n   var nkids=kids(nxtP);\n   while(nkids.length){\n    var mv=nkids[0],fp=curP.querySelector('.mlpf');\n    curP.insertBefore(mv,fp);\n    if(over(curP)){nxtP.insertBefore(mv,nxtP.querySelector('.mlmove')||nxtP.querySelector('.mlpf'));break;}\n    nkids.shift();\n   }\n   if(!kids(nxtP).length){nxtP.parentNode.removeChild(nxtP);}\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off,toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+c.getAttribute('data-n')+'.</b> '+c.getAttribute('data-t')+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nfunction start(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(run,0);});}else{run();}}\nif(document.readyState==='complete')start();else window.addEventListener('load',start);\nwindow.addEventListener('beforeprint',function(){done=false;run();});\n})();<\/script>";
@@ -2752,7 +2782,7 @@
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
       const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + qrModulosHtml(b) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
       cur.items.push({ n: n, title: b.title });
     });
 

@@ -75,3 +75,30 @@ test('o catálogo gerado pelo site é o mesmo que o motor usa', () => {
   assert.ok(m.indexOf('js/catalogo-mathlab.js') >= 0 && m.indexOf('js/catalogo-mathlab.js') < m.indexOf('js/core.js'));
   assert.equal(C.CATALOGO_MATHLAB.MODULOS.length, K.MODULOS.length);
 });
+
+test('Fase 0: bloco com moduloId imprime QR offline e URL em texto, sem @page concorrente', () => {
+  const m = C.clone(C.demo());
+  m.blocks.push({ id: 'b_fix', type: 'atividade', title: 'Para fixar no MathLab', content: K.textoFixacao(['fra']), svg: '', mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: 'Acertar 10 questões.' } });
+  const n = C.normalize(m);
+  assert.equal(n.blocks[n.blocks.length - 1].mathlab.moduloId, 'fra', 'moduloId sobrevive à normalização');
+  const h = C.toApostila(m, { perfil: 'estudante' });
+  assert.equal((h.match(/class="mlqr-item"/g) || []).length, 1, 'um cartão QR, sem duplicar estruturado + citado');
+  assert.match(h, /QR Code para o módulo MathLab: Frações/);
+  assert.ok(h.includes('<span class="mlqr-url">https://prof-ale.github.io/MathLab/#fra</span>'));
+  assert.equal((h.match(/@page/g) || []).length, 1, 'só o @page da apostila');
+});
+
+test('Fase 0: módulo citado só por link (bloco da IA) também ganha QR; id inventado não', () => {
+  const m = C.clone(C.demo());
+  m.blocks.push({ id: 'b_ia', type: 'atividade', title: 'Para fixar no MathLab', content: K.textoFixacao(['dec', 'retas']), svg: '' });
+  const h = C.toApostila(m, { perfil: 'estudante' });
+  assert.equal((h.match(/class="mlqr-item"/g) || []).length, 2);
+  const m2 = C.clone(C.demo());
+  m2.blocks.push({ id: 'b_z', type: 'atividade', title: 'Para fixar no MathLab', content: '[Abrir](https://prof-ale.github.io/MathLab/#zzz)', svg: '', mathlab: { moduloId: 'zzz' } });
+  assert.ok(!C.toApostila(m2, { perfil: 'estudante' }).includes('class="mlqr-item"'));
+});
+
+test('Fase 0: botão do Editor grava mathlab.moduloId (escolha visível para a matriz)', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /addfixacao[\s\S]{0,400}mathlab: \{ moduloId: el\.value/);
+});
