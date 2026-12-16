@@ -12,6 +12,9 @@
   var SCHEMA = 'mathlab.book/1';
   var VERSION = '1.0.0';
   var STORAGE_KEY = 'mathlab.book.v1';
+  /* Trecho máximo de uma seção enviado aos lotes de linguagem/humanização.
+     A resposta só pode substituir esse trecho; o restante é preservado. */
+  var REVIEW_LIMIT = 16000;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -93,7 +96,7 @@
         theme: '', pagesTarget: 120, wordsPerPage: 420, language: 'pt-BR', llm: 'Claude', batchWords: 1600 },
       voice: { sample: '', traits: '', avoid: '', person: '', tense: '', register: '', lockedExamples: '' },
       bible: { premise: '', thesisOrArc: '', glossary: '', charactersOrConcepts: '', rules: '', continuity: '' },
-      research: [], chapters: [], batches: [], reviews: [],
+      research: [], chapters: [], batches: [], reviews: [], outlineBackups: [],
       layout: { paper: 'a5', font: 'serif', lineHeight: 1.55, includeToc: true,
         includeReferences: true, includeGlossary: true, coverNote: '' },
       closing: { checklist: {}, validatedBy: '', validatedAt: '', overrideNote: '' }
@@ -117,7 +120,7 @@
         pagesTarget: 120, wordsPerPage: 420, language: 'pt-BR', llm: 'Claude', batchWords: 1600 },
       voice: { sample: '', traits: '', avoid: '', person: '', tense: '', register: '', lockedExamples: '' },
       bible: { premise: '', thesisOrArc: '', glossary: '', charactersOrConcepts: '', rules: '', continuity: '' },
-      research: [], chapters: [], batches: [], reviews: [],
+      research: [], chapters: [], batches: [], reviews: [], outlineBackups: [],
       layout: { paper: 'a5', font: 'serif', lineHeight: 1.55, includeToc: true, includeReferences: true, includeGlossary: true, coverNote: '' },
       closing: { checklist: {}, validatedBy: '', validatedAt: '', overrideNote: '' }
     };
@@ -160,10 +163,17 @@
       return { id: String(b.id || uid('lote')), kind: BATCH_KINDS[b.kind] ? b.kind : 'secao',
         chapterId: b.chapterId || '', sectionId: b.sectionId || '', part: num(b.part, 1), parts: num(b.parts, 1),
         title: String(b.title || ''), prompt: String(b.prompt || ''),
+        sourceChars: Math.max(0, Math.floor(num(b.sourceChars, 0))),
         status: ['pendente', 'enviado', 'recebido', 'aplicado'].includes(b.status) ? b.status : 'pendente',
         createdAt: b.createdAt || now(), responseAt: b.responseAt || '' };
     }) : [];
     p.reviews = Array.isArray(input.reviews) ? input.reviews.slice(-200) : [];
+    /* Cópias dos capítulos anteriores a uma troca de esqueleto (máx. 3),
+       para a substituição nunca ser irreversível. */
+    p.outlineBackups = Array.isArray(input.outlineBackups)
+      ? input.outlineBackups.filter(function (b) { return b && Array.isArray(b.chapters); }).slice(-3)
+          .map(function (b) { return { at: String(b.at || ''), chapters: clone(b.chapters) }; })
+      : [];
     return p;
   }
 
@@ -379,6 +389,24 @@
     }
     return parts.filter(Boolean).join('\n\n');
   }
+  /* Trecho da seção que cabe num lote de revisão: corta numa fronteira de
+     parágrafo quando possível e declara o corte. O que ficar fora do trecho
+     NÃO foi enviado e nunca pode ser substituído pela resposta. */
+  function reviewSlice(text) {
+    var full = String(text || '');
+    if (full.length <= REVIEW_LIMIT) return { text: full, chars: full.length, total: full.length, partial: false };
+    var cut = full.lastIndexOf('\n\n', REVIEW_LIMIT);
+    if (cut < REVIEW_LIMIT * 0.6) cut = REVIEW_LIMIT;
+    return { text: full.slice(0, cut), chars: cut, total: full.length, partial: true };
+  }
+  function reviewScopeNote(section) {
+    var s = reviewSlice(section ? section.text : '');
+    return s.partial
+      ? 'ATENÇÃO — TRECHO PARCIAL: a seção tem ' + s.total + ' caracteres e este lote envia só os ' +
+        s.chars + ' primeiros. Devolva SOMENTE esse trecho revisado; o restante da seção não foi ' +
+        'enviado, será preservado automaticamente e não deve ser reescrito nem resumido.'
+      : 'A seção inteira vai neste lote; devolva a seção inteira revisada.';
+  }
   function outputContract(batchId, kind) {
     var lines = [
       'CONTRATO DE SAÍDA (obrigatório para importar de volta ao MathLab):',
@@ -460,16 +488,18 @@
         'TAREFA — CORREÇÃO DE LINGUAGEM EM PORTUGUÊS BRASILEIRO, PRESERVANDO A VOZ.',
         'Corrija ortografia, acentuação, concordância, regência, crase, pontuação e clareza. Corte redundância e frase enrolada.',
         'NÃO mude fato, número, nome, ordem das ideias nem o jeito de falar do autor. Não deixe o texto “com cara de IA”.',
-        'Devolva a seção inteira corrigida no bloco principal (ela substitui a atual, com a versão antiga guardada).',
-        'TEXTO ATUAL:\n"""' + (section ? section.text.slice(0, 16000) : '') + '"""'
+        'Devolva o trecho corrigido no bloco principal (ele substitui só o trecho enviado, com a versão antiga guardada).',
+        reviewScopeNote(section),
+        'TEXTO ATUAL:\n"""' + (section ? reviewSlice(section.text).text : '') + '"""'
       ].join('\n');
     } else if (kind === 'humanizar') {
       task = [
         'TAREFA — HUMANIZAR SEM APAGAR O AUTOR.',
         'Reescreva só onde soar genérico, robótico ou com clichê de IA. Varie o ritmo das frases, troque abstração por concretude,',
         'mantenha fatos, estrutura e as expressões próprias do autor. Se um trecho já soa humano, deixe como está.',
-        'Devolva a seção inteira no bloco principal.',
-        'TEXTO ATUAL:\n"""' + (section ? section.text.slice(0, 16000) : '') + '"""'
+        'Devolva o trecho humanizado no bloco principal.',
+        reviewScopeNote(section),
+        'TEXTO ATUAL:\n"""' + (section ? reviewSlice(section.text).text : '') + '"""'
       ].join('\n');
     } else if (kind === 'revisao-final') {
       task = [
@@ -507,6 +537,8 @@
       (spec.parts > 1 ? ' · parte ' + spec.part + '/' + spec.parts : '');
     return { id: id, kind: spec.kind, chapterId: spec.chapterId || '', sectionId: spec.sectionId || '',
       part: num(spec.part, 1), parts: num(spec.parts, 1), title: title,
+      sourceChars: (spec.kind === 'linguagem' || spec.kind === 'humanizar') && section
+        ? reviewSlice(section.text).chars : 0,
       prompt: buildPrompt(p, Object.assign({}, spec, { id: id })),
       status: 'pendente', createdAt: now(), responseAt: '' };
   }
@@ -571,10 +603,28 @@
     if (start < 0 || end <= start) return null;
     try { return JSON.parse(raw.slice(start, end + 1)); } catch (e) { return null; }
   }
-  function applyOutline(p, content) {
+  function chaptersHaveText(chapters) {
+    return (chapters || []).some(function (c) {
+      return (c.sections || []).some(function (s) { return String(s.text || '').trim(); });
+    });
+  }
+  function applyOutline(p, content, options) {
     var data = extractJson(content);
     if (!data || !Array.isArray(data.chapters) || !data.chapters.length) {
       return { ok: false, message: 'Não encontrei JSON de esqueleto válido na resposta.' };
+    }
+    /* Blindagem: esqueleto novo sobre obra com texto escrito nunca apaga em
+       silêncio — exige confirmação explícita e guarda cópia recuperável. */
+    var replacesText = chaptersHaveText(p.chapters);
+    if (replacesText && !(options && options.confirmReplaceOutline)) {
+      return { ok: false, needsConfirmation: true,
+        message: 'Este esqueleto substituiria capítulos que já têm texto escrito (' +
+          projectWords(p).toLocaleString('pt-BR') + ' palavras). Nada foi alterado: ' +
+          'confirme explicitamente para aplicar — uma cópia dos capítulos atuais fica guardada e pode ser restaurada.' };
+    }
+    if (replacesText) {
+      p.outlineBackups = (p.outlineBackups || [])
+        .concat([{ at: now(), chapters: clone(p.chapters) }]).slice(-3);
     }
     p.chapters = data.chapters.slice(0, 80).map(function (c) {
       var chapter = emptyChapter(String(c.title || 'Capítulo sem título'));
@@ -589,10 +639,28 @@
       });
       return chapter;
     });
-    return { ok: true, message: 'Esqueleto aplicado: ' + p.chapters.length + ' capítulo(s). Revise títulos e objetivos antes de gerar os lotes.' };
+    return { ok: true, message: 'Esqueleto aplicado: ' + p.chapters.length + ' capítulo(s).' +
+      (replacesText ? ' Os capítulos anteriores ficaram guardados e podem ser restaurados na etapa 3.' : '') +
+      ' Revise títulos e objetivos antes de gerar os lotes.' };
+  }
+  /* Restaura a cópia mais recente guardada antes de uma troca de esqueleto.
+     Os capítulos atuais também são guardados, para a restauração ser reversível. */
+  function restoreOutlineBackup(p) {
+    p = normalizeProject(p);
+    var backups = p.outlineBackups || [];
+    if (!backups.length) return { project: p, ok: false, message: 'Nenhuma cópia de capítulos anteriores guardada.' };
+    var last = backups[backups.length - 1];
+    var current = clone(p.chapters);
+    p.chapters = clone(last.chapters);
+    p.outlineBackups = backups.slice(0, -1)
+      .concat(chaptersHaveText(current) ? [{ at: now(), chapters: current }] : []).slice(-3);
+    p.updatedAt = now();
+    return { project: normalizeProject(p), ok: true,
+      message: 'Capítulos anteriores restaurados (' + p.chapters.length + ' capítulo(s), ' +
+        projectWords(p).toLocaleString('pt-BR') + ' palavras).' };
   }
   /* Aplica a resposta de um lote. mode: 'append' (junta) ou 'replace' (substitui guardando versão). */
-  function applyResponse(p, batchId, response, mode) {
+  function applyResponse(p, batchId, response, mode, options) {
     p = normalizeProject(p);
     var batch = p.batches.find(function (b) { return b.id === batchId; });
     if (!batch) return { project: p, ok: false, message: 'Lote não encontrado. Gere os lotes de novo.' };
@@ -603,20 +671,31 @@
     var result = { ok: true, message: 'Resposta aplicada ao lote “' + batch.title + '”.' };
 
     if (batch.kind === 'esqueleto') {
-      result = applyOutline(p, main.content);
-      if (!result.ok) return { project: p, ok: false, message: result.message };
+      result = applyOutline(p, main.content, options);
+      if (!result.ok) return { project: p, ok: false, needsConfirmation: !!result.needsConfirmation, message: result.message };
     } else if (batch.kind === 'secao' || batch.kind === 'linguagem' || batch.kind === 'humanizar') {
       var section = findSection(p, batch.chapterId, batch.sectionId);
       if (!section) return { project: p, ok: false, message: 'A seção deste lote não existe mais.' };
       section.versions = (section.versions || []).concat([{ at: now(), origin: batch.kind, text: section.text }]).slice(-20);
       var replace = mode === 'replace' || batch.kind !== 'secao';
+      /* Blindagem: lote de revisão só substitui o trecho que foi enviado.
+         Se a seção era maior que o trecho, a cauda não revisada é preservada. */
+      var preservedTail = '';
+      if ((batch.kind === 'linguagem' || batch.kind === 'humanizar') && section.text.length > REVIEW_LIMIT) {
+        var sentChars = batch.sourceChars > 0 ? Math.min(batch.sourceChars, section.text.length) : REVIEW_LIMIT;
+        preservedTail = section.text.slice(sentChars);
+      }
       section.text = replace || !section.text.trim()
-        ? main.content
+        ? main.content + preservedTail
         : section.text.replace(/\s+$/, '') + '\n\n' + main.content;
       if (summary) section.summary = summary.content;
       section.status = batch.kind === 'secao' ? 'rascunho' : 'revisada';
       result.message = (replace ? 'Seção substituída' : 'Texto juntado à seção') +
-        ' “' + section.title + '” (' + wordCount(section.text) + ' palavras). Versão anterior guardada no histórico.';
+        ' “' + section.title + '” (' + wordCount(section.text) + ' palavras). Versão anterior guardada no histórico.' +
+        (preservedTail
+          ? ' A seção era maior que o trecho enviado à LLM: os ' + preservedTail.length +
+            ' caracteres finais, não revisados, foram preservados intactos.'
+          : '');
     } else if (batch.kind === 'pesquisa') {
       p.research.push({ id: uid('fonte'), question: 'Resultado da pesquisa (conferir fonte a fonte)',
         source: '', url: '', notes: main.content.slice(0, 8000), status: 'pendente' });
@@ -769,8 +848,28 @@
     return p;
   }
 
+  /* Persiste o projeto num armazenamento tipo localStorage e NUNCA engole a
+     falha: devolve { ok:false, message } para a interface avisar o autor e
+     cobrar o backup em JSON antes que o texto se perca ao fechar a aba. */
+  function persistProject(storage, project) {
+    var payload;
+    try { payload = JSON.stringify(project); } catch (e) {
+      return { ok: false, message: 'Não consegui preparar o projeto para salvar (' + e.message + '). Baixe o backup em JSON agora.' };
+    }
+    if (!storage || typeof storage.setItem !== 'function') {
+      return { ok: false, message: 'Armazenamento do navegador indisponível: o livro está só em memória. Baixe o backup em JSON agora.' };
+    }
+    try {
+      storage.setItem(STORAGE_KEY, payload);
+      return { ok: true, bytes: payload.length };
+    } catch (e) {
+      return { ok: false, message: '⚠️ O navegador NÃO salvou o livro (cota do armazenamento estourada ou bloqueada). ' +
+        'O texto continua nesta tela, mas some ao fechar a aba. Baixe o backup em JSON agora e libere espaço.' };
+    }
+  }
+
   /* ================= Interface (só no navegador) ================= */
-  var ui = { project: null, selectedBatchId: '', responseDraft: '', mode: 'append', message: '' };
+  var ui = { project: null, selectedBatchId: '', responseDraft: '', mode: 'append', message: '', saveError: '' };
   function loadProject() {
     if (ui.project) return ui.project;
     try {
@@ -781,7 +880,12 @@
   }
   function saveProject() {
     ui.project.updatedAt = now();
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ui.project)); } catch (e) { /* sem armazenamento: segue em memória */ }
+    var storage = null;
+    try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { storage = null; }
+    var result = persistProject(storage, ui.project);
+    if (!result.ok && !ui.saveError) toast(result.message, true);
+    ui.saveError = result.ok ? '' : result.message;
+    return result.ok;
   }
   function toast(msg, isError) {
     var el = typeof document !== 'undefined' && document.getElementById('toast');
@@ -869,6 +973,10 @@
       '<label class="b ghost sm" style="cursor:pointer">Importar projeto<input type="file" accept=".json,application/json" data-book-import="1" style="display:none"></label>' +
       '<button class="b ghost sm" type="button" data-book-action="new">Novo livro (apaga o atual)</button></div>' +
       (ui.message ? '<p class="find info" role="status">' + esc(ui.message) + '</p>' : '') +
+      (ui.saveError
+        ? '<p class="find hard" role="alert">' + esc(ui.saveError) +
+          ' <button class="b gold sm" type="button" data-book-action="export-json">💾 Baixar backup JSON agora</button></p>'
+        : '') +
       '</section>';
 
     /* 1 — Briefing e voz */
@@ -932,7 +1040,10 @@
       '<p class="muted">Esqueleto primeiro, prosa depois: sumário, argumento por capítulo e ponto de tensão antes de gerar texto. ' +
       'Sem capítulos, gere o lote de esqueleto, leve à LLM e importe a resposta na etapa 4 — os capítulos nascem prontos aqui.</p>' +
       '<div class="btns"><button class="b gold sm" type="button" data-book-action="single-prompt" data-kind="esqueleto">Gerar lote de esqueleto p/ LLM</button>' +
-      '<button class="b sm" type="button" data-book-action="add-chapter">+ Adicionar capítulo</button></div>' +
+      '<button class="b sm" type="button" data-book-action="add-chapter">+ Adicionar capítulo</button>' +
+      (p.outlineBackups && p.outlineBackups.length
+        ? '<button class="b ghost sm" type="button" data-book-action="restore-outline">↩ Restaurar capítulos anteriores à troca de esqueleto</button>'
+        : '') + '</div>' +
       (p.chapters.length ? '' : '<div class="empty"><h3>Nenhum capítulo ainda</h3><p>Gere o esqueleto com a LLM ou adicione capítulos manualmente.</p></div>') +
       p.chapters.map(function (c, ci) {
         var cw = c.sections.reduce(function (acc, s) { return acc + wordCount(s.text); }, 0);
@@ -1126,6 +1237,10 @@
       } else if (action === 'new') {
         if (!confirm('Apagar o livro atual deste navegador e começar outro? Baixe o JSON antes se quiser guardar.')) return;
         ui.project = createProject(); ui.selectedBatchId = ''; ui.responseDraft = ''; done('Novo livro em branco.');
+      } else if (action === 'restore-outline') {
+        if (!confirm('Restaurar os capítulos guardados antes da troca de esqueleto? Os capítulos atuais com texto também ficam guardados.')) return;
+        var restored = restoreOutlineBackup(p);
+        ui.project = restored.project; done(restored.message);
       } else if (action === 'add-chapter') { p.chapters.push(emptyChapter()); done('Capítulo adicionado.'); }
       else if (action === 'remove-chapter') {
         if (!confirm('Remover este capítulo e suas seções?')) return;
@@ -1170,7 +1285,16 @@
       } else if (action === 'apply-response') {
         var resp = document.getElementById('esc-response');
         var modeEl = document.getElementById('esc-mode');
-        var result = applyResponse(p, el.dataset.id, resp ? resp.value : ui.responseDraft, modeEl ? modeEl.value : ui.mode);
+        var batch0 = p.batches.find(function (x) { return x.id === el.dataset.id; });
+        var options = {};
+        if (batch0 && batch0.kind === 'esqueleto' && chaptersHaveText(p.chapters)) {
+          if (!confirm('Este esqueleto substituiria capítulos que já têm texto escrito (' +
+              projectWords(p).toLocaleString('pt-BR') + ' palavras). Uma cópia dos capítulos atuais ' +
+              'fica guardada e pode ser restaurada na etapa 3. Aplicar mesmo assim?')) return;
+          options.confirmReplaceOutline = true;
+        }
+        var result = applyResponse(p, el.dataset.id, resp ? resp.value : ui.responseDraft,
+          modeEl ? modeEl.value : ui.mode, options);
         ui.project = result.project;
         if (result.ok) ui.responseDraft = '';
         done(result.message);
@@ -1214,6 +1338,8 @@
     analyzeText: analyzeText, analyzeProject: analyzeProject,
     buildPrompt: buildPrompt, makeBatch: makeBatch, planBatches: planBatches,
     parseResponse: parseResponse, applyResponse: applyResponse,
+    persistProject: persistProject, restoreOutlineBackup: restoreOutlineBackup,
+    reviewSlice: reviewSlice, REVIEW_LIMIT: REVIEW_LIMIT, STORAGE_KEY: STORAGE_KEY,
     toMarkdown: toMarkdown, toPrintHtml: toPrintHtml, promptPack: promptPack,
     exampleProject: exampleProject, render: render
   };
