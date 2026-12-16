@@ -1202,7 +1202,7 @@
     };
     const s = v.sugestao;
     if (s && typeof s === 'object' && !Array.isArray(s) && s.status === 'aprovado'
-      && ['bncc', 'texto', 'bncc+texto', 'manual'].includes(s.criterio)) {
+      && ['bncc', 'texto', 'bncc+texto', 'manual', 'objetivo-sugerido'].includes(s.criterio)) {
       out.sugestao = {
         status: 'aprovado',
         criterio: s.criterio,

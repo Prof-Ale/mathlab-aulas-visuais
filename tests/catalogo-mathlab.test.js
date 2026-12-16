@@ -328,4 +328,16 @@ test('vínculos sugeridos do pai: sugestão explicável, nunca aprovada', () => 
   assert.match(s.explicacao, /não aprovado/);
   assert.equal(K.CONTRATO.versao, '2026-12-16-vinculos-sugeridos');
   assert.equal(K.CONTRATO.fonteCommit, 'cc6bc3c');
+  // Regressão P2 (PR #114): aprovação por objetivo-sugerido sobrevive ao
+  // round-trip salvar/exportar — normalizeMathlab não descarta a sugestão.
+  const m = C.normalize({
+    title: 'Retomada', discipline: 'Matemática', level: '9º ano', topic: 'Racionais',
+    curriculum: { ano: 9, objetivoIds: ['OBJ-033'], bnccCodigos: [] }, blocks: [],
+  });
+  const bloco = C.aprovarSugestaoModulo(m, s, { aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' });
+  assert.ok(bloco);
+  assert.equal(bloco.mathlab.sugestao.criterio, 'objetivo-sugerido');
+  const n = C.normalize(JSON.parse(JSON.stringify(m)));
+  assert.deepEqual(n.blocks[0].mathlab.sugestao, bloco.mathlab.sugestao);
+  assert.equal(n.blocks[0].mathlab.moduloId, bloco.mathlab.moduloId);
 });
