@@ -2388,7 +2388,13 @@
     if (antigo && antigo !== novoId && typeof b.content === 'string') {
       b.content = b.content.split(CATALOGO.link(antigo)).join(CATALOGO.link(novoId));
       const mAnt = CATALOGO.MODULOS.find((m) => m.id === antigo), mNovo = CATALOGO.MODULOS.find((m) => m.id === novoId);
-      if (mAnt && mNovo && b.content.includes('**' + mAnt.nome + '**')) b.content = CATALOGO.textoFixacao([novoId]);
+      if (mAnt && mNovo) {
+        /* Só o trecho do módulo muda; edições docentes no resto do bloco ficam. */
+        const trechoAnt = '**' + mAnt.nome + '** (' + CATALOGO.serieRotulo(mAnt.ano) + '): ' + (mAnt.sub ? mAnt.sub + '. ' : '');
+        const trechoNovo = '**' + mNovo.nome + '** (' + CATALOGO.serieRotulo(mNovo.ano) + '): ' + (mNovo.sub ? mNovo.sub + '. ' : '');
+        if (b.content.includes(trechoAnt)) b.content = b.content.split(trechoAnt).join(trechoNovo);
+        else b.content = b.content.split('**' + mAnt.nome + '**').join('**' + mNovo.nome + '**');
+      }
     }
     return true;
   }

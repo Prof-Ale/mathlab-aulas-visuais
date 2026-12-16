@@ -307,13 +307,18 @@
         const picY = Math.round(bodyTop + (boxH - picH) / 2);
         shapes.push(picShape(nextId++, 'Figura', 'rId2', picX, picY, picW, picH, s.title));
       }
+      /* Cartões cabem entre o corpo e o rodapé (6360000): com 3 módulos o
+         QR encolhe e o rótulo aperta, nunca sob o rodapé nem fora do slide. */
+      const nMods = Math.min(mods.length, 3);
+      const lado = nMods >= 3 ? 1080000 : nMods === 2 ? 1450000 : 2100000;
+      const rotH = nMods >= 3 ? 480000 : 560000;
+      const passo = lado + rotH + (nMods >= 3 ? 90000 : 90000);
       mods.slice(0, 3).forEach((mod, mi) => {
-        const lado = mods.length > 1 ? 1450000 : 2100000;
-        const qx = 8050000, qy = bodyTop + mi * (lado + 620000);
+        const qx = 8050000, qy = bodyTop + mi * passo;
         const r = qrShapes(nextId, mod, qx, qy, lado);
         r.shapes.forEach((sh) => shapes.push(sh)); nextId = r.nextId;
-        shapes.push(textShape(nextId++, 'QRrotulo-' + mod.id, qx - 250000, qy + lado + 30000, lado + 700000, 560000,
-          singleRunP('Aponte a câmera: ' + mod.nome, 1200, '0D2B5B', true, 'ctr') + singleRunP(mod.url, 1000, '1D2433', false, 'ctr')));
+        shapes.push(textShape(nextId++, 'QRrotulo-' + mod.id, qx - 250000, qy + lado + 30000, lado + 700000, rotH,
+          singleRunP('Aponte a câmera: ' + mod.nome, nMods >= 3 ? 1100 : 1200, '0D2B5B', true, 'ctr') + singleRunP(mod.url, nMods >= 3 ? 900 : 1000, '1D2433', false, 'ctr')));
       });
       if (hasCallout) {
         const cMeta = (C.CALLOUTS && C.CALLOUTS[s.callout.kind]) || ['DESTAQUE', 'gold'];

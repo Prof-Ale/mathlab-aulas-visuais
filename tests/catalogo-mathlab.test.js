@@ -149,3 +149,22 @@ test('lacunas: meta de fonte única, QR em slides/PPTX sem vazar docente, troca 
   assert.equal(C.trocarModuloBloco(b, 'zzz'), false);
   assert.match(app, /data-a="trocarmodulo"/, 'Editor oferece trocar o módulo do bloco existente');
 });
+
+test('P2 PR112: troca preserva edição docente e 3 QRs cabem no slide PPTX', () => {
+  const P = require('../js/pptx.js');
+  const editado = 'Minha orientação editada pelo professor, não apagar.\n\n' + K.textoFixacao(['fra']) + '\n\nTarefa extra da turma: registrar no caderno.';
+  const b = { id: 'b1', type: 'atividade', title: 'Para fixar', content: editado, mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: 'x' } };
+  assert.equal(C.trocarModuloBloco(b, 'dec'), true);
+  assert.match(b.content, /Minha orientação editada pelo professor, não apagar\./);
+  assert.match(b.content, /Tarefa extra da turma: registrar no caderno\./);
+  assert.ok(b.content.includes('**Decimais e porcentagem**') && b.content.includes(K.link('dec')));
+  assert.ok(!b.content.includes(K.link('fra')));
+
+  const m3 = { schema: 'mathlab.material/2', title: 'T', discipline: 'Matemática', level: '6º ano', blocks: [{ id: 'b1', type: 'atividade', title: 'Para fixar', content: K.textoFixacao(['fra', 'dec', 'med']), mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: K.evidenciaFixacao() } }] };
+  const xml = Buffer.from(P.buildPptxBytes(m3, {})).toString('utf8');
+  ['fra', 'dec', 'med'].forEach((id) => assert.ok(xml.includes('QR-' + id) && xml.includes('QRrotulo-' + id), 'QR ' + id));
+  // Toda forma QR/rótulo termina antes do rodapé (y=6360000) e dentro do slide (6858000).
+  const formas = [...xml.matchAll(/name="(QR-[a-z]+|QRrotulo-[a-z]+)"[\s\S]*?<a:off x="(\d+)" y="(\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/g)];
+  assert.ok(formas.length >= 6, 'formas QR e rótulos localizadas: ' + formas.length);
+  formas.forEach((f) => assert.ok(Number(f[3]) + Number(f[5]) <= 6360000, f[1] + ' termina em ' + (Number(f[3]) + Number(f[5]))));
+});
