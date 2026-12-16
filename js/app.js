@@ -1134,14 +1134,27 @@
     if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
     return C.fromMarkdown(S.apres.md, {});
   }
+  function sugestoesModulo(d) {
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    return C.sugerirModulosParaMaterial(d, curr ? curr.objetivos : []);
+  }
   function fixacaoHtml(d) {
     const K = C.CATALOGO_MATHLAB;
     if (!K) return '';
     const etapa = C.calibrateStage(d.level).id;
     const ano = C.anoDoNivel(d.level);
     const mods = K.porEtapa(etapa).filter((m) => !ano || m.ano === ano);
-    if (!mods.length) return '';
-    return '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
+    const sugestoes = sugestoesModulo(d);
+    const sugHtml = sugestoes.length
+      ? '<div id="sugestoes-modulo" style="margin-top:.8rem"><h4 style="margin:0 0 .3rem">Sugestões de módulo para esta unidade</h4>' +
+        '<p class="muted" style="margin:0 0 .5rem">Sugestão automática determinística (primeiro a BNCC declarada da unidade, depois o texto). Nada é adicionado sem o seu clique: código BNCC em comum é correspondência documental, não validação pedagógica automática.</p>' +
+        sugestoes.map((s) => '<div class="find info" style="margin:0 0 .5rem"><b>' + esc(s.nome) + '</b> (' + esc(K.serieRotulo(s.ano)) + ') ' +
+          '<span class="pill warn">sugerido</span> <span class="pill">' + esc(s.criterio === 'bncc+texto' ? 'BNCC + texto' : s.criterio === 'bncc' ? 'BNCC' : 'texto') + '</span>' +
+          '<p style="margin:.35rem 0">' + esc(s.explicacao) + '</p>' +
+          '<button class="b sm" type="button" data-a="aprovarmodulo" data-id="' + esc(s.moduloId) + '">Aprovar e adicionar bloco</button></div>').join('') + '</div>'
+      : '';
+    if (!mods.length) return sugHtml;
+    return sugHtml + '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
       mods.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.nome + ' (' + K.serieRotulo(m.ano) + ')') + '</option>').join('') +
       '</select><button class="b ghost" data-a="addfixacao">+ Para fixar no MathLab</button></div><p class="muted">Cria um bloco de atividade com o módulo, o link direto e a meta de acertos.</p>';
   }
@@ -1688,7 +1701,7 @@
         : '<p class="muted">A revisão docente ficará disponível quando este bloco tiver uma figura automática, SVG autoral ou imagem anexada.</p>';
       return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
-      ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p></div>' : '') +
+      ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p>' + (b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado' ? '<p class="muted">Vínculo aprovado pelo professor (' + esc(b.mathlab.sugestao.criterio) + (b.mathlab.sugestao.aprovadoEm ? ', ' + esc(b.mathlab.sugestao.aprovadoEm) : '') + '): ' + esc(b.mathlab.sugestao.explicacao) + '</p>' : '') + '</div>' : '') +
       area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) +
       '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
@@ -2815,12 +2828,20 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: K.evidenciaFixacao() }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: K.evidenciaFixacao(), sugestao: { status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [], explicacao: 'Módulo escolhido manualmente pelo professor no Editor.', aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) } }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+    },
+    aprovarmodulo: (el) => {
+      /* Recomputa a sugestão a partir da unidade e do catálogo atuais:
+         o clique aprova, mas a evidência gravada não vem do DOM. */
+      const sugestao = sugestoesModulo(S.draft).find((s) => s.moduloId === el.dataset.id);
+      const bloco = sugestao && C.aprovarSugestaoModulo(S.draft, sugestao, { aprovadoPor: S.draft.author || '' });
+      if (!bloco) { toast('Sugestão não está mais disponível para esta unidade.', true); render(); return; }
+      S.dirty = true; toast('Módulo aprovado e bloco adicionado. Suas edições foram preservadas.'); render();
     },
     trocarmodulo: (el) => {
       const b = S.draft.blocks[+el.dataset.i]; if (!b) return;
-      if (!el.value) { if (b.mathlab) { b.mathlab.moduloId = ''; } S.dirty = true; render(); return; }
-      if (C.trocarModuloBloco(b, el.value)) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
+      if (!el.value) { if (b.mathlab) { b.mathlab.moduloId = ''; delete b.mathlab.sugestao; } S.dirty = true; render(); return; }
+      if (C.trocarModuloBloco(b, el.value, { aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) })) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {

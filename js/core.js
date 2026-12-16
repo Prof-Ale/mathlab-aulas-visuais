@@ -1189,6 +1189,34 @@
     };
   }
 
+  /* Vínculo com módulo MathLab: whitelist explícita (bloco e questão).
+     A evidência da sugestão só sobrevive com status 'aprovado' — sugestão
+     ainda não aprovada pelo professor não é gravada no material, não gera
+     link/QR para o aluno e não atravessa importação/exportação. */
+  function normalizeMathlab(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {
+      moduloId: String(v.moduloId || ''),
+      grupoIds: Array.isArray(v.grupoIds) ? [...new Set(v.grupoIds.map(String).filter(Boolean))] : [],
+      evidenciaEsperada: String(v.evidenciaEsperada || ''),
+    };
+    const s = v.sugestao;
+    if (s && typeof s === 'object' && !Array.isArray(s) && s.status === 'aprovado'
+      && ['bncc', 'texto', 'bncc+texto', 'manual'].includes(s.criterio)) {
+      out.sugestao = {
+        status: 'aprovado',
+        criterio: s.criterio,
+        bnccComuns: [...new Set((Array.isArray(s.bnccComuns) ? s.bnccComuns : []).map((c) => String(c).trim().toUpperCase())
+          .filter((c) => /^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(c)))],
+        termosComuns: (Array.isArray(s.termosComuns) ? s.termosComuns : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 12),
+        explicacao: String(s.explicacao || '').trim().slice(0, 600),
+        aprovadoPor: String(s.aprovadoPor || '').trim().slice(0, 120),
+        aprovadoEm: /^\d{4}-\d{2}-\d{2}$/.test(String(s.aprovadoEm || '')) ? String(s.aprovadoEm) : '',
+      };
+    }
+    return out;
+  }
+
   /* Bloco ecossistema (contrato 2.4): whitelist explícita. Mediação pedagógica
      (erroComum, perguntaDisparadora, suporteDUA) mora no Aulas Visuais; o
      catálogo IsoLab exporta só o que é da cena. Campo não previsto é
@@ -1260,11 +1288,7 @@
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
       if ([1, 2, 3].includes(b.nivel)) blkObj.nivel = b.nivel;
       if (b.criterioNivel) blkObj.criterioNivel = String(b.criterioNivel);
-      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = {
-        moduloId: String(b.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(b.mathlab.grupoIds) ? [...new Set(b.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(b.mathlab.evidenciaEsperada || ''),
-      };
+      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = normalizeMathlab(b.mathlab);
       if (b.dua && typeof b.dua === 'object') {
         const d = b.dua;
         blkObj.dua = {
@@ -1301,11 +1325,7 @@
       resolucao: String(q.resolucao || ''),
       verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
         ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
-      mathlab: q.mathlab && typeof q.mathlab === 'object' ? {
-        moduloId: String(q.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(q.mathlab.grupoIds) ? [...new Set(q.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(q.mathlab.evidenciaEsperada || ''),
-      } : undefined,
+      mathlab: normalizeMathlab(q.mathlab),
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
@@ -2381,10 +2401,21 @@
 
   /* Troca o módulo de um bloco existente sem apagar/refazer: moduloId e
      evidenciaEsperada (fonte única do catálogo) e o link citado no texto. */
-  function trocarModuloBloco(b, novoId) {
+  function trocarModuloBloco(b, novoId, opt) {
     if (!CATALOGO || !b || !CATALOGO.link(novoId)) return false;
+    const o = opt || {};
     const antigo = b.mathlab && b.mathlab.moduloId;
-    b.mathlab = Object.assign({}, b.mathlab || {}, { moduloId: novoId, grupoIds: (b.mathlab && b.mathlab.grupoIds) || [], evidenciaEsperada: CATALOGO.evidenciaFixacao() });
+    /* Troca manual substitui a evidência da sugestão anterior: evidência
+       velha apontando para outro módulo seria registro falso. */
+    b.mathlab = Object.assign({}, b.mathlab || {}, {
+      moduloId: novoId, grupoIds: (b.mathlab && b.mathlab.grupoIds) || [],
+      evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+      sugestao: {
+        status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [],
+        explicacao: 'Módulo escolhido/trocado manualmente pelo professor no Editor.',
+        aprovadoPor: String(o.aprovadoPor || ''), aprovadoEm: String(o.aprovadoEm || ''),
+      },
+    });
     if (antigo && antigo !== novoId && typeof b.content === 'string') {
       b.content = b.content.split(CATALOGO.link(antigo)).join(CATALOGO.link(novoId));
       const mAnt = CATALOGO.MODULOS.find((m) => m.id === antigo), mNovo = CATALOGO.MODULOS.find((m) => m.id === novoId);
@@ -2397,6 +2428,76 @@
       }
     }
     return true;
+  }
+
+  /* BNCC declarada da unidade (material): curriculum.bnccCodigos, objetivos
+     do Currículo Priorizado resolvidos na base local e códigos escritos pelo
+     professor em tema/objetivos. Nada é inferido do conteúdo dos blocos. */
+  function bnccDaUnidade(material, objetivosCurriculo) {
+    const m = material || {};
+    const codigos = [];
+    const add = (c) => {
+      const cod = String(c || '').trim().toUpperCase();
+      if (/^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(cod) && !codigos.includes(cod)) codigos.push(cod);
+    };
+    ((m.curriculum && m.curriculum.bnccCodigos) || []).forEach(add);
+    const objetivoIds = [...new Set([].concat(
+      (m.curriculum && m.curriculum.objetivoIds) || [],
+      (m.meta && m.meta.curriculoIds) || []).map(String).filter(Boolean))];
+    const porObjetivo = new Map((Array.isArray(objetivosCurriculo) ? objetivosCurriculo : []).map((o) => [o.id, o]));
+    objetivoIds.forEach((id) => { const o = porObjetivo.get(id); if (o) (o.bnccCodigos || []).forEach(add); });
+    const textoDeclarado = [m.topic, m.title].concat(Array.isArray(m.objectives) ? m.objectives : []).join(' ');
+    (textoDeclarado.match(/\b(?:EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})\b/g) || []).forEach(add);
+    let ano = 0;
+    if (m.curriculum && Number.isInteger(m.curriculum.ano)) ano = m.curriculum.ano;
+    else if (m.curriculum && Number.isInteger(m.curriculum.serie)) ano = 9 + m.curriculum.serie;
+    else ano = anoDoNivel(m.level);
+    return { bnccCodigos: codigos, objetivoIds, ano };
+  }
+
+  /* Sugestões para o Editor: determinísticas, explicáveis e só sugeridas.
+     Módulo já presente no material não é sugerido de novo. Material que não
+     é de Matemática não recebe sugestão de módulo de prática. */
+  function sugerirModulosParaMaterial(material, objetivosCurriculo, opt) {
+    if (!CATALOGO || !material || !/matem/.test(strip(material.discipline))) return [];
+    const unidade = bnccDaUnidade(material, objetivosCurriculo);
+    const jaNoMaterial = new Set();
+    (material.blocks || []).forEach((b) => modulosDoBloco(b).forEach((mod) => jaNoMaterial.add(mod.id)));
+    return CATALOGO.sugerirModulos({
+      bnccCodigos: unidade.bnccCodigos, ano: unidade.ano,
+      titulo: material.title, tema: material.topic, objetivos: material.objectives,
+    }, opt).filter((s) => !jaNoMaterial.has(s.moduloId));
+  }
+
+  /* Aprovação docente da sugestão: ÚNICO caminho que grava moduloId a partir
+     de uma sugestão. Acrescenta um bloco novo (edições existentes intactas)
+     com moduloId + evidenciaEsperada + evidência da sugestão aprovada.
+     Devolve o bloco criado, ou null se a sugestão não é aprovável. */
+  function aprovarSugestaoModulo(material, sugestao, opt) {
+    if (!CATALOGO || !material || !Array.isArray(material.blocks) || !sugestao) return null;
+    const moduloId = String(sugestao.moduloId || '');
+    if (sugestao.status !== 'sugerido' || !CATALOGO.link(moduloId)) return null;
+    if ((material.blocks || []).some((b) => b.mathlab && b.mathlab.moduloId === moduloId)) return null;
+    const o = opt || {};
+    const bloco = {
+      id: uid('b'), type: 'atividade', title: 'Para fixar no MathLab',
+      content: CATALOGO.textoFixacao([moduloId]), svg: '',
+      mathlab: {
+        moduloId, grupoIds: [], evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+        sugestao: {
+          status: 'aprovado',
+          criterio: ['bncc', 'texto', 'bncc+texto'].includes(sugestao.criterio) ? sugestao.criterio : 'texto',
+          bnccComuns: Array.isArray(sugestao.bnccComuns) ? sugestao.bnccComuns.slice() : [],
+          termosComuns: Array.isArray(sugestao.termosComuns) ? sugestao.termosComuns.slice() : [],
+          explicacao: String(sugestao.explicacao || ''),
+          aprovadoPor: String(o.aprovadoPor || ''),
+          aprovadoEm: String(o.aprovadoEm || new Date().toISOString().slice(0, 10)),
+        },
+      },
+      illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' },
+    };
+    material.blocks.push(bloco);
+    return bloco;
   }
 
   function blockWeight(b, conteudo) {
@@ -3255,5 +3356,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo };
 });
