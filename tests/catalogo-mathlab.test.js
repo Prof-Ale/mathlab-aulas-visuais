@@ -102,3 +102,17 @@ test('Fase 0: botão do Editor grava mathlab.moduloId (escolha visível para a m
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   assert.match(app, /addfixacao[\s\S]{0,400}mathlab: \{ moduloId: el\.value/);
 });
+
+test('perfil estudante: módulo citado só em seção docente não vira QR no caderno do aluno', () => {
+  const C = require('../js/core.js');
+  const [a, b] = K.MODULOS;
+  const mk = (content, extra) => ({ schema: 'mathlab.material/2', title: 'T', discipline: 'Matemática', level: '6º ano', blocks: [Object.assign({ id: 'b1', type: 'atividade', title: 'Para fixar', content }, extra || {})] });
+  const soDocente = mk('Texto do aluno.\n\n## Para o professor\nUse [o módulo](' + K.link(a.id) + ') na aula.\n');
+  assert.ok(!C.toApostila(soDocente, { perfil: 'estudante' }).includes(K.link(a.id)), 'link docente não aparece para o aluno');
+  assert.ok(C.toApostila(soDocente, { perfil: 'docente' }).includes(K.link(a.id)), 'professor continua vendo');
+  const noAluno = mk('Pratique: [abrir](' + K.link(b.id) + ')');
+  assert.ok(C.toApostila(noAluno, { perfil: 'estudante' }).includes(K.link(b.id)), 'link no texto do aluno continua');
+  const estruturado = mk('Texto do aluno.\n\n## Para o professor\n[x](' + K.link(a.id) + ')\n', { mathlab: { moduloId: b.id, grupoIds: [], evidenciaEsperada: 'x' } });
+  const h = C.toApostila(estruturado, { perfil: 'estudante' });
+  assert.ok(h.includes(K.link(b.id)) && !h.includes(K.link(a.id)), 'moduloId estruturado vale, o link docente não');
+});
