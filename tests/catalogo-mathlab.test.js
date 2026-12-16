@@ -168,3 +168,152 @@ test('P2 PR112: troca preserva edição docente e 3 QRs cabem no slide PPTX', ()
   assert.ok(formas.length >= 6, 'formas QR e rótulos localizadas: ' + formas.length);
   formas.forEach((f) => assert.ok(Number(f[3]) + Number(f[5]) <= 6360000, f[1] + ' termina em ' + (Number(f[3]) + Number(f[5]))));
 });
+
+test('Fase 2: catálogo consome o contrato oficial do pai (BNCC, natureza, revisado)', () => {
+  assert.equal(K.CONTRATO.schema, 'mathlab.catalogo-modulos/1');
+  assert.equal(K.CONTRATO.versao, '2026-12-16');
+  assert.match(K.CONTRATO.fonteCommit, /^6246768/);
+  assert.equal(K.MODULOS.length, 95);
+  K.MODULOS.forEach((m) => {
+    assert.ok(Array.isArray(m.bncc), m.id + ' sem bncc[]');
+    assert.equal(m.status, 'confirmado', m.id);
+    assert.equal(m.revisadoPor, 'Prof. Alê', m.id);
+    assert.equal(m.revisadoEm, '2026-12-16', m.id);
+    assert.ok(m.sub, m.id + ' perdeu o sub do app');
+  });
+  assert.deepEqual(K.porId('fra').bncc, ['EF06MA07', 'EF06MA09', 'EF06MA10']);
+  assert.deepEqual(K.MODULOS.filter((m) => !m.bncc.length).map((m) => m.id).sort(),
+    ['conj', 'ga_circ', 'matriz', 'polinomios'], 'só os 4 sem vínculo direto decidido');
+  assert.equal(K.MODULOS.filter((m) => m.naturezaVinculo).length, 22);
+  assert.match(K.porId('mmc').naturezaVinculo, /aprofundamento 7º ano/);
+  assert.match(K.porId('trigret').naturezaVinculo, /reforço declarado/);
+});
+
+test('Fase 2 piloto frações 6º: BNCC primeiro, depois texto, nasce sugerida', () => {
+  const curr = require('../js/curriculo-sp-2027.js').curriculum;
+  const m = C.normalize({
+    title: 'Frações equivalentes', discipline: 'Matemática', level: '6º ano', topic: 'Frações',
+    objectives: ['Comparar e ordenar frações associadas à ideia de partes de inteiros'],
+    curriculum: { ano: 6, bimestres: [2], objetivoIds: ['OBJ-004', 'OBJ-005'], bnccCodigos: [] },
+    blocks: [{ id: 'b1', type: 'conceito', title: 'Conceito', content: 'Edição docente intacta.' }],
+  });
+  assert.deepEqual(C.bnccDaUnidade(m, curr.objetivos).bnccCodigos, ['EF06MA07']);
+  const antes = JSON.stringify(m);
+  const s = C.sugerirModulosParaMaterial(m, curr.objetivos);
+  assert.equal(JSON.stringify(m), antes, 'sugerir não grava nada no material');
+  assert.equal(s[0].moduloId, 'fra');
+  assert.equal(s[0].status, 'sugerido');
+  assert.equal(s[0].criterio, 'bncc+texto');
+  assert.deepEqual(s[0].bnccComuns, ['EF06MA07']);
+  assert.match(s[0].explicacao, /BNCC em comum com a unidade: EF06MA07/);
+  assert.match(s[0].explicacao, /confirmado por Prof\. Alê em 2026-12-16/);
+  assert.ok(s.slice(1).every((x) => x.criterio === 'texto' && x.status === 'sugerido'),
+    'depois da interseção BNCC, só texto, tudo sugerido');
+  // Determinística: mesma unidade, mesma ordem e mesma explicação.
+  assert.deepEqual(C.sugerirModulosParaMaterial(m, curr.objetivos), s);
+  // Sem BNCC declarada, o texto ainda sugere, explicando que é só texto.
+  const soTexto = K.sugerirModulos({ ano: 6, tema: 'Frações equivalentes e comparação de frações' });
+  assert.ok(soTexto.length && soTexto.every((x) => x.criterio === 'texto'));
+  // Disciplina que não é Matemática não recebe sugestão.
+  assert.deepEqual(C.sugerirModulosParaMaterial(C.normalize({ title: 'Frações', discipline: 'História', level: '6º ano', topic: 'Frações', blocks: [] }), curr.objetivos), []);
+});
+
+test('Fase 2: aprovação é o clique do professor e grava moduloId + evidência', () => {
+  const curr = require('../js/curriculo-sp-2027.js').curriculum;
+  const m = C.normalize({
+    title: 'Frações', discipline: 'Matemática', level: '6º ano', topic: 'Frações',
+    objectives: ['Representar frações'], curriculum: { ano: 6, objetivoIds: ['OBJ-004'], bnccCodigos: [] },
+    blocks: [{ id: 'b1', type: 'conceito', title: 'Conceito', content: 'Minha edição docente, não apagar.' }],
+  });
+  const [s] = C.sugerirModulosParaMaterial(m, curr.objetivos);
+  assert.equal(m.blocks.length, 1, 'antes do clique, nenhum bloco novo');
+  const bloco = C.aprovarSugestaoModulo(m, s, { aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' });
+  assert.ok(bloco);
+  assert.equal(m.blocks.length, 2);
+  assert.equal(m.blocks[0].content, 'Minha edição docente, não apagar.', 'edição preservada');
+  assert.equal(bloco.mathlab.moduloId, 'fra');
+  assert.equal(bloco.mathlab.evidenciaEsperada, K.evidenciaFixacao());
+  assert.equal(bloco.mathlab.sugestao.status, 'aprovado');
+  assert.deepEqual(bloco.mathlab.sugestao.bnccComuns, ['EF06MA07']);
+  assert.equal(bloco.mathlab.sugestao.aprovadoPor, 'Prof. Alê');
+  // Round-trip pela normalização (whitelist não pode perder a evidência).
+  const n = C.normalize(m);
+  assert.deepEqual(n.blocks[1].mathlab.sugestao, bloco.mathlab.sugestao);
+  // Não aprova duas vezes nem sugere o que já está no material.
+  assert.equal(C.aprovarSugestaoModulo(m, s), null);
+  assert.ok(!C.sugerirModulosParaMaterial(m, curr.objetivos).some((x) => x.moduloId === 'fra'));
+  // Sugestão inventada ou já "aprovada" de fora não entra.
+  assert.equal(C.aprovarSugestaoModulo(m, { moduloId: 'zzz', status: 'sugerido' }), null);
+  assert.equal(C.aprovarSugestaoModulo(m, { moduloId: 'dec', status: 'aprovado' }), null);
+});
+
+test('Fase 2: sugestão não aprovada não vaza para o aluno; aprovada gera QR', () => {
+  const base = { schema: 'mathlab.material/2', title: 'Frações', discipline: 'Matemática', level: '6º ano' };
+  const naoAprovada = C.normalize(Object.assign({}, base, {
+    blocks: [{ id: 'b1', type: 'atividade', title: 'Para fixar', content: 'Pratique em casa.',
+      mathlab: { moduloId: '', grupoIds: [], evidenciaEsperada: '', sugestao: { status: 'sugerido', criterio: 'bncc', bnccComuns: ['EF06MA07'], explicacao: 'x' } } }],
+  }));
+  assert.equal(naoAprovada.blocks[0].mathlab.sugestao, undefined, 'sugerido não atravessa a normalização');
+  assert.ok(!C.toApostila(naoAprovada, { perfil: 'estudante' }).includes('MathLab/#fra'));
+  const aprovada = C.normalize(Object.assign({}, base, {
+    blocks: [{ id: 'b1', type: 'atividade', title: 'Para fixar', content: K.textoFixacao(['fra']),
+      mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: K.evidenciaFixacao(),
+        sugestao: { status: 'aprovado', criterio: 'bncc', bnccComuns: ['EF06MA07'], termosComuns: [], explicacao: 'BNCC em comum.', aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' } } }],
+  }));
+  const aluno = C.toApostila(aprovada, { perfil: 'estudante' });
+  assert.ok(aluno.includes('https://prof-ale.github.io/MathLab/#fra'), 'aprovado chega ao aluno com QR/link');
+  assert.ok(!aluno.includes('BNCC em comum'), 'evidência da sugestão é registro docente, não texto do aluno');
+  assert.ok(!C.toSlides(aprovada).includes('BNCC em comum'), 'nem no slide');
+});
+
+test('Fase 2: troca manual substitui a evidência e preserva a edição', () => {
+  const b = { id: 'b1', type: 'atividade', title: 'Para fixar',
+    content: 'Orientação editada.\n\n' + K.textoFixacao(['fra']),
+    mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: K.evidenciaFixacao(),
+      sugestao: { status: 'aprovado', criterio: 'bncc', bnccComuns: ['EF06MA07'], termosComuns: [], explicacao: 'BNCC em comum.', aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' } } };
+  assert.equal(C.trocarModuloBloco(b, 'dec', { aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' }), true);
+  assert.match(b.content, /Orientação editada\./);
+  assert.equal(b.mathlab.sugestao.criterio, 'manual');
+  assert.deepEqual(b.mathlab.sugestao.bnccComuns, [], 'evidência do módulo antigo não fica no novo');
+});
+
+test('Fase 2: gerador aborta com link inexistente e com módulo fora do contrato', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'catalogo-fase2-'));
+  const mods = [];
+  for (let i = 0; i < 65; i++) mods.push({ id: 'mod' + i, ano: 6, nome: 'Módulo ' + i, bncc: ['EF06MA07'], status: 'confirmado', revisadoPor: 'Prof. Alê', revisadoEm: '2026-12-16' });
+  const index = mods.map((m) => "{id:'" + m.id + "', ano:6, ic:'x', nome:'" + m.nome + "', sub:'sub'}").join('\n');
+  const gravar = (nome, conteudo) => { const p = path.join(dir, nome); fs.writeFileSync(p, conteudo); return p; };
+  const gerador = path.join(__dirname, '..', 'tools', 'gerar-catalogo-mathlab.mjs');
+  const okContrato = gravar('ok.json', JSON.stringify({ schema: 'mathlab.catalogo-modulos/1', versao: 'teste', modulos: mods }));
+  const okIndex = gravar('index.html', index);
+  // --check contra o catálogo real falha (fixture != contrato real), mas sem erro de guard.
+  const check = spawnSync(process.execPath, [gerador, okContrato, okIndex, '--check'], { encoding: 'utf8' });
+  assert.match(check.stderr, /desatualizado/);
+  assert.ok(!/link inexistente|fora do contrato/.test(check.stderr));
+  // Id no contrato sem módulo no app: link inexistente.
+  const fantasma = mods.concat([{ id: 'fantasma', ano: 6, nome: 'Fantasma', bncc: [], status: 'confirmado', revisadoPor: 'Prof. Alê', revisadoEm: '2026-12-16' }]);
+  const r1 = spawnSync(process.execPath, [gerador, gravar('fantasma.json', JSON.stringify({ schema: 'mathlab.catalogo-modulos/1', versao: 'teste', modulos: fantasma })), okIndex, '--check'], { encoding: 'utf8' });
+  assert.equal(r1.status, 1);
+  assert.match(r1.stderr, /link inexistente: fantasma/);
+  // Módulo no app sem decisão no contrato: aborta em vez de sumir em silêncio.
+  const r2 = spawnSync(process.execPath, [gerador, okContrato, gravar('index2.html', index + "\n{id:'novo', ano:6, ic:'x', nome:'Novo', sub:'s'}"), '--check'], { encoding: 'utf8' });
+  assert.equal(r2.status, 1);
+  assert.match(r2.stderr, /fora do contrato oficial: novo/);
+  // Confirmado sem revisão registrada: aborta.
+  const semRevisao = mods.map((m, i) => i === 0 ? Object.assign({}, m, { revisadoPor: '' }) : m);
+  const r3 = spawnSync(process.execPath, [gerador, gravar('sem-revisao.json', JSON.stringify({ schema: 'mathlab.catalogo-modulos/1', versao: 'teste', modulos: semRevisao })), okIndex, '--check'], { encoding: 'utf8' });
+  assert.equal(r3.status, 1);
+  assert.match(r3.stderr, /confirmado sem revisadoPor\/revisadoEm: mod0/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Fase 2: Editor mostra sugestão sugerida e só aprova no clique', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /id="sugestoes-modulo"/);
+  assert.match(app, /data-a="aprovarmodulo"/);
+  assert.match(app, /Nada é adicionado sem o seu clique/);
+  assert.match(app, /aprovarmodulo:[\s\S]{0,400}aprovarSugestaoModulo\(S\.draft, sugestao/);
+  assert.ok(!/sugerirModulosParaMaterial\([^)]*\)\.forEach/.test(app), 'sugestão não é aplicada em lote');
+});

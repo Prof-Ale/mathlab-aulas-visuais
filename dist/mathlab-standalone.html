@@ -1236,8 +1236,11 @@ function montarFlipbook(d, cfg, opts = {}) {
 </script>
 <script>
 /* MathLab Aulas Visuais: catálogo dos módulos de prática do MathLab.
-   Arquivo GERADO por tools/gerar-catalogo-mathlab.mjs a partir do index.html do MathLab. Não edite à mão.
-   Serve para o material indicar só módulos que existem e montar o link direto (MathLab/#id).
+   Arquivo GERADO por tools/gerar-catalogo-mathlab.mjs a partir do contrato oficial
+   do repositório-pai (Prof-Ale/MathLab catalogo-modulos.json, schema mathlab.catalogo-modulos/1,
+   versão 2026-12-16, commit 6246768d6d36a29b32ec96e21663a1f9bb34abf3) e do index.html do MathLab (existência do link + sub). Não edite à mão.
+   BNCC, natureza do vínculo e revisão são os decididos pelo professor no pai:
+   código BNCC em comum é correspondência documental, não validação pedagógica.
    Funciona no navegador e no Node. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -1245,17 +1248,19 @@ function montarFlipbook(d, cfg, opts = {}) {
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const BASE = 'https://prof-ale.github.io/MathLab/';
+  const CONTRATO = {"schema":"mathlab.catalogo-modulos/1","versao":"2026-12-16","fonte":"Prof-Ale/MathLab catalogo-modulos.json","fonteCommit":"6246768d6d36a29b32ec96e21663a1f9bb34abf3"};
   /* Fonte única da meta de acertos: texto do bloco e evidenciaEsperada leem daqui. */
   const META_ACERTOS = 10;
   function evidenciaFixacao() { return 'Acertar ' + META_ACERTOS + ' questões no módulo antes de seguir para a próxima unidade.'; }
-  const MODULOS = [{"id":"adsub","ano":6,"nome":"Adição e subtração","sub":"Algoritmo, \"vai um\", empréstimo, propriedades e problemas"},{"id":"dec","ano":6,"nome":"Decimais e porcentagem","sub":"Barra tripla: fração, decimal e porcentagem"},{"id":"estim","ano":6,"nome":"Estimativas e arredondamento","sub":"Arredondar para dezena, centena e milhar e estimar contas de cabeça"},{"id":"expr","ano":6,"nome":"Expressões numéricas","sub":"Máquina de passos: qual operação vem primeiro?"},{"id":"fra","ano":6,"nome":"Frações","sub":"Barras, pizzas, equivalência e operações"},{"id":"lergraf","ano":6,"nome":"Ler tabelas e gráficos","sub":"Barras, setores e linha: título, eixos, legenda, quantidades e porcentagens"},{"id":"med","ano":6,"nome":"Medidas","sub":"Comprimento, massa, tempo e capacidade: conversões e estimativas"},{"id":"muldiv","ano":6,"nome":"Multiplicação e divisão","sub":"Grupos, arranjos, resto, prova real e expressões"},{"id":"mmc","ano":6,"nome":"Múltiplos, divisores, MMC e MDC","sub":"Sapos na reta e partilha em grupos iguais"},{"id":"nat","ano":6,"nome":"Números naturais e sistema posicional","sub":"Ordens, classes, valor posicional e comparação"},{"id":"primos","ano":6,"nome":"Primos e divisibilidade","sub":"Crivo de Eratóstenes e fatoração em primos"},{"id":"quad","ano":6,"nome":"Quadriláteros e congruência","sub":"Quadrado, retângulo, losango, paralelogramo e trapézio: lados, ângulos, diagonais e triângulos congruentes"},{"id":"retas","ano":6,"nome":"Reta numérica: naturais, frações e decimais","sub":"Comparação, ordenação e medida em reta"},{"id":"solidos","ano":6,"nome":"Sólidos geométricos","sub":"Cubo, paralelepípedo e prisma"},{"id":"tabdiv","ano":6,"nome":"Tabuada de divisão","sub":"Grupos iguais, operação inversa e casos especiais"},{"id":"tabmul","ano":6,"nome":"Tabuada de multiplicação","sub":"Fatos, padrões, fator que falta e múltiplos"},{"id":"ang","ano":7,"nome":"Ângulos","sub":"Classificação, complementares e triângulos"},{"id":"angpol","ano":7,"nome":"Ângulos de triângulos e quadriláteros","sub":"Ângulos internos e externos: mude os valores e veja as somas 180°, 360° e as relações entre eles"},{"id":"balanca","ano":7,"nome":"Balança de equações","sub":"Tire o mesmo dos dois pratos: números negativos e x nos dois lados"},{"id":"angx","ano":7,"nome":"Descubra o x nos ângulos","sub":"Mexa no x, veja os ângulos mudarem e a soma fechar em 180° ou 360°, e depois monte a equação"},{"id":"eq","ano":7,"nome":"Equação do 1º grau","sub":"A balança: x + a = b, ax = b e ax + b = c"},{"id":"equiv","ano":7,"nome":"Expressões equivalentes","sub":"Duas máquinas, mesma saída: distributiva e fatoração"},{"id":"alg","ano":7,"nome":"Linguagem algébrica","sub":"Máquina de funções, expressões e padrões"},{"id":"racmul","ano":7,"nome":"Multiplicar e dividir racionais","sub":"Frações, decimais e sinais: parte de uma parte e quantas vezes cabe"},{"id":"int","ano":7,"nome":"Números inteiros","sub":"Adição, subtração e a reta numérica"},{"id":"pi","ano":7,"nome":"O número π","sub":"Circunferência, diâmetro, tabela C ÷ d, área do círculo e história do π"},{"id":"paralelas","ano":7,"nome":"Paralelas e transversal","sub":"Ângulos correspondentes, alternos e colaterais entre retas paralelas"},{"id":"cart","ano":7,"nome":"Plano cartesiano","sub":"Coordenadas, quadrantes, reflexões e distância entre pontos"},{"id":"poligonos","ano":7,"nome":"Polígonos regulares e mosaicos","sub":"Triângulos dentro do polígono, ângulos internos e externos e ladrilhamento"},{"id":"pot","ano":7,"nome":"Potenciação e raiz quadrada","sub":"Quadrado de lado n, n² quadradinhos e a raiz como lado"},{"id":"prop","ano":7,"nome":"Razão, proporção e grandezas","sub":"Proporção direta, inversa, regra de três e partes proporcionais"},{"id":"sinais","ano":7,"nome":"Regras de sinais","sub":"Adição, subtração, multiplicação e divisão"},{"id":"rigidez","ano":7,"nome":"Rigidez dos triângulos","sub":"Por que o triângulo não se deforma e quantas travessas deixam um polígono rígido"},{"id":"sequencias","ano":7,"nome":"Sequências e padrões","sub":"Razão, termo geral, palitos e sequências recursivas"},{"id":"simetria","ano":7,"nome":"Simetrias: reflexão, rotação e translação","sub":"Espelho, giro e deslocamento de figuras no plano"},{"id":"volume","ano":7,"nome":"Volume, capacidade e litro","sub":"Cubinhos, aquário, dm³, litro, mL e m³"},{"id":"area","ano":8,"nome":"Áreas e perímetros","sub":"Retângulo, triângulo, paralelogramo, trapézio e círculo"},{"id":"contagem","ano":8,"nome":"Contagem e possibilidades","sub":"Princípio multiplicativo, árvore de possibilidades, senhas e filas"},{"id":"dizimas","ano":8,"nome":"Dízimas, fração geratriz e notação científica","sub":"Quando a divisão não termina, como voltar à fração e como escrever números enormes ou minúsculos"},{"id":"juros","ano":8,"nome":"Porcentagem, juros e dinheiro","sub":"Aumentos e descontos sucessivos, juros simples e compostos, à vista ou parcelado"},{"id":"prob","ano":8,"nome":"Probabilidade e estatística","sub":"Dados, moedas e urnas: frequência relativa e medidas de tendência central"},{"id":"probexp","ano":8,"nome":"Probabilidade experimental","sub":"Moeda, roleta, dois dados e porta do prêmio: da teoria ao experimento"},{"id":"notaveis","ano":8,"nome":"Produtos notáveis","sub":"Quebra-cabeça de áreas: quadrado da soma, da diferença e soma pela diferença"},{"id":"sist","ano":8,"nome":"Sistemas de equações","sub":"Duas equações, duas incógnitas: gráfico, compras e eliminação"},{"id":"tri","ano":8,"nome":"Triângulos","sub":"Soma dos ângulos, classificação e desigualdade triangular"},{"id":"circ","ano":9,"nome":"Ângulos na circunferência","sub":"Ângulo central, ângulo inscrito e arco: a metade que explica tudo"},{"id":"eq2","ano":9,"nome":"Equação do 2º grau","sub":"Parábola, raízes, discriminante e Bhaskara"},{"id":"func","ano":9,"nome":"Funções","sub":"Relação entre variáveis: tabela, expressão e gráfico"},{"id":"graficos","ano":9,"nome":"Gráficos e histograma","sub":"Eixo truncado, histograma por classes, setores, censo e amostra"},{"id":"mapas","ano":9,"nome":"Mapas, trajetos e projeções","sub":"Malhas, croquis, coordenadas, vistas aéreas, perímetro e projeções ortogonais"},{"id":"irracionais","ano":9,"nome":"Números irracionais e espiral de Teodoro","sub":"Raízes que não terminam, espiral de triângulos, reta numérica e classificação"},{"id":"grandezas","ano":9,"nome":"Razões entre grandezas diferentes","sub":"Velocidade média, densidade demográfica e densidade de um material"},{"id":"semelhanca","ano":9,"nome":"Semelhança, ampliação e redução","sub":"Mesma forma, tamanhos diferentes: razão, ângulos, perímetro, área e sombra"},{"id":"pit","ano":9,"nome":"Teorema de Pitágoras","sub":"Quadrados sobre os lados: a² + b² = c²"},{"id":"tales","ano":9,"nome":"Teorema de Tales","sub":"Retas paralelas cortadas por transversais e proporções"},{"id":"vistas","ano":9,"nome":"Vistas ortogonais e cilindro","sub":"Pilhas de cubos vistas de frente, de lado e de cima, e o volume do cilindro"},{"id":"funcconc","ano":10,"nome":"Conceito de função: domínio e imagem","sub":"Diagrama de flechas, domínio, contradomínio, imagem e gráfico"},{"id":"conj","ano":10,"nome":"Conjuntos e intervalos","sub":"União, interseção, diferença e intervalos na reta"},{"id":"funcafim","ano":10,"nome":"Função afim","sub":"f(x) = ax + b: taxa de variação, zero, sinal e problemas"},{"id":"funccomp","ano":10,"nome":"Função composta e inversa","sub":"f(g(x)) como duas máquinas em fila e a inversa como o caminho de volta"},{"id":"funcmod","ano":10,"nome":"Função modular","sub":"f(x) = a|x − h| + k: vértice, zeros, equações e inequações com módulo"},{"id":"funcquad","ano":10,"nome":"Função quadrática","sub":"Parábola, vértice, raízes e problemas de máximo e mínimo"},{"id":"inequacao","ano":10,"nome":"Inequações e sinal da função","sub":"Estudo do sinal de funções do 1º e do 2º grau e solução de inequações"},{"id":"radicais","ano":10,"nome":"Radicais e expoentes racionais","sub":"Simplificar raízes, racionalizar e usar expoente fracionário"},{"id":"indices","ano":10,"nome":"Taxas e índices: modelagem","sub":"Investigar denominadores, taxas e índices compostos"},{"id":"eqexplog","ano":11,"nome":"Equações exponenciais e logarítmicas","sub":"Igualar bases, usar a definição de logaritmo e ver a solução no gráfico"},{"id":"fatoracao","ano":11,"nome":"Fatoração e produtos notáveis","sub":"Fator comum, trinômio, quadrado perfeito e diferença de quadrados com áreas"},{"id":"financ","ano":11,"nome":"Financiamento: SAC e Tabela Price","sub":"Amortização, juros, parcela e saldo devedor nos dois sistemas de financiamento"},{"id":"funcexp","ano":11,"nome":"Função exponencial","sub":"f(x) = a · bˣ: crescimento, decaimento e comparação com a reta"},{"id":"funclog","ano":11,"nome":"Função logarítmica","sub":"Gráfico, domínio, assíntota e a inversa da exponencial"},{"id":"matfin","ano":11,"nome":"Juros compostos e inflação","sub":"Montante, juros sobre juros, taxas acumuladas e comparação com juros simples"},{"id":"log","ano":11,"nome":"Logaritmos","sub":"O expoente que procuramos: potências, pH e terremotos"},{"id":"notcient","ano":11,"nome":"Notação científica","sub":"Números muito grandes e muito pequenos, operações e ordem de grandeza"},{"id":"pa","ano":11,"nome":"Progressão aritmética (PA)","sub":"Razão, termo geral e soma dos termos"},{"id":"pg","ano":11,"nome":"Progressão geométrica (PG)","sub":"Razão, termo geral, soma e crescimento exponencial"},{"id":"geoesp","ano":11,"nome":"Sólidos: área e volume","sub":"Prisma, cilindro, cone, pirâmide e esfera: área total e volume"},{"id":"troncos","ano":11,"nome":"Tronco de pirâmide e de cone","sub":"Volume, altura do sólido completo, geratriz, área lateral e razões de semelhança"},{"id":"combinatoria","ano":12,"nome":"Análise combinatória","sub":"Fatorial, permutação, arranjo e combinação: quando a ordem importa e quando não"},{"id":"binomio","ano":12,"nome":"Binômio de Newton e triângulo de Pascal","sub":"Números binomiais, linhas do triângulo, termo geral e coeficientes de (x + a)ⁿ"},{"id":"ciclotrig","ano":12,"nome":"Ciclo trigonométrico","sub":"Radianos, quadrantes, seno, cosseno e tangente no círculo de raio 1"},{"id":"functrig","ano":12,"nome":"Funções seno e cosseno","sub":"Amplitude, período e deslocamento: da onda no gráfico à maré e à roda-gigante"},{"id":"ga_circ","ano":12,"nome":"Geometria analítica: circunferência","sub":"Equação reduzida e geral, posição de ponto e de reta em relação à circunferência"},{"id":"ga_reta","ano":12,"nome":"Geometria analítica: ponto e reta","sub":"Distância, ponto médio, coeficiente angular, equação da reta e retas paralelas e perpendiculares"},{"id":"leistrig","ano":12,"nome":"Lei dos senos e dos cossenos","sub":"Triângulos quaisquer: circunferência circunscrita, lados, ângulos e área"},{"id":"matriz","ano":12,"nome":"Matrizes e determinantes","sub":"Soma, produto, transposta e o determinante como área do paralelogramo"},{"id":"estatdisp","ano":12,"nome":"Média, mediana e desvio padrão","sub":"Medidas de posição e de dispersão em um conjunto de dados"},{"id":"polinomios","ano":12,"nome":"Polinômios e equações polinomiais","sub":"Valor numérico, teorema do resto, Briot-Ruffini e relações de Girard"},{"id":"probcond","ano":12,"nome":"Probabilidade condicional","sub":"Com e sem reposição, tabela de dupla entrada e eventos independentes"},{"id":"probuniao","ano":12,"nome":"Probabilidade da união de eventos","sub":"Diagrama de Venn, interseção e a fórmula P(A ou B)"},{"id":"trigrel","ano":12,"nome":"Radianos e relações fundamentais","sub":"Graus e radianos, arco de circunferência, sen² + cos² = 1 e tg = sen / cos"},{"id":"regra3c","ano":12,"nome":"Regra de três simples e composta","sub":"Grandezas direta e inversamente proporcionais e velocidade"},{"id":"setorcirc","ano":12,"nome":"Setor circular: arco e área","sub":"Comprimento do arco, área do setor e radianos"},{"id":"sislin","ano":12,"nome":"Sistemas lineares e escalonamento","sub":"Sistemas 3 por 3, escalonamento, determinante, regra de Cramer e classificação"},{"id":"freqbox","ano":12,"nome":"Tabela de frequência e box plot","sub":"Frequência, média ponderada, mediana, quartis e o diagrama de caixa"},{"id":"trigret","ano":12,"nome":"Trigonometria no triângulo retângulo","sub":"Seno, cosseno e tangente: oposto, adjacente e hipotenusa"}];
+  const MODULOS = [{"id":"adsub","ano":6,"nome":"Adição e subtração","sub":"Algoritmo, \"vai um\", empréstimo, propriedades e problemas","bncc":["EF06MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"dec","ano":6,"nome":"Decimais e porcentagem","sub":"Barra tripla: fração, decimal e porcentagem","bncc":["EF06MA08","EF06MA13"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"estim","ano":6,"nome":"Estimativas e arredondamento","sub":"Arredondar para dezena, centena e milhar e estimar contas de cabeça","bncc":["EF06MA12"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"expr","ano":6,"nome":"Expressões numéricas","sub":"Máquina de passos: qual operação vem primeiro?","bncc":["EF06MA03","EF06MA14"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"fra","ano":6,"nome":"Frações","sub":"Barras, pizzas, equivalência e operações","bncc":["EF06MA07","EF06MA09","EF06MA10"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"lergraf","ano":6,"nome":"Ler tabelas e gráficos","sub":"Barras, setores e linha: título, eixos, legenda, quantidades e porcentagens","bncc":["EF06MA31","EF06MA32"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"med","ano":6,"nome":"Medidas","sub":"Comprimento, massa, tempo e capacidade: conversões e estimativas","bncc":["EF06MA24"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"muldiv","ano":6,"nome":"Multiplicação e divisão","sub":"Grupos, arranjos, resto, prova real e expressões","bncc":["EF06MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"mmc","ano":6,"nome":"Múltiplos, divisores, MMC e MDC","sub":"Sapos na reta e partilha em grupos iguais","bncc":["EF06MA05","EF06MA06","EF07MA01"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"base 6º ano + aprofundamento 7º ano","posicaoSalaProfAle":"começa no 6º ano; aprofundamento no 7º ano","observacaoDecisao":"Confirmar base do 6º ano (EF06MA05/EF06MA06) e acrescentar EF07MA01 como aprofundamento formal no 7º ano. Realidade de sala: MMC e MDC começam no 6º ano e podem aprofundar no 7º. Módulo mantido no 6º, sem mover link."},{"id":"nat","ano":6,"nome":"Números naturais e sistema posicional","sub":"Ordens, classes, valor posicional e comparação","bncc":["EF06MA01","EF06MA02"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"primos","ano":6,"nome":"Primos e divisibilidade","sub":"Crivo de Eratóstenes e fatoração em primos","bncc":["EF06MA05"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"quad","ano":6,"nome":"Quadriláteros e congruência","sub":"Quadrado, retângulo, losango, paralelogramo e trapézio: lados, ângulos, diagonais e triângulos congruentes","bncc":["EF06MA18","EF06MA20"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"retas","ano":6,"nome":"Reta numérica: naturais, frações e decimais","sub":"Comparação, ordenação e medida em reta","bncc":["EF06MA01"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"solidos","ano":6,"nome":"Sólidos geométricos","sub":"Cubo, paralelepípedo e prisma","bncc":["EF06MA17"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"tabdiv","ano":6,"nome":"Tabuada de divisão","sub":"Grupos iguais, operação inversa e casos especiais","bncc":["EF06MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"tabmul","ano":6,"nome":"Tabuada de multiplicação","sub":"Fatos, padrões, fator que falta e múltiplos","bncc":["EF06MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"ang","ano":7,"nome":"Ângulos","sub":"Classificação, complementares e triângulos","bncc":["EF06MA25","EF06MA27"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"recomposição declarada","posicaoSalaProfAle":"7º ano","observacaoDecisao":"Manter módulo no 7º ano, sem mover link. Realidade de sala do Prof. Alê: ângulos ensinados no 7º ano. Códigos EF06MA25/EF06MA27 são do 6º ano: vínculo confirmado como recomposição declarada no 7º."},{"id":"angpol","ano":7,"nome":"Ângulos de triângulos e quadriláteros","sub":"Ângulos internos e externos: mude os valores e veja as somas 180°, 360° e as relações entre eles","bncc":["EF07MA27"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"balanca","ano":7,"nome":"Balança de equações","sub":"Tire o mesmo dos dois pratos: números negativos e x nos dois lados","bncc":["EF07MA18"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"angx","ano":7,"nome":"Descubra o x nos ângulos","sub":"Mexa no x, veja os ângulos mudarem e a soma fechar em 180° ou 360°, e depois monte a equação","bncc":["EF07MA18","EF07MA23"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"eq","ano":7,"nome":"Equação do 1º grau","sub":"A balança: x + a = b, ax = b e ax + b = c","bncc":["EF07MA18"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"equiv","ano":7,"nome":"Expressões equivalentes","sub":"Duas máquinas, mesma saída: distributiva e fatoração","bncc":["EF07MA16"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"alg","ano":7,"nome":"Linguagem algébrica","sub":"Máquina de funções, expressões e padrões","bncc":["EF07MA13","EF07MA15"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"racmul","ano":7,"nome":"Multiplicar e dividir racionais","sub":"Frações, decimais e sinais: parte de uma parte e quantas vezes cabe","bncc":["EF07MA11","EF07MA12"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"int","ano":7,"nome":"Números inteiros","sub":"Adição, subtração e a reta numérica","bncc":["EF07MA03","EF07MA04"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"pi","ano":7,"nome":"O número π","sub":"Circunferência, diâmetro, tabela C ÷ d, área do círculo e história do π","bncc":["EF07MA33"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"paralelas","ano":7,"nome":"Paralelas e transversal","sub":"Ângulos correspondentes, alternos e colaterais entre retas paralelas","bncc":["EF07MA23"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"cart","ano":7,"nome":"Plano cartesiano","sub":"Coordenadas, quadrantes, reflexões e distância entre pontos","bncc":["EF06MA16","EF07MA20"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada (6º→7º)","observacaoDecisao":"EF06MA16 (plano cartesiano, 6º ano) é base e EF07MA20 (simetria no plano, 7º ano) é o foco do módulo no 7º ano; vínculo em dois anos declarado como progressão, sem mover o módulo."},{"id":"poligonos","ano":7,"nome":"Polígonos regulares e mosaicos","sub":"Triângulos dentro do polígono, ângulos internos e externos e ladrilhamento","bncc":["EF07MA27","EF07MA28","EF07MA21"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"pot","ano":7,"nome":"Potenciação e raiz quadrada","sub":"Quadrado de lado n, n² quadradinhos e a raiz como lado","bncc":["EF08MA01","EF08MA02"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"antecipação declarada; aprofundamento/reforço no uso em sala","posicaoSalaProfAle":"9º ano","observacaoDecisao":"Manter módulo no 7º ano, sem mover link. Realidade de sala: potenciação ensinada no 9º ano. Códigos EF08MA01/EF08MA02 confirmados; posição do módulo é antecipação declarada em relação ao Guia (8º) e o uso em sala no 9º é aprofundamento/reforço."},{"id":"prop","ano":7,"nome":"Razão, proporção e grandezas","sub":"Proporção direta, inversa, regra de três e partes proporcionais","bncc":["EF07MA17","EF07MA09"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"sinais","ano":7,"nome":"Regras de sinais","sub":"Adição, subtração, multiplicação e divisão","bncc":["EF07MA04"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"rigidez","ano":7,"nome":"Rigidez dos triângulos","sub":"Por que o triângulo não se deforma e quantas travessas deixam um polígono rígido","bncc":["EF07MA25"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"sequencias","ano":7,"nome":"Sequências e padrões","sub":"Razão, termo geral, palitos e sequências recursivas","bncc":["EF07MA14","EF07MA15"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"simetria","ano":7,"nome":"Simetrias: reflexão, rotação e translação","sub":"Espelho, giro e deslocamento de figuras no plano","bncc":["EF07MA21","EF07MA20"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"volume","ano":7,"nome":"Volume, capacidade e litro","sub":"Cubinhos, aquário, dm³, litro, mL e m³","bncc":["EF07MA30","EF08MA20"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"foco do 7º ano + aprofundamento declarado (8º ano)","observacaoDecisao":"EF07MA30 sustenta o volume de blocos retangulares no 7º ano; EF08MA20 (relação litro/dm³, 8º ano) entra como aprofundamento declarado, sem mover o módulo."},{"id":"area","ano":8,"nome":"Áreas e perímetros","sub":"Retângulo, triângulo, paralelogramo, trapézio e círculo","bncc":["EF08MA19","EF07MA31"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada (7º→8º)","observacaoDecisao":"EF07MA31 (dedução de áreas, 7º ano) é base e EF08MA19 (áreas por expressões de cálculo, 8º ano) é o foco do módulo; progressão declarada, sem mover o módulo."},{"id":"contagem","ano":8,"nome":"Contagem e possibilidades","sub":"Princípio multiplicativo, árvore de possibilidades, senhas e filas","bncc":["EF08MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"dizimas","ano":8,"nome":"Dízimas, fração geratriz e notação científica","sub":"Quando a divisão não termina, como voltar à fração e como escrever números enormes ou minúsculos","bncc":["EF08MA05","EF08MA01"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"juros","ano":8,"nome":"Porcentagem, juros e dinheiro","sub":"Aumentos e descontos sucessivos, juros simples e compostos, à vista ou parcelado","bncc":["EF08MA04","EF09MA05"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada (8º→9º)","observacaoDecisao":"EF08MA04 sustenta porcentagem no 8º ano; EF09MA05 (percentuais sucessivos e educação financeira, 9º ano) entra como progressão declarada, sem mover o módulo."},{"id":"prob","ano":8,"nome":"Probabilidade e estatística","sub":"Dados, moedas e urnas: frequência relativa e medidas de tendência central","bncc":["EF08MA22","EF08MA25"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"probexp","ano":8,"nome":"Probabilidade experimental","sub":"Moeda, roleta, dois dados e porta do prêmio: da teoria ao experimento","bncc":["EF08MA22","EF07MA34"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada (7º→8º)","observacaoDecisao":"EF07MA34 (frequência de ocorrências, 7º ano) é base e EF08MA22 (experimentos aleatórios, 8º ano) é o foco do módulo; progressão declarada, sem mover o módulo."},{"id":"notaveis","ano":8,"nome":"Produtos notáveis","sub":"Quebra-cabeça de áreas: quadrado da soma, da diferença e soma pela diferença","bncc":["EF09MA09"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"antecipação declarada; aprofundamento/reforço no uso em sala","posicaoSalaProfAle":"9º ano","observacaoDecisao":"Manter módulo no 8º ano, sem mover link. Realidade de sala: produtos notáveis ensinados no 9º ano. Código EF09MA09 confirmado; posição do módulo é antecipação declarada e o uso em sala no 9º é aprofundamento/reforço."},{"id":"sist","ano":8,"nome":"Sistemas de equações","sub":"Duas equações, duas incógnitas: gráfico, compras e eliminação","bncc":["EF08MA08","EF08MA07"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"tri","ano":8,"nome":"Triângulos","sub":"Soma dos ângulos, classificação e desigualdade triangular","bncc":["EF07MA24","EF06MA19"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"recomposição/reforço","posicaoSalaProfAle":"7º ano","observacaoDecisao":"Manter módulo no 8º ano, sem mover link. Realidade de sala: triângulos ensinados no 7º ano. Códigos EF06MA19/EF07MA24 confirmados; no catálogo, módulo no 8º funciona como recomposição/reforço do conteúdo trabalhado no 7º."},{"id":"circ","ano":9,"nome":"Ângulos na circunferência","sub":"Ângulo central, ângulo inscrito e arco: a metade que explica tudo","bncc":["EF09MA11"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"eq2","ano":9,"nome":"Equação do 2º grau","sub":"Parábola, raízes, discriminante e Bhaskara","bncc":["EF09MA09"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"vínculo do 9º ano; recorrência no Guia em outra etapa","observacaoDecisao":"EF09MA09 é habilidade do 9º ano, ano do módulo; a divergência apontada no cruzamento é a recorrência do código em objetivo do Guia de outra etapa, não divergência do vínculo. Módulo mantido no 9º ano."},{"id":"func","ano":9,"nome":"Funções","sub":"Relação entre variáveis: tabela, expressão e gráfico","bncc":["EF09MA06"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"graficos","ano":9,"nome":"Gráficos e histograma","sub":"Eixo truncado, histograma por classes, setores, censo e amostra","bncc":["EF09MA21","EF09MA22","EF08MA24"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada (8º→9º)","observacaoDecisao":"EF08MA24 (histograma, 8º ano) é base e EF09MA21/EF09MA22 (gráficos na mídia e escolha do tipo de gráfico, 9º ano) são o foco do módulo; progressão declarada, sem mover o módulo."},{"id":"mapas","ano":9,"nome":"Mapas, trajetos e projeções","sub":"Malhas, croquis, coordenadas, vistas aéreas, perímetro e projeções ortogonais","bncc":["EF06MA28","EF09MA17"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"OE/recomposição + foco do 9º ano (dois focos)","posicaoSalaProfAle":"OE de Matemática nos 6ºs e 7ºs anos","observacaoDecisao":"Manter módulo no 9º ano, sem mover link, com dois focos declarados: EF06MA28 (malhas, mapas, croquis e vistas aéreas; Guia OBJ-034 no 9º) e EF09MA17 (vistas ortogonais). Realidade de sala: mapas ensinados em OE de Matemática nos 6ºs e 7ºs anos; natureza OE/recomposição para o primeiro foco e foco do 9º para o segundo."},{"id":"irracionais","ano":9,"nome":"Números irracionais e espiral de Teodoro","sub":"Raízes que não terminam, espiral de triângulos, reta numérica e classificação","bncc":["EF09MA01","EF09MA02"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"grandezas","ano":9,"nome":"Razões entre grandezas diferentes","sub":"Velocidade média, densidade demográfica e densidade de um material","bncc":["EF09MA07"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"semelhanca","ano":9,"nome":"Semelhança, ampliação e redução","sub":"Mesma forma, tamanhos diferentes: razão, ângulos, perímetro, área e sombra","bncc":["EF09MA12"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"pit","ano":9,"nome":"Teorema de Pitágoras","sub":"Quadrados sobre os lados: a² + b² = c²","bncc":["EF09MA13","EF09MA14"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"tales","ano":9,"nome":"Teorema de Tales","sub":"Retas paralelas cortadas por transversais e proporções","bncc":["EF09MA14"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"vistas","ano":9,"nome":"Vistas ortogonais e cilindro","sub":"Pilhas de cubos vistas de frente, de lado e de cima, e o volume do cilindro","bncc":["EF09MA17","EF09MA19"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funcconc","ano":10,"nome":"Conceito de função: domínio e imagem","sub":"Diagrama de flechas, domínio, contradomínio, imagem e gráfico","bncc":["EM13MAT101"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"conj","ano":10,"nome":"Conjuntos e intervalos","sub":"União, interseção, diferença e intervalos na reta","bncc":[],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funcafim","ano":10,"nome":"Função afim","sub":"f(x) = ax + b: taxa de variação, zero, sinal e problemas","bncc":["EM13MAT401","EM13MAT101"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funccomp","ano":10,"nome":"Função composta e inversa","sub":"f(g(x)) como duas máquinas em fila e a inversa como o caminho de volta","bncc":["EM13MAT101"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funcmod","ano":10,"nome":"Função modular","sub":"f(x) = a|x − h| + k: vértice, zeros, equações e inequações com módulo","bncc":["EM13MAT404"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funcquad","ano":10,"nome":"Função quadrática","sub":"Parábola, vértice, raízes e problemas de máximo e mínimo","bncc":["EM13MAT402","EM13MAT503"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"inequacao","ano":10,"nome":"Inequações e sinal da função","sub":"Estudo do sinal de funções do 1º e do 2º grau e solução de inequações","bncc":["EM13MAT401","EM13MAT402"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"radicais","ano":10,"nome":"Radicais e expoentes racionais","sub":"Simplificar raízes, racionalizar e usar expoente fracionário","bncc":["EF09MA03"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"recomposição declarada (origem no Ensino Fundamental)","observacaoDecisao":"EF09MA03 é habilidade do 9º ano do Ensino Fundamental; no Ensino Médio não há habilidade própria para radicais e expoentes racionais. Vínculo declarado como recomposição de origem EF, sem inventar código EM."},{"id":"indices","ano":10,"nome":"Taxas e índices: modelagem","sub":"Investigar denominadores, taxas e índices compostos","bncc":["EM13MAT104"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"eqexplog","ano":11,"nome":"Equações exponenciais e logarítmicas","sub":"Igualar bases, usar a definição de logaritmo e ver a solução no gráfico","bncc":["EM13MAT304","EM13MAT305"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"fatoracao","ano":11,"nome":"Fatoração e produtos notáveis","sub":"Fator comum, trinômio, quadrado perfeito e diferença de quadrados com áreas","bncc":["EF09MA09"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"recomposição declarada (origem no Ensino Fundamental)","observacaoDecisao":"EF09MA09 é habilidade do 9º ano do Ensino Fundamental; no Ensino Médio o conteúdo é retomado como base para modelagem algébrica. Vínculo declarado como recomposição de origem EF, sem inventar código EM."},{"id":"financ","ano":11,"nome":"Financiamento: SAC e Tabela Price","sub":"Amortização, juros, parcela e saldo devedor nos dois sistemas de financiamento","bncc":["EM13MAT303","EM13MAT203"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funcexp","ano":11,"nome":"Função exponencial","sub":"f(x) = a · bˣ: crescimento, decaimento e comparação com a reta","bncc":["EM13MAT304"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"funclog","ano":11,"nome":"Função logarítmica","sub":"Gráfico, domínio, assíntota e a inversa da exponencial","bncc":["EM13MAT305"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"matfin","ano":11,"nome":"Juros compostos e inflação","sub":"Montante, juros sobre juros, taxas acumuladas e comparação com juros simples","bncc":["EM13MAT303","EM13MAT304"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"log","ano":11,"nome":"Logaritmos","sub":"O expoente que procuramos: potências, pH e terremotos","bncc":["EM13MAT305"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"notcient","ano":11,"nome":"Notação científica","sub":"Números muito grandes e muito pequenos, operações e ordem de grandeza","bncc":["EM13MAT313"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"pa","ano":11,"nome":"Progressão aritmética (PA)","sub":"Razão, termo geral e soma dos termos","bncc":["EM13MAT507"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"pg","ano":11,"nome":"Progressão geométrica (PG)","sub":"Razão, termo geral, soma e crescimento exponencial","bncc":["EM13MAT508"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"geoesp","ano":11,"nome":"Sólidos: área e volume","sub":"Prisma, cilindro, cone, pirâmide e esfera: área total e volume","bncc":["EM13MAT309"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"troncos","ano":11,"nome":"Tronco de pirâmide e de cone","sub":"Volume, altura do sólido completo, geratriz, área lateral e razões de semelhança","bncc":["EM13MAT309"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"combinatoria","ano":12,"nome":"Análise combinatória","sub":"Fatorial, permutação, arranjo e combinação: quando a ordem importa e quando não","bncc":["EM13MAT310"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"binomio","ano":12,"nome":"Binômio de Newton e triângulo de Pascal","sub":"Números binomiais, linhas do triângulo, termo geral e coeficientes de (x + a)ⁿ","bncc":["EM13MAT310"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"aprofundamento declarado; vínculo fraco, sem habilidade própria","observacaoDecisao":"Binômio de Newton e triângulo de Pascal não têm habilidade própria na BNCC; EM13MAT310 (contagem) é vínculo fraco/indireto e não deve ser lido como cobertura direta. Módulo mantido como aprofundamento, fora do Guia priorizado."},{"id":"ciclotrig","ano":12,"nome":"Ciclo trigonométrico","sub":"Radianos, quadrantes, seno, cosseno e tangente no círculo de raio 1","bncc":["EM13MAT306"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"functrig","ano":12,"nome":"Funções seno e cosseno","sub":"Amplitude, período e deslocamento: da onda no gráfico à maré e à roda-gigante","bncc":["EM13MAT306"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"ga_circ","ano":12,"nome":"Geometria analítica: circunferência","sub":"Equação reduzida e geral, posição de ponto e de reta em relação à circunferência","bncc":[],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"ga_reta","ano":12,"nome":"Geometria analítica: ponto e reta","sub":"Distância, ponto médio, coeficiente angular, equação da reta e retas paralelas e perpendiculares","bncc":["EF09MA16"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"vínculo parcial declarado (origem no Ensino Fundamental)","observacaoDecisao":"EF09MA16 cobre ponto médio e distância entre pontos (9º ano do EF); o restante da geometria analítica não tem código próprio na BNCC do EM. Vínculo parcial declarado, sem inventar código EM."},{"id":"leistrig","ano":12,"nome":"Lei dos senos e dos cossenos","sub":"Triângulos quaisquer: circunferência circunscrita, lados, ângulos e área","bncc":["EM13MAT308"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"reforço declarado","posicaoSalaProfAle":"2ª série (razões trigonométricas)","observacaoDecisao":"Manter módulo na 3ª série, sem mover link. Realidade de sala: razões trigonométricas ensinadas na 2ª série. Código EM13MAT308 confirmado; módulo na 3ª série é reforço declarado (ENEM/vestibular), com Guia OBJ-048 (1ª) e OBJ-056 (2ª)."},{"id":"matriz","ano":12,"nome":"Matrizes e determinantes","sub":"Soma, produto, transposta e o determinante como área do paralelogramo","bncc":[],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"estatdisp","ano":12,"nome":"Média, mediana e desvio padrão","sub":"Medidas de posição e de dispersão em um conjunto de dados","bncc":["EM13MAT316"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"polinomios","ano":12,"nome":"Polinômios e equações polinomiais","sub":"Valor numérico, teorema do resto, Briot-Ruffini e relações de Girard","bncc":[],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"probcond","ano":12,"nome":"Probabilidade condicional","sub":"Com e sem reposição, tabela de dupla entrada e eventos independentes","bncc":["EM13MAT311","EM13MAT312"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"probuniao","ano":12,"nome":"Probabilidade da união de eventos","sub":"Diagrama de Venn, interseção e a fórmula P(A ou B)","bncc":["EM13MAT311"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"trigrel","ano":12,"nome":"Radianos e relações fundamentais","sub":"Graus e radianos, arco de circunferência, sen² + cos² = 1 e tg = sen / cos","bncc":["EM13MAT306","EM13MAT308"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"vínculo parcial/indireto declarado","observacaoDecisao":"EM13MAT306 e EM13MAT308 relacionam-se indiretamente a radianos e relações fundamentais; não há habilidade própria nomeando o conteúdo. Vínculo parcial declarado, fora do Guia priorizado."},{"id":"regra3c","ano":12,"nome":"Regra de três simples e composta","sub":"Grandezas direta e inversamente proporcionais e velocidade","bncc":["EF09MA08","EM13MAT314"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"progressão declarada entre etapas (EF→EM)","observacaoDecisao":"EF09MA08 (proporcionalidade, 9º ano do EF) é base e EM13MAT314 sustenta o uso no Ensino Médio; progressão entre etapas declarada, sem mover o módulo."},{"id":"setorcirc","ano":12,"nome":"Setor circular: arco e área","sub":"Comprimento do arco, área do setor e radianos","bncc":["EM13MAT307"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"reforço/aprofundamento declarado","posicaoSalaProfAle":"9º ano","observacaoDecisao":"Manter módulo na 3ª série, sem mover link. Realidade de sala: setor circular ensinado no 9º ano. Código EM13MAT307 confirmado como vínculo de área de superfície; Guia OBJ-057 na 2ª série e módulo na 3ª são reforço/aprofundamento declarado."},{"id":"sislin","ano":12,"nome":"Sistemas lineares e escalonamento","sub":"Sistemas 3 por 3, escalonamento, determinante, regra de Cramer e classificação","bncc":["EM13MAT301"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"freqbox","ano":12,"nome":"Tabela de frequência e box plot","sub":"Frequência, média ponderada, mediana, quartis e o diagrama de caixa","bncc":["EM13MAT316","EM13MAT407"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16"},{"id":"trigret","ano":12,"nome":"Trigonometria no triângulo retângulo","sub":"Seno, cosseno e tangente: oposto, adjacente e hipotenusa","bncc":["EM13MAT308"],"status":"confirmado","revisadoPor":"Prof. Alê","revisadoEm":"2026-12-16","naturezaVinculo":"reforço declarado","posicaoSalaProfAle":"2ª série","observacaoDecisao":"Manter módulo na 3ª série, sem mover link. Realidade de sala: trigonometria no triângulo retângulo ensinada na 2ª série. Código EM13MAT308 confirmado; módulo na 3ª série é reforço declarado, com Guia OBJ-048 (1ª) e OBJ-056 (2ª)."}];
   const POR_ID = Object.create(null);
   MODULOS.forEach((m) => { POR_ID[m.id] = m; });
-  const strip = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const strip = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   /* ano 6 a 9 = Fundamental II; 10 a 12 = 1ª a 3ª série do Ensino Médio */
   function serieRotulo(ano) { return ano >= 10 ? (ano - 9) + 'ª série do Ensino Médio' : ano + 'º ano'; }
   function etapaDe(ano) { return ano >= 10 ? 'em' : 'ef_finais'; }
+  function porId(id) { return POR_ID[id] || null; }
   function link(id) { return POR_ID[id] ? BASE + '#' + id : ''; }
   function porEtapa(etapa) { return MODULOS.filter((m) => etapaDe(m.ano) === etapa); }
   function buscar(texto, filtro) {
@@ -1265,6 +1270,80 @@ function montarFlipbook(d, cfg, opts = {}) {
       .map((m) => { const alvo = strip(m.nome + ' ' + m.sub); return { m, pts: q.reduce((n, t) => n + (alvo.includes(t) ? 1 : 0), 0) }; })
       .filter((x) => !q.length || x.pts > 0).sort((a, b) => b.pts - a.pts).map((x) => x.m);
   }
+
+  /* Sugestão determinística e explicável de módulo para uma unidade.
+     Critério, nesta ordem: (1) interseção entre os códigos BNCC declarados da
+     unidade e os do módulo no contrato oficial; (2) termos em comum entre
+     tema/texto da unidade e nome/sub do módulo; desempates por proximidade de
+     ano, nome e id. Só módulos com vínculo confirmado (revisado pelo professor
+     no pai) são sugeridos. A sugestão NASCE 'sugerido': esta função é pura,
+     não grava nada e nunca aprova; quem aprova é o professor, no Editor.
+     unidade: { bnccCodigos: [], ano: 6, titulo, tema, texto, objetivos: [] } */
+  const RE_BNCC = /^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/;
+  const PARADAS = new Set(('a ao aos as com como da das de do dos e em entre essa esse esta este isso mais nao nas no nos o os ou para pela pelo pelas pelos por que se sem ser seu sua suas um uma uns umas sobre tambem quando onde cada parte todo').split(' '));
+  function radical(t) {
+    if (t.length > 5 && t.endsWith('oes')) return t.slice(0, -3) + 'ao';
+    if (t.length > 5 && t.endsWith('aes')) return t.slice(0, -3) + 'ao';
+    if (t.length > 4 && t.endsWith('ais')) return t.slice(0, -3) + 'al';
+    if (t.length > 4 && t.endsWith('eis')) return t.slice(0, -3) + 'el';
+    if (t.length > 3 && t.endsWith('s')) return t.slice(0, -1);
+    return t;
+  }
+  function termos(texto) {
+    const mapa = new Map();
+    String(texto || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).forEach((superficie) => {
+      const t = strip(superficie);
+      if (t.length < 4 || PARADAS.has(t) || /^\d+$/.test(t)) return;
+      const r = radical(t);
+      if (!mapa.has(r)) mapa.set(r, superficie);
+    });
+    return mapa;
+  }
+  function sugerirModulos(unidade, opt) {
+    const u = unidade || {};
+    const o = opt || {};
+    const limite = Number.isInteger(o.limite) && o.limite > 0 ? o.limite : 3;
+    const codigos = [...new Set([].concat(u.bnccCodigos || [], u.bncc || [])
+      .map((c) => String(c || '').trim().toUpperCase()).filter((c) => RE_BNCC.test(c)))];
+    const textoUnidade = [u.titulo, u.tema, u.topic, u.texto,
+      Array.isArray(u.objetivos) ? u.objetivos.join(' ') : u.objetivos].filter(Boolean).join(' ');
+    const termosUnidade = termos(textoUnidade);
+    const anoUnidade = Number.isInteger(u.ano) ? u.ano : 0;
+    const candidatos = [];
+    MODULOS.forEach((m) => {
+      if (m.status !== 'confirmado') return;
+      const bnccComuns = codigos.filter((c) => (m.bncc || []).includes(c));
+      const noNome = termos(m.nome);
+      const noSub = termos(m.sub);
+      const termosComuns = [];
+      let pontosTexto = 0;
+      noNome.forEach((superficie, r) => { if (termosUnidade.has(r)) { pontosTexto += 2; termosComuns.push(superficie); } });
+      noSub.forEach((superficie, r) => { if (termosUnidade.has(r) && !noNome.has(r)) { pontosTexto += 1; termosComuns.push(superficie); } });
+      if (!bnccComuns.length && pontosTexto < 2) return;
+      const criterio = bnccComuns.length && pontosTexto >= 2 ? 'bncc+texto' : bnccComuns.length ? 'bncc' : 'texto';
+      const partes = [];
+      if (bnccComuns.length) partes.push('BNCC em comum com a unidade: ' + bnccComuns.join(', ') + '.');
+      else if (!(m.bncc || []).length) partes.push('Sem habilidade BNCC direta declarada no catálogo; sugestão só por texto.');
+      else if (codigos.length) partes.push('Sem BNCC em comum com a unidade; sugestão só por texto.');
+      if (termosComuns.length) partes.push('Termos em comum com o tema/texto da unidade: ' + termosComuns.join(', ') + '.');
+      if (m.naturezaVinculo) partes.push('Natureza do vínculo declarada no catálogo: ' + m.naturezaVinculo + '.');
+      if (m.revisadoPor) partes.push('Vínculo BNCC confirmado por ' + m.revisadoPor + (m.revisadoEm ? ' em ' + m.revisadoEm : '') + '.');
+      candidatos.push({
+        moduloId: m.id, nome: m.nome, ano: m.ano, status: 'sugerido', criterio,
+        bnccComuns, termosComuns, pontosTexto,
+        naturezaVinculo: m.naturezaVinculo || '', revisadoPor: m.revisadoPor || '', revisadoEm: m.revisadoEm || '',
+        explicacao: partes.join(' '),
+        _distAno: anoUnidade ? Math.abs(m.ano - anoUnidade) : 0,
+      });
+    });
+    candidatos.sort((a, b) => b.bnccComuns.length - a.bnccComuns.length
+      || b.pontosTexto - a.pontosTexto
+      || a._distAno - b._distAno
+      || a.nome.localeCompare(b.nome, 'pt-BR')
+      || (a.moduloId < b.moduloId ? -1 : 1));
+    return candidatos.slice(0, limite).map((c) => { const copia = Object.assign({}, c); delete copia._distAno; return copia; });
+  }
+
   /* Texto de um bloco "Para fixar no MathLab" (Markdown simples, serve para tela, livro e PDF). */
   function textoFixacao(ids, opt) {
     const o = opt || {};
@@ -1285,7 +1364,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   function listaParaPedido(etapa) {
     return porEtapa(etapa).map((m) => '- ' + m.id + ': ' + m.nome + ' (' + serieRotulo(m.ano) + ')').join('\n');
   }
-  return { BASE, META_ACERTOS, evidenciaFixacao, MODULOS, serieRotulo, etapaDe, link, porEtapa, buscar, textoFixacao, citados, listaParaPedido };
+  return { BASE, CONTRATO, META_ACERTOS, evidenciaFixacao, MODULOS, serieRotulo, etapaDe, porId, link, porEtapa, buscar, sugerirModulos, textoFixacao, citados, listaParaPedido };
 });
 
 </script>
@@ -4626,6 +4705,34 @@ function montarFlipbook(d, cfg, opts = {}) {
     };
   }
 
+  /* Vínculo com módulo MathLab: whitelist explícita (bloco e questão).
+     A evidência da sugestão só sobrevive com status 'aprovado' — sugestão
+     ainda não aprovada pelo professor não é gravada no material, não gera
+     link/QR para o aluno e não atravessa importação/exportação. */
+  function normalizeMathlab(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {
+      moduloId: String(v.moduloId || ''),
+      grupoIds: Array.isArray(v.grupoIds) ? [...new Set(v.grupoIds.map(String).filter(Boolean))] : [],
+      evidenciaEsperada: String(v.evidenciaEsperada || ''),
+    };
+    const s = v.sugestao;
+    if (s && typeof s === 'object' && !Array.isArray(s) && s.status === 'aprovado'
+      && ['bncc', 'texto', 'bncc+texto', 'manual'].includes(s.criterio)) {
+      out.sugestao = {
+        status: 'aprovado',
+        criterio: s.criterio,
+        bnccComuns: [...new Set((Array.isArray(s.bnccComuns) ? s.bnccComuns : []).map((c) => String(c).trim().toUpperCase())
+          .filter((c) => /^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(c)))],
+        termosComuns: (Array.isArray(s.termosComuns) ? s.termosComuns : []).map((t) => String(t).trim()).filter(Boolean).slice(0, 12),
+        explicacao: String(s.explicacao || '').trim().slice(0, 600),
+        aprovadoPor: String(s.aprovadoPor || '').trim().slice(0, 120),
+        aprovadoEm: /^\d{4}-\d{2}-\d{2}$/.test(String(s.aprovadoEm || '')) ? String(s.aprovadoEm) : '',
+      };
+    }
+    return out;
+  }
+
   /* Bloco ecossistema (contrato 2.4): whitelist explícita. Mediação pedagógica
      (erroComum, perguntaDisparadora, suporteDUA) mora no Aulas Visuais; o
      catálogo IsoLab exporta só o que é da cena. Campo não previsto é
@@ -4697,11 +4804,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
       if ([1, 2, 3].includes(b.nivel)) blkObj.nivel = b.nivel;
       if (b.criterioNivel) blkObj.criterioNivel = String(b.criterioNivel);
-      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = {
-        moduloId: String(b.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(b.mathlab.grupoIds) ? [...new Set(b.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(b.mathlab.evidenciaEsperada || ''),
-      };
+      if (b.mathlab && typeof b.mathlab === 'object') blkObj.mathlab = normalizeMathlab(b.mathlab);
       if (b.dua && typeof b.dua === 'object') {
         const d = b.dua;
         blkObj.dua = {
@@ -4738,11 +4841,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       resolucao: String(q.resolucao || ''),
       verificacao: q.verificacao && typeof q.verificacao === 'object' && ['codigo', 'conceitual', 'humano'].includes(q.verificacao.modo)
         ? { modo: q.verificacao.modo, calculoId: String(q.verificacao.calculoId || ''), revisadoPor: String(q.verificacao.revisadoPor || ''), hash: String(q.verificacao.hash || '') } : undefined,
-      mathlab: q.mathlab && typeof q.mathlab === 'object' ? {
-        moduloId: String(q.mathlab.moduloId || ''),
-        grupoIds: Array.isArray(q.mathlab.grupoIds) ? [...new Set(q.mathlab.grupoIds.map(String).filter(Boolean))] : [],
-        evidenciaEsperada: String(q.mathlab.evidenciaEsperada || ''),
-      } : undefined,
+      mathlab: normalizeMathlab(q.mathlab),
     }));
     (Array.isArray(o.references) ? o.references : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
@@ -5818,10 +5917,21 @@ function montarFlipbook(d, cfg, opts = {}) {
 
   /* Troca o módulo de um bloco existente sem apagar/refazer: moduloId e
      evidenciaEsperada (fonte única do catálogo) e o link citado no texto. */
-  function trocarModuloBloco(b, novoId) {
+  function trocarModuloBloco(b, novoId, opt) {
     if (!CATALOGO || !b || !CATALOGO.link(novoId)) return false;
+    const o = opt || {};
     const antigo = b.mathlab && b.mathlab.moduloId;
-    b.mathlab = Object.assign({}, b.mathlab || {}, { moduloId: novoId, grupoIds: (b.mathlab && b.mathlab.grupoIds) || [], evidenciaEsperada: CATALOGO.evidenciaFixacao() });
+    /* Troca manual substitui a evidência da sugestão anterior: evidência
+       velha apontando para outro módulo seria registro falso. */
+    b.mathlab = Object.assign({}, b.mathlab || {}, {
+      moduloId: novoId, grupoIds: (b.mathlab && b.mathlab.grupoIds) || [],
+      evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+      sugestao: {
+        status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [],
+        explicacao: 'Módulo escolhido/trocado manualmente pelo professor no Editor.',
+        aprovadoPor: String(o.aprovadoPor || ''), aprovadoEm: String(o.aprovadoEm || ''),
+      },
+    });
     if (antigo && antigo !== novoId && typeof b.content === 'string') {
       b.content = b.content.split(CATALOGO.link(antigo)).join(CATALOGO.link(novoId));
       const mAnt = CATALOGO.MODULOS.find((m) => m.id === antigo), mNovo = CATALOGO.MODULOS.find((m) => m.id === novoId);
@@ -5834,6 +5944,76 @@ function montarFlipbook(d, cfg, opts = {}) {
       }
     }
     return true;
+  }
+
+  /* BNCC declarada da unidade (material): curriculum.bnccCodigos, objetivos
+     do Currículo Priorizado resolvidos na base local e códigos escritos pelo
+     professor em tema/objetivos. Nada é inferido do conteúdo dos blocos. */
+  function bnccDaUnidade(material, objetivosCurriculo) {
+    const m = material || {};
+    const codigos = [];
+    const add = (c) => {
+      const cod = String(c || '').trim().toUpperCase();
+      if (/^(EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})$/.test(cod) && !codigos.includes(cod)) codigos.push(cod);
+    };
+    ((m.curriculum && m.curriculum.bnccCodigos) || []).forEach(add);
+    const objetivoIds = [...new Set([].concat(
+      (m.curriculum && m.curriculum.objetivoIds) || [],
+      (m.meta && m.meta.curriculoIds) || []).map(String).filter(Boolean))];
+    const porObjetivo = new Map((Array.isArray(objetivosCurriculo) ? objetivosCurriculo : []).map((o) => [o.id, o]));
+    objetivoIds.forEach((id) => { const o = porObjetivo.get(id); if (o) (o.bnccCodigos || []).forEach(add); });
+    const textoDeclarado = [m.topic, m.title].concat(Array.isArray(m.objectives) ? m.objectives : []).join(' ');
+    (textoDeclarado.match(/\b(?:EF\d{2}[A-Z]{2}\d{2}[A-Z]?|EM13[A-Z]{3}\d{3})\b/g) || []).forEach(add);
+    let ano = 0;
+    if (m.curriculum && Number.isInteger(m.curriculum.ano)) ano = m.curriculum.ano;
+    else if (m.curriculum && Number.isInteger(m.curriculum.serie)) ano = 9 + m.curriculum.serie;
+    else ano = anoDoNivel(m.level);
+    return { bnccCodigos: codigos, objetivoIds, ano };
+  }
+
+  /* Sugestões para o Editor: determinísticas, explicáveis e só sugeridas.
+     Módulo já presente no material não é sugerido de novo. Material que não
+     é de Matemática não recebe sugestão de módulo de prática. */
+  function sugerirModulosParaMaterial(material, objetivosCurriculo, opt) {
+    if (!CATALOGO || !material || !/matem/.test(strip(material.discipline))) return [];
+    const unidade = bnccDaUnidade(material, objetivosCurriculo);
+    const jaNoMaterial = new Set();
+    (material.blocks || []).forEach((b) => modulosDoBloco(b).forEach((mod) => jaNoMaterial.add(mod.id)));
+    return CATALOGO.sugerirModulos({
+      bnccCodigos: unidade.bnccCodigos, ano: unidade.ano,
+      titulo: material.title, tema: material.topic, objetivos: material.objectives,
+    }, opt).filter((s) => !jaNoMaterial.has(s.moduloId));
+  }
+
+  /* Aprovação docente da sugestão: ÚNICO caminho que grava moduloId a partir
+     de uma sugestão. Acrescenta um bloco novo (edições existentes intactas)
+     com moduloId + evidenciaEsperada + evidência da sugestão aprovada.
+     Devolve o bloco criado, ou null se a sugestão não é aprovável. */
+  function aprovarSugestaoModulo(material, sugestao, opt) {
+    if (!CATALOGO || !material || !Array.isArray(material.blocks) || !sugestao) return null;
+    const moduloId = String(sugestao.moduloId || '');
+    if (sugestao.status !== 'sugerido' || !CATALOGO.link(moduloId)) return null;
+    if ((material.blocks || []).some((b) => b.mathlab && b.mathlab.moduloId === moduloId)) return null;
+    const o = opt || {};
+    const bloco = {
+      id: uid('b'), type: 'atividade', title: 'Para fixar no MathLab',
+      content: CATALOGO.textoFixacao([moduloId]), svg: '',
+      mathlab: {
+        moduloId, grupoIds: [], evidenciaEsperada: CATALOGO.evidenciaFixacao(),
+        sugestao: {
+          status: 'aprovado',
+          criterio: ['bncc', 'texto', 'bncc+texto'].includes(sugestao.criterio) ? sugestao.criterio : 'texto',
+          bnccComuns: Array.isArray(sugestao.bnccComuns) ? sugestao.bnccComuns.slice() : [],
+          termosComuns: Array.isArray(sugestao.termosComuns) ? sugestao.termosComuns.slice() : [],
+          explicacao: String(sugestao.explicacao || ''),
+          aprovadoPor: String(o.aprovadoPor || ''),
+          aprovadoEm: String(o.aprovadoEm || new Date().toISOString().slice(0, 10)),
+        },
+      },
+      illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' },
+    };
+    material.blocks.push(bloco);
+    return bloco;
   }
 
   function blockWeight(b, conteudo) {
@@ -6692,7 +6872,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo };
 });
 
 </script>
@@ -15328,14 +15508,27 @@ ${escopoNota}
     if (f.indexOf('lib:') === 0) { const it = matsDaBiblioteca().find((x) => x.key === f.slice(4)); return it ? { ok: true, material: it.data, warnings: [] } : { ok: false, error: 'Material da biblioteca não encontrado.' }; }
     return C.fromMarkdown(S.apres.md, {});
   }
+  function sugestoesModulo(d) {
+    const curr = window.MathLabCurriculumData && window.MathLabCurriculumData.curriculum;
+    return C.sugerirModulosParaMaterial(d, curr ? curr.objetivos : []);
+  }
   function fixacaoHtml(d) {
     const K = C.CATALOGO_MATHLAB;
     if (!K) return '';
     const etapa = C.calibrateStage(d.level).id;
     const ano = C.anoDoNivel(d.level);
     const mods = K.porEtapa(etapa).filter((m) => !ano || m.ano === ano);
-    if (!mods.length) return '';
-    return '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
+    const sugestoes = sugestoesModulo(d);
+    const sugHtml = sugestoes.length
+      ? '<div id="sugestoes-modulo" style="margin-top:.8rem"><h4 style="margin:0 0 .3rem">Sugestões de módulo para esta unidade</h4>' +
+        '<p class="muted" style="margin:0 0 .5rem">Sugestão automática determinística (primeiro a BNCC declarada da unidade, depois o texto). Nada é adicionado sem o seu clique: código BNCC em comum é correspondência documental, não validação pedagógica automática.</p>' +
+        sugestoes.map((s) => '<div class="find info" style="margin:0 0 .5rem"><b>' + esc(s.nome) + '</b> (' + esc(K.serieRotulo(s.ano)) + ') ' +
+          '<span class="pill warn">sugerido</span> <span class="pill">' + esc(s.criterio === 'bncc+texto' ? 'BNCC + texto' : s.criterio === 'bncc' ? 'BNCC' : 'texto') + '</span>' +
+          '<p style="margin:.35rem 0">' + esc(s.explicacao) + '</p>' +
+          '<button class="b sm" type="button" data-a="aprovarmodulo" data-id="' + esc(s.moduloId) + '">Aprovar e adicionar bloco</button></div>').join('') + '</div>'
+      : '';
+    if (!mods.length) return sugHtml;
+    return sugHtml + '<div class="btns" style="margin-top:.6rem"><label for="fixmod" class="sr-only">Módulo do MathLab</label><select id="fixmod" aria-label="Módulo do MathLab para fixação" style="width:auto;max-width:100%">' +
       mods.map((m) => '<option value="' + esc(m.id) + '">' + esc(m.nome + ' (' + K.serieRotulo(m.ano) + ')') + '</option>').join('') +
       '</select><button class="b ghost" data-a="addfixacao">+ Para fixar no MathLab</button></div><p class="muted">Cria um bloco de atividade com o módulo, o link direto e a meta de acertos.</p>';
   }
@@ -15882,7 +16075,7 @@ ${escopoNota}
         : '<p class="muted">A revisão docente ficará disponível quando este bloco tiver uma figura automática, SVG autoral ou imagem anexada.</p>';
       return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
-      ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p></div>' : '') +
+      ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p>' + (b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado' ? '<p class="muted">Vínculo aprovado pelo professor (' + esc(b.mathlab.sugestao.criterio) + (b.mathlab.sugestao.aprovadoEm ? ', ' + esc(b.mathlab.sugestao.aprovadoEm) : '') + '): ' + esc(b.mathlab.sugestao.explicacao) + '</p>' : '') + '</div>' : '') +
       area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) +
       '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
@@ -17009,12 +17202,20 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     addfixacao: () => {
       const K = C.CATALOGO_MATHLAB; const el = $('#fixmod'); if (!K || !el) return;
       const txt = K.textoFixacao([el.value]); if (!txt) return;
-      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: K.evidenciaFixacao() }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+      S.draft.blocks.push({ id: C.uid('b'), type: 'atividade', title: 'Para fixar no MathLab', content: txt, svg: '', mathlab: { moduloId: el.value, grupoIds: [], evidenciaEsperada: K.evidenciaFixacao(), sugestao: { status: 'aprovado', criterio: 'manual', bnccComuns: [], termosComuns: [], explicacao: 'Módulo escolhido manualmente pelo professor no Editor.', aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) } }, illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render();
+    },
+    aprovarmodulo: (el) => {
+      /* Recomputa a sugestão a partir da unidade e do catálogo atuais:
+         o clique aprova, mas a evidência gravada não vem do DOM. */
+      const sugestao = sugestoesModulo(S.draft).find((s) => s.moduloId === el.dataset.id);
+      const bloco = sugestao && C.aprovarSugestaoModulo(S.draft, sugestao, { aprovadoPor: S.draft.author || '' });
+      if (!bloco) { toast('Sugestão não está mais disponível para esta unidade.', true); render(); return; }
+      S.dirty = true; toast('Módulo aprovado e bloco adicionado. Suas edições foram preservadas.'); render();
     },
     trocarmodulo: (el) => {
       const b = S.draft.blocks[+el.dataset.i]; if (!b) return;
-      if (!el.value) { if (b.mathlab) { b.mathlab.moduloId = ''; } S.dirty = true; render(); return; }
-      if (C.trocarModuloBloco(b, el.value)) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
+      if (!el.value) { if (b.mathlab) { b.mathlab.moduloId = ''; delete b.mathlab.sugestao; } S.dirty = true; render(); return; }
+      if (C.trocarModuloBloco(b, el.value, { aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) })) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addvis: () => {
