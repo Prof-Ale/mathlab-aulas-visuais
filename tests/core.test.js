@@ -51,6 +51,34 @@ test('SVG perigoso é sanitizado e reprovado na auditoria', () => {
   assert.ok(C.audit(m).hard.some((h) => /SVG/.test(h.msg)));
 });
 
+test('sanitizador de SVG por lista de permissão barra os contornos do filtro antigo', () => {
+  const perigosos = {
+    aninhado: '<svg xmlns="http://www.w3.org/2000/svg"><scr<script></script>ipt>alert(1)</scr<script></script>ipt></svg>',
+    barraNoSvg: '<svg xmlns="http://www.w3.org/2000/svg"/onload="alert(1)"><rect/></svg>',
+    barraNoRect: '<svg xmlns="http://www.w3.org/2000/svg"><rect/onclick="alert(1)" width="5"/></svg>',
+    hrefComTab: '<svg xmlns="http://www.w3.org/2000/svg"><a href="java&#x09;script:alert(1)"><text>x</text></a></svg>',
+    hrefEntidade: '<svg xmlns="http://www.w3.org/2000/svg"><a href="&#106;avascript:alert(1)"><text>x</text></a></svg>',
+    useExterno: '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://evil.example/x.svg#a"/></svg>',
+    importCss: '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://evil.example/a.css);</style><rect/></svg>',
+    estiloComUrl: '<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:url(https://evil.example/a.svg)"/></svg>',
+    animacaoDeHref: '<svg xmlns="http://www.w3.org/2000/svg"><a href="#"><animate attributeName="href" values="javascript:alert(1)"/><text>x</text></a></svg>',
+    maiusculas: '<svg xmlns="http://www.w3.org/2000/svg"><rect OnClick = "alert(1)"/><SCRIPT>alert(1)</SCRIPT></svg>',
+  };
+  for (const [nome, svg] of Object.entries(perigosos)) {
+    const limpo = C.sanitizeSvg(svg);
+    assert.ok(!/<script|<use|<animate|<style[^>]*>[^<]*@import|[\s/"']on\w+\s*=|javascript:|java&#|evil\.example/i.test(limpo), nome + ' sobreviveu: ' + limpo);
+    const m = C.demo(); m.blocks.push({ type: 'visual', title: 'ruim', content: 'texto', svg });
+    assert.ok(C.audit(m).hard.some((h) => /SVG/.test(h.msg)), nome + ' deveria reprovar na auditoria');
+  }
+});
+
+test('sanitizador de SVG preserva figura legítima sem alterar', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" role="img" aria-labelledby="t1"><title id="t1">Reta</title><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs><line x1="0" y1="0" x2="100" y2="50" stroke="#14264f" stroke-width="2"/><circle cx="10" cy="10" r="5" fill="url(#g)"/><text x="5" y="45" font-size="8" text-anchor="start">A</text><path d="M0 0 L10 10" fill="none"/><polygon points="0,0 5,5 0,5"/></svg>';
+  assert.strictEqual(C.sanitizeSvg(ok), ok);
+  const m = C.demo(); m.blocks.push({ type: 'visual', title: 'boa', content: 'texto', svg: ok });
+  assert.ok(!C.audit(m).hard.some((h) => /SVG/.test(h.msg)));
+});
+
 test('markdown escapa HTML e preserva fórmulas', () => {
   const h = C.renderMarkdown('<img src=x onerror=alert(1)> **ok** e $a*b*c$\n\n1. um\n2. dois');
   assert.ok(!/<img/.test(h));

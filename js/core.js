@@ -338,17 +338,72 @@
   }
 
   /* ---------- SVG seguro ---------- */
-  const DANGEROUS = /<script|<foreignObject|<iframe|<image\b|\son\w+\s*=|javascript:/i;
+  const DANGEROUS = /<script|<foreignObject|<iframe|<image\b|<animate|<set\b|<use\b|[\s/"']on\w+\s*=|javascript:|java\s*script|@import|<scr<|&#/i;
+  /* Lista de permissão: o SVG é reconstruído tag por tag. Só entram elementos
+     gráficos conhecidos e atributos sem evento; href só aponta para #id interno.
+     Substitui o filtro por expressões regulares, que deixava passar
+     <scr<script>ipt>, <svg/onload=...> e <rect/onclick=...>. */
+  const SVG_TAGS = new Set(['svg', 'g', 'defs', 'title', 'desc', 'text', 'tspan', 'line', 'circle', 'ellipse', 'rect', 'path', 'polygon', 'polyline', 'lineargradient', 'radialgradient', 'stop', 'clippath', 'marker', 'symbol', 'style', 'mask', 'pattern', 'filter', 'fegaussianblur', 'feoffset', 'fecolormatrix', 'feblend', 'fecomposite', 'feflood', 'femerge', 'femergenode', 'fedropshadow']);
+  const SVG_DESCARTA_COM_CONTEUDO = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'image', 'audio', 'video', 'canvas', 'animate', 'animatetransform', 'animatemotion', 'set', 'use', 'switch']);
+  function svgAtributoSeguro(nome, valor) {
+    if (!/^[A-Za-z_][\w:.-]*$/.test(nome) || /^on/i.test(nome)) return false;
+    const n = nome.toLowerCase();
+    if (n === 'srcdoc' || n === 'formaction' || n === 'src') return false;
+    const v = String(valor == null ? '' : valor);
+    if (n === 'href' || n === 'xlink:href') return /^\s*#[\w.:-]*\s*$/.test(v);
+    if (/javascript:|data:\s*text|expression\s*\(|@import|behavior\s*:/i.test(v.replace(/[\s\u0000-\u001f]/g, ''))) return false;
+    if (/url\s*\(\s*(?!["']?#)/i.test(v)) return false;
+    return true;
+  }
   function sanitizeSvg(s) {
     s = String(s || '');
-    if (!/<svg[\s>]/i.test(s)) return '';
-    return s
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
-      .replace(/<image\b[^>]*>(\s*<\/image>)?/gi, '')
-      .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/(xlink:href|href)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '');
+    if (!/<svg[\s>/]/i.test(s)) return '';
+    const re = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<![^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+|</g;
+    let out = '', m, skip = null, skipDepth = 0, emStyle = null;
+    while ((m = re.exec(s))) {
+      const tok = m[0];
+      if (m[2] === undefined) {
+        if (tok[0] !== '<' || tok === '<') {
+          if (skip) continue;
+          if (emStyle !== null) { emStyle += tok === '<' ? '&lt;' : tok; continue; }
+          out += tok === '<' ? '&lt;' : tok.replace(/>/g, '&gt;');
+        }
+        continue;
+      }
+      const fecha = m[1] === '/', nome = m[2], baixa = nome.toLowerCase();
+      if (skip) {
+        if (baixa === skip) { if (fecha) { skipDepth--; if (skipDepth <= 0) skip = null; } else if (!/\/\s*$/.test(m[3])) skipDepth++; }
+        continue;
+      }
+      if (emStyle !== null) {
+        if (baixa === 'style' && fecha) {
+          const css = emStyle; emStyle = null;
+          if (!/@import|url\s*\(|expression\s*\(|javascript:|behavior\s*:/i.test(css)) out += '<style>' + css.replace(/</g, '&lt;') + '</style>';
+        } else emStyle += tok;
+        continue;
+      }
+      if (SVG_DESCARTA_COM_CONTEUDO.has(baixa)) {
+        if (!fecha && !/\/\s*$/.test(m[3])) { skip = baixa; skipDepth = 1; }
+        continue;
+      }
+      if (!SVG_TAGS.has(baixa)) continue;
+      if (baixa === 'style') { if (!fecha) emStyle = ''; continue; }
+      if (fecha) { out += '</' + nome + '>'; continue; }
+      const autoFecha = /\/\s*$/.test(m[3]);
+      const attrs = []; const ar = /([^\s"'<>\/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g; let am;
+      while ((am = ar.exec(m[3]))) {
+        let v = am[2] === undefined ? '' : am[2];
+        if (/^["']/.test(v)) v = v.slice(1, -1);
+        if (svgAtributoSeguro(am[1], v)) attrs.push(am[1] + '="' + v.replace(/"/g, '&quot;') + '"');
+      }
+      out += '<' + nome + (attrs.length ? ' ' + attrs.join(' ') : '') + (autoFecha ? '/' : '') + '>';
+    }
+    return /<svg[\s>/]/i.test(out) ? out : '';
+  }
+  /* A auditoria também reprova SVG que a lista de permissão precisou alterar. */
+  function svgFoiAlterado(s) {
+    const t = (x) => (String(x).match(/<[a-zA-Z]/g) || []).length + (String(x).match(/\s[A-Za-z_][\w:.-]*\s*=/g) || []).length;
+    return t(s) !== t(sanitizeSvg(s));
   }
 
   /* ---------- KaTeX offline (100% local: navegador + Node) ---------- */
@@ -1684,7 +1739,7 @@
     const svgs = blocks.filter((b) => b.svg);
     if (!svgs.length && !m.poster) add(c7, 'warn', 'Nenhum recurso visual (figura SVG ou apostila visual).', 1);
     svgs.forEach((b) => {
-      if (DANGEROUS.test(b.svg)) add(c7, 'hard', 'SVG de "' + b.title + '" contém código não permitido (script/evento/imagem externa).');
+      if (DANGEROUS.test(b.svg) || svgFoiAlterado(b.svg)) add(c7, 'hard', 'SVG de "' + b.title + '" contém código não permitido (script/evento/imagem externa).');
       if (!/<title[\s>]/i.test(b.svg)) add(c7, 'warn', 'SVG de "' + b.title + '" sem <title>.', 2);
     });
     if (m.poster) {
