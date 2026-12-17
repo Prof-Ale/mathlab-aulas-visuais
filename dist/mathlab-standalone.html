@@ -7048,7 +7048,11 @@ function montarFlipbook(d, cfg, opts = {}) {
     return out;
   }
 
+  /* XML 1.0 não aceita U+0000 a U+0008, U+000B, U+000C e U+000E a U+001F (nem
+     U+FFFE e U+FFFF). Texto copiado de PDF traz esses caracteres, e o
+     PowerPoint então pede para "reparar" o arquivo. */
   const xesc = (s) => String(s == null ? '' : s)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 

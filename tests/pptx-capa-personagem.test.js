@@ -64,3 +64,17 @@ test('Prompt da capa editorial e pedido de conteúdo (APB v2.0.0) são substanti
   const req = C.buildRequestText({ discipline: 'Matemática', level: '7º ano', topic: 'Números Inteiros' });
   assert.ok(req.includes('Arquitetura Pedagógica Brasileira (v2.0.0)') && req.includes('Padrão obrigatório de qualidade do conteúdo:'), 'pedido de conteúdo cobra profundidade e APB v2.0.0');
 });
+
+test('PPTX: texto com caracteres de controle e marcação hostil gera XML válido e sem injeção', () => {
+  const m = C.demo();
+  const ruim = 'Título \u0001\u0008\u000b\u000c & <b>"x"</b> ]]> </a:t></a:p><p:evil/> fim';
+  m.title = ruim;
+  m.blocks.forEach((b) => { b.title = ruim; b.content = ruim + '\n\n- ' + ruim; });
+  const txt = Buffer.from(Pptx.buildPptxBytes(m, {})).toString('utf8');
+  const slides = txt.match(/<p:sld [\s\S]*?<\/p:sld>/g) || [];
+  assert.ok(slides.length > 3, 'slides encontrados no pacote');
+  for (const s of slides) {
+    assert.ok(!/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(s), 'sem caractere de controle inválido em XML 1.0');
+    assert.ok(!s.includes('<p:evil'), 'texto do professor não vira elemento XML');
+  }
+});
