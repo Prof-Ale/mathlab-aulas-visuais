@@ -186,7 +186,7 @@
       return { ok: true };
     } catch (e) {
       const m = $('#dirtymark');
-      if (m) { m.className = 'pill bad'; m.innerHTML = '⚠️ falha ao salvar automaticamente — <button class="b danger sm" type="button" data-a="backup">Baixar backup</button>'; }
+      if (m) { m.className = 'pill bad'; m.innerHTML = '⚠️ falha ao salvar automaticamente, <button class="b danger sm" type="button" data-a="backup">Baixar backup</button>'; }
       toast('Não foi possível salvar o rascunho automaticamente (espaço cheio ou bloqueado). Baixe um backup na Biblioteca.', true);
       return { ok: false, error: e && e.message ? e.message : 'erro' };
     }
@@ -306,17 +306,17 @@
   const GROUPS = {
     criar: {
       label: 'Criar',
-      desc: '<strong>Criar</strong> — monte o pedido, gere com a IA externa e importe o JSON. As abas de Revisar abrem quando houver um material.',
+      desc: '<strong>Criar</strong>: monte o pedido, gere com a IA externa e importe o JSON. As abas de Revisar abrem quando houver um material.',
       tabs: [['criar', '✨ Criar'], ['motion', '🎞️ Motion Lab'], ['isolab', 'IsoLab (60 cenas)'], ['plano', '🧭 Plano por unidades'], ['curriculo', '🗂 Currículo 2027'], ['bimestre', '📅 Planejar bimestre']]
     },
     revisar: {
       label: 'Revisar',
-      desc: '<strong>Revisar</strong> — ferramentas sobre o material aberto (edição, capa, apostila A4, auditoria e exportação).',
+      desc: '<strong>Revisar</strong>: ferramentas sobre o material aberto (edição, capa, apostila A4, auditoria e exportação).',
       tabs: [['editor', '✏️ Editor'], ['poster', '🖼️ Capa (pôster)'], ['apostila', '📘 Apostila completa'], ['auditoria', '🔍 Auditoria'], ['exportar', '📤 Exportar']]
     },
     organizar: {
       label: 'Organizar',
-      desc: '<strong>Organizar</strong> — sua biblioteca, biblioteca MRD global, livros, o Escritor de Livros, slides e vídeo curto, e diário docente.',
+      desc: '<strong>Organizar</strong>: sua biblioteca, biblioteca MRD global, livros, o Escritor de Livros, slides e vídeo curto, e diário docente.',
       tabs: [['biblioteca', '📚 Biblioteca'], ['mrd', 'Biblioteca MRD'], ['livro', '📖 Livro'], ['escritor', '✍️ Escritor de Livros'], ['apresentacao', '🎞️ Slides e vídeo'], ['diario', '📒 Diário & Portfólio <span class="beta-tag">Beta</span>']]
     }
   };
@@ -325,7 +325,7 @@
     editor: ['O Editor', 'organiza o material em blocos editáveis, histórico de versões e validação humana do professor.'],
     poster: ['A Capa (pôster)', 'monta a capa visual da apostila com caixas numeradas, destaque e prompt de imagem.'],
     apostila: ['A Apostila completa', 'junta capa e miolo paginado em A4 com sumário, blocos didáticos e referências.'],
-    auditoria: ['A Auditoria', 'confere o material em 10 categorias e aponta o que verificar — sem nunca aprovar por você.'],
+    auditoria: ['A Auditoria', 'confere o material em 10 categorias e aponta o que verificar; sem nunca aprovar por você.'],
     exportar: ['Exportar', 'gera apostila para imprimir, slides para projetar e arquivo do material para continuar editando, direto no navegador.']
   };
   function groupOf(tab) {
@@ -455,7 +455,7 @@
       }).join('');
     }
     const gdEl = $('#groupDesc');
-    if (gdEl) gdEl.innerHTML = S.tab === 'ajuda' ? '<strong>Ajuda</strong> — como configurar sua IA externa, gerar PDF e entender as opções do MathLab.' : GROUPS[activeGroup].desc;
+    if (gdEl) gdEl.innerHTML = S.tab === 'ajuda' ? '<strong>Ajuda</strong>: como configurar sua IA externa, gerar PDF e entender as opções do MathLab.' : GROUPS[activeGroup].desc;
 
     $('#tabs').innerHTML = GROUPS[activeGroup].tabs.map((t) => {
       const locked = NEED.includes(t[0]) && !S.draft;
@@ -978,7 +978,7 @@
         mapa.porObjetivo.map((r) => '<tr><td><code>' + esc(r.objetivoId) + '</code> ' + esc(r.descricao) + '</td><td>' + (r.ocorrencias.length ? r.ocorrencias.map((c) => '<span class="pill">' + esc(rotTipo[c.tipoCorrespondencia] || c.tipoCorrespondencia) + '</span> ' + esc(c.fonte) + ': ' + esc(c.linha)).join('<br>') : '<span class="pill warn">sem evidência</span>') + '</td></tr>').join('') +
         '</tbody></table>' +
         '<p class="muted" style="margin-top:8px"><b>Separação documental:</b> Guia (' + (sep.guiaCurriculoPriorizado ? sep.guiaCurriculoPriorizado.length : 0) + ' objetivos) · BNCC (' + (sep.habilidadesBncc ? sep.habilidadesBncc.length : 0) + ' habilidades) · Conteúdo das fontes (' + (sep.conteudoApostila ? sep.conteudoApostila.length : 0) + ' itens) · Complementações propostas (' + (sep.complementacoesPropostas ? sep.complementacoesPropostas.length : 0) + ') · Divergências documentais (' + (sep.divergenciasDocumentais ? sep.divergenciasDocumentais.length : 0) + ').</p>' +
-        (mapa.foraDoGuia.length ? '<p class="muted">Divergências — tópicos nas fontes sem correspondência neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
+        (mapa.foraDoGuia.length ? '<p class="muted">Divergências: tópicos nas fontes sem correspondência neste bimestre (' + mapa.foraDoGuia.length + '): ' + mapa.foraDoGuia.slice(0, 12).map((c) => esc(c.linha)).join('; ') + (mapa.foraDoGuia.length > 12 ? '…' : '') + '</p>' : '') + '</div>';
     }
     if (x.cruzamentoMrd && x.objetivos.length) {
       const cr = x.cruzamentoMrd;
@@ -1095,7 +1095,7 @@
       const dimStatus = new Map((current.dimensoes || []).map((d) => [d.dimensaoId, d.estado]));
       const bncc = (o.bnccCodigos || []).map((code) => {
         const h = skill.get(code);
-        return '<li><code>' + esc(code) + '</code>' + (h ? ' — ' + esc(h.descricao) + ' <span class="muted">(PDF BNCC, p. ' + esc(h.paginaPdf) + ')</span>' : ' — descritor não encontrado na base local.') + '</li>';
+        return '<li><code>' + esc(code) + '</code>' + (h ? ': ' + esc(h.descricao) + ' <span class="muted">(PDF BNCC, p. ' + esc(h.paginaPdf) + ')</span>' : ': descritor não encontrado na base local.') + '</li>';
       }).join('');
       const dims = (o.dimensoes || []).map((d) => '<li><b>' + esc(d.id) + '</b> ' + esc(d.descricao) + '<span class="muted"> · desdobramento observável autoral · ' + esc(dimStatus.get(d.id) === 'coberto' ? 'evidência completa' : dimStatus.get(d.id) === 'parcial' ? 'evidência parcial' : 'sem evidência vinculada') + '</span></li>').join('');
       const groups = evidence.referenciasDeGrupoLegadas.length ? evidence.referenciasDeGrupoLegadas.join(', ') : 'A auditoria não encontrou localizador G/Q exportável.';
@@ -1446,7 +1446,7 @@
       '<div class="ext-links"><a class="b ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT ↗</a><a class="b ghost sm" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><a class="b ghost sm" href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Abrir Claude ↗</a><button class="b sm" type="button" data-a="gotostep3">Já copiei o JSON, entregar resposta ↓</button></div></div>';
     const busyHtml = S.aiBusy ? '<div class="ai-busy" role="status" aria-live="polite">⏳ Validando JSON, estrutura pedagógica e metadados…</div>' : '';
     const errHtml = S.importError
-      ? '<div id="importFeedback" class="import-error" role="alert"><b>Material com pendências — não foi possível importar</b><p>' + esc(S.importError) + '</p><p class="muted">Seu conteúdo, os objetivos curriculares e as configurações acima foram preservados. Corrija ou peça à IA externa para reenviar o JSON completo.</p><div class="btns"><button class="b ghost sm" type="button" data-a="copyimporterror">Copiar instrução de correção para a IA</button><button class="b ghost sm" type="button" data-a="clearimporterror">Fechar aviso</button></div></div>'
+      ? '<div id="importFeedback" class="import-error" role="alert"><b>Material com pendências: não foi possível importar</b><p>' + esc(S.importError) + '</p><p class="muted">Seu conteúdo, os objetivos curriculares e as configurações acima foram preservados. Corrija ou peça à IA externa para reenviar o JSON completo.</p><div class="btns"><button class="b ghost sm" type="button" data-a="copyimporterror">Copiar instrução de correção para a IA</button><button class="b ghost sm" type="button" data-a="clearimporterror">Fechar aviso</button></div></div>'
       : '';
     const expInfo = S.draft && S.draft.meta && S.draft.meta.lastExportedAt
       ? ' · Exportado em ' + esc(fmt(S.draft.meta.lastExportedAt)) + ' (' + esc(exportFormatLabel(S.draft.meta.lastExportFormat)) + ')'
@@ -1558,7 +1558,7 @@
       }).join('') + '</div>';
     }
     return '<div class="ae-heading" style="margin-bottom:8px"><span class="pill ok">Psicologia Histórico-Cultural (PHC)</span><span class="pill ok">DUA 3.0 transversal (CAST)</span></div>' +
-      '<p class="muted" style="margin:0 0 8px">A mediação histórico-cultural (ZDP, conceitos cotidianos → científicos) e o DUA 3.0 orientam planejamento, materiais, métodos e avaliações desde a concepção — não são opcionais nem restritos a exercícios.</p>' +
+      '<p class="muted" style="margin:0 0 8px">A mediação histórico-cultural (ZDP, conceitos cotidianos → científicos) e o DUA 3.0 orientam planejamento, materiais, métodos e avaliações desde a concepção: não são opcionais nem restritos a exercícios.</p>' +
       pillarsHtml +
       '<label for="cr-dua-notas">Barreiras previstas e apoios planejados para a turma (opcional)</label><textarea id="cr-dua-notas" data-form="duaNotas" rows="2" placeholder="Ex.: vocabulário matemático novo, apoio visual na reta numérica, múltiplas formas de resposta…">' + esc(f.duaNotas || '') + '</textarea>' +
       '<div class="epist-hint" id="epistemicHint" aria-live="polite">' + epistHintHtml(f) + '</div>';
@@ -1843,12 +1843,12 @@
     const humCard = '<div class="card" id="card-revisao-humana">' +
       '<h3>Checklist de Revisão Humana (HUM01–HUM05 · julgamento docente obrigatório)</h3>' +
       '<p class="muted">As verificações abaixo dependem exclusivamente do julgamento pedagógico do professor e nunca são aprovadas automaticamente pelo sistema.</p>' +
-      '<ul style="margin:6px 0 0 18px;padding:0">' + hum.map((h) => '<li style="margin-bottom:6px"><b>' + esc(h.id || h.codigo) + ' — ' + esc(h.descricao) + ':</b> <span class="muted">' + esc(h.criterio || (Array.isArray(h.criterios) ? h.criterios.join(' ') : '')) + '</span></li>').join('') + '</ul></div>';
+      '<ul style="margin:6px 0 0 18px;padding:0">' + hum.map((h) => '<li style="margin-bottom:6px"><b>' + esc(h.id || h.codigo) + ': ' + esc(h.descricao) + ':</b> <span class="muted">' + esc(h.criterio || (Array.isArray(h.criterios) ? h.criterios.join(' ') : '')) + '</span></li>').join('') + '</ul></div>';
     return autoCard + humCard;
   }
 
 
-  function scriptalabCard(){return '<div class="card"><h3>ScriptaLab — revisão textual completa</h3><p class="muted">Envie os blocos de texto ao ScriptaLab, escolha os serviços lá, aprove item a item e importe o pacote de revisão. Só o conteúdo dos blocos vai; validação humana nunca volta carregada.</p><div class="btns"><button class="b" data-a="dlscriptalab">Enviar ao ScriptaLab</button><label class="b ghost">Importar revisão ScriptaLab<input type="file" accept=".json,application/json" data-a="importscriptalab" hidden></label></div><div id="scriptalabOut" aria-live="polite"></div></div>';}
+  function scriptalabCard(){return '<div class="card"><h3>ScriptaLab: revisão textual completa</h3><p class="muted">Envie os blocos de texto ao ScriptaLab, escolha os serviços lá, aprove item a item e importe o pacote de revisão. Só o conteúdo dos blocos vai; validação humana nunca volta carregada.</p><div class="btns"><button class="b" data-a="dlscriptalab">Enviar ao ScriptaLab</button><label class="b ghost">Importar revisão ScriptaLab<input type="file" accept=".json,application/json" data-a="importscriptalab" hidden></label></div><div id="scriptalabOut" aria-live="polite"></div></div>';}
   function vAud() {
     const d = S.draft, rec = mat(), a = C.audit(d), rv = C.estadoRevisao(d);
     d.meta = d.meta || {};
