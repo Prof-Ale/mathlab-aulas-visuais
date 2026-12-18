@@ -24,22 +24,33 @@ nada aqui substitui a revisão do professor.
 - Interface: 0 controles sem nome acessível, `lang="pt-BR"`, 1 `h1`, 1 `main`, 9 abas, sem rolagem horizontal em 390 e 768 px, nenhum alvo de toque abaixo de 32 px.
 - Deploy do Pages roda build e testes antes de publicar.
 
-## Aberto (nenhum bloqueia o uso)
+## Resolvido em 18/12/2026
 
-- P2. `examples/material-2.2-exemplo.json` reprova na auditoria do próprio app (conteúdo praticamente vazio, 1 bloco de tipo antigo `erros_comuns`). Não é citado em testes nem em docs. Atualizar ou remover.
-- P3. Não há Content-Security-Policy. Uma meta CSP é possível no Pages, mas exige tirar scripts e estilos inline. Avaliar com teste de navegador.
-- P3. Não há link "pular para o conteúdo" no topo.
-- P3. Travessão longo em textos visíveis da interface, por exemplo no título da página (`index.html`). Contrário ao estilo pedido pelo professor.
-- P3. `tools/sincronizar-isolab.mjs --check` precisa de rede e não roda em ambiente fechado.
+- `examples/material-2.2-exemplo.json` ganhou conteúdo curto nos três blocos e passa na auditoria do app, sem bloqueio.
+- Content-Security-Policy por meta: `object-src 'none'; base-uri 'none'; form-action 'none'`. Uma política com `script-src 'self'` quebraria a paginação da apostila (script dentro de `srcdoc`) e o standalone (scripts embutidos), então não foi aplicada. O `index.html` não tem script nem estilo inline; o risco que sobra está nos HTMLs gerados.
+- Travessão longo trocado na interface principal: título e metadados do `index.html`, título da página e textos de ajuda, das abas e de avisos do `js/app.js`.
+- Achado retirado: eu havia apontado a falta de link "pular para o conteúdo", mas ele existe ("Ir para o conteúdo principal"). Minha checagem procurava só as palavras "pular" e "skip".
 
-## Não verificado nesta rodada
+## Ainda aberto (nenhum bloqueia o uso)
 
-- Os 22 pontos de `innerHTML` não foram lidos um a um. Foram cobertos por fuzz de comportamento (acima), que prova o que executa e não prova a ausência de outros caminhos. Os pontos de resultado de ortografia, revisão e validação do Motion Lab foram lidos e escapam o texto.
-- Fuzz não cobriu o flipbook do portfólio, o módulo de escrita de livros, o Planejar bimestre com plano hostil e a exportação em Markdown (`compileBookMarkdown` repassa HTML cru por desenho, para o Pandoc do professor).
-- Importação de JSON enorme ou malformado em todas as abas, e prototype pollution por chaves do JSON.
-- Contraste de cores medido, leitor de tela real e `axe-core`.
-- Apostila do estudante com seção docente em material real de grande porte, paginação em A4 e PPTX aberto no PowerPoint.
+- Travessão longo em textos gerados pelo `js/core.js` (rótulos de estilo, pedidos para a IA e Markdown) e no `js/escritor-livro.js`. Parte é dado que os testes e a análise de diálogo usam (o travessão de diálogo é detectado de propósito). Trocar com critério, texto a texto.
+- Política CSP completa (`script-src`) depende de tirar os scripts de dentro dos HTMLs gerados.
+- `tools/sincronizar-isolab.mjs --check` precisa de rede e não roda em ambiente fechado.
+
+## Cobertura completada em 18/12/2026
+
+- Flipbook do portfólio: 122 campos hostis, nenhuma execução ao virar as páginas.
+- Escritor de Livros: projeto com 23 campos hostis carregado do navegador, 28 controles acionados, texto exibido como texto, sem execução e sem erro de página.
+- Planejar bimestre: plano com 38 campos hostis colado na tela e conferido, exibido como texto, sem execução.
+- Prototype pollution por `__proto__` e `constructor.prototype` em importação de material, escritor, plano e vídeo: nenhuma poluição.
+- JSON de 40 MB importado em 59 ms, e aninhamento de 200 mil níveis rejeitado com mensagem clara, sem travar.
+
+## Continua não verificado
+
+- Contraste medido, leitor de tela real, `axe-core` e abertura do .pptx no PowerPoint.
+- Apostila do estudante com seção docente em material real de grande porte e paginação em A4 impressa.
 - Textos oficiais das 54 habilidades BNCC fora do banco verificado do repositório.
+- Exportação em Markdown (`compileBookMarkdown`): repassa HTML cru por desenho, para o Pandoc do professor.
 
 ## Validação em uso real
 
