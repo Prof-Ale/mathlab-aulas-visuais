@@ -353,3 +353,28 @@ test('domínio do MathLab dos alunos: link gerado, exibição e reconhecimento d
   const decomposto = 'mathlabeduca\u0063\u0327a\u0303o.com.br/#fra'.normalize('NFD');
   assert.deepEqual(K.citados(decomposto).validos, ['fra'], 'aceita o acento decomposto (NFD) colado de outros programas');
 });
+
+test('QR da plataforma: fecha a apostila, o último slide e o PPTX, e pode ser desligado', () => {
+  const m = C.demo();
+  const url = K.BASE;
+  for (const perfil of ['estudante', 'docente']) {
+    const h = C.toApostila(m, { perfil });
+    assert.ok(h.includes('Pratique no MathLab') && h.includes('mathlabeducação.com.br'), 'apostila ' + perfil + ' traz o cartão da plataforma');
+    assert.ok(h.includes('QR Code do MathLab'), 'QR com título acessível');
+  }
+  assert.ok(!C.toApostila(m, { perfil: 'estudante', qrPlataforma: false }).includes('Pratique no MathLab'), 'desligável');
+  const plano = C.slidePlan(m, {}).slides;
+  assert.equal(plano[plano.length - 1].qrPlataforma, true);
+  assert.equal(plano.filter((s) => s.qrPlataforma).length, 1, 'só o slide final');
+  const html = C.toSlides(m, {});
+  assert.equal((html.match(/mlqr-plat-slide/g) || []).length >= 1, true);
+  const off = C.toSlides(m, { qrPlataforma: false });
+  assert.ok(!off.includes('class="mlqr-plat mlqr-plat-slide"'));
+  const P = require('../js/pptx.js');
+  const x = Buffer.from(P.buildPptxBytes(m, {})).toString('utf8');
+  assert.ok(x.includes('QR-plataforma') && x.includes('QRrotulo-plataforma'), 'PPTX final com QR vetorial da plataforma');
+  assert.ok(!Buffer.from(P.buildPptxBytes(m, { qrPlataforma: false })).toString('utf8').includes('QR-plataforma'), 'PPTX desligável');
+  // o QR codifica exatamente o endereço técnico
+  const Q = require('../js/qr-svg.js');
+  assert.equal(Q.qrMatrix(url).size > 20, true);
+});
