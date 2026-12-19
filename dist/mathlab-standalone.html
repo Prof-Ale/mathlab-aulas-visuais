@@ -1019,7 +1019,7 @@ function montarCorpo(d, cfg) {
     }).join("")}`);
   }
   if (secoes.has("matriz_cobertura")) {
-    const blocos = matriz(d, cfg).map((m) => `<h3>${esc(m.turma.nome)} — ${esc(m.turma.componente)}${ETAPA[m.turma.etapa] ? ` (${esc(ETAPA[m.turma.etapa])})` : ""}</h3>
+    const blocos = matriz(d, cfg).map((m) => `<h3>${esc(m.turma.nome)}, ${esc(m.turma.componente)}${ETAPA[m.turma.etapa] ? ` (${esc(ETAPA[m.turma.etapa])})` : ""}</h3>
       <table><tr><th>Habilidade</th>${m.periodos.map((p) => `<th>${esc(p.nome)}</th>`).join("")}</tr>
       ${m.linhas.map((l) => `<tr><td>${codHtml(l.codigo)}${l.hab?.descricao ? `<br><span class="nota">${esc(l.hab.descricao)}</span>` : ""}</td>${l.celulas.map((x) => `<td class="c ${x.estado}">${x.estado === "lacuna" ? "lacuna" : x.estado === "vazio" ? "—" : `${x.n} reg.${x.av ? " · aval." : ""}${x.estado === "extra" ? " (não prevista)" : ""}`}</td>`).join("")}</tr>`).join("")}</table>`).join("");
     resumo.push(`<h2>Cobertura curricular</h2>${blocos}
@@ -1036,7 +1036,7 @@ function montarCorpo(d, cfg) {
   for (const t of c.turmas) {
     const eT = c.entradas.filter((e) => e.turma_id === t.id);
     const aT = c.avals.filter((a) => a.turma_id === t.id);
-    let h = `<section class="pg"><h2>${esc(t.nome)} — ${esc(t.componente)}</h2>`;
+    let h = `<section class="pg"><h2>${esc(t.nome)}, ${esc(t.componente)}</h2>`;
     if (secoes.has("linha_do_periodo")) {
       h += `<h3>Linha do período</h3><table><tr><th>Data</th><th>Tipo</th><th>Tema</th><th>Habilidades</th></tr>${eT.map((e) => `<tr><td>${dataBR(e.data)}</td><td>${esc(TIPO[e.tipo])}</td><td>${esc(e.tema)}</td><td>${(e.habilidades ?? []).map(codHtml).join("<br>")}</td></tr>`).join("")}</table>`;
     }
@@ -3555,11 +3555,11 @@ function montarFlipbook(d, cfg, opts = {}) {
   const DEFAULT_AUTHOR = 'Prof. Alê Barbosa';
 
   const REGISTROS = {
-    escolar: 'Escolar (anos finais e ensino médio — termo técnico com apoio)',
-    ludico: 'Lúdico (crianças, anos iniciais — frases curtas e narrativa)',
-    acessivel: 'Acessível (público geral — sem jargão, glossário cotidiano)',
-    tecnico: 'Técnico (ensino técnico e graduação — notação formal)',
-    academico: 'Acadêmico (pós-graduação e pesquisa — demonstração e limites)',
+    escolar: 'Escolar (anos finais e ensino médio: termo técnico com apoio)',
+    ludico: 'Lúdico (crianças, anos iniciais, frases curtas e narrativa)',
+    acessivel: 'Acessível (público geral: sem jargão, glossário cotidiano)',
+    tecnico: 'Técnico (ensino técnico e graduação: notação formal)',
+    academico: 'Acadêmico (pós-graduação e pesquisa: demonstração e limites)',
   };
 
   const DESTINATARIOS = {
@@ -3577,14 +3577,14 @@ function montarFlipbook(d, cfg, opts = {}) {
 
   const AVATAR_OPTIONS = {
     none: 'Sem foto (apenas emblema editorial da área)',
-    'avatar-prof-ale-1.jpg': 'Prof. Alê — Jaleco e Livro (Pesquisa)',
-    'avatar-prof-ale-2.jpg': 'Prof. Alê — Moletom MathLab',
-    'avatar-prof-ale-3.jpg': 'Prof. Alê — Camisa Marinho MathLab',
-    'avatar-prof-ale-4.jpg': 'Prof. Alê — Camisa Branca e Logo',
+    'avatar-prof-ale-1.jpg': 'Prof. Alê: Jaleco e Livro (Pesquisa)',
+    'avatar-prof-ale-2.jpg': 'Prof. Alê: Moletom MathLab',
+    'avatar-prof-ale-3.jpg': 'Prof. Alê: Camisa Marinho MathLab',
+    'avatar-prof-ale-4.jpg': 'Prof. Alê: Camisa Branca e Logo',
   };
 
   const LOGO_OPTIONS = {
-    'logo-mathlab-clean.jpg': 'Logo MathLab — Fundo Claro',
+    'logo-mathlab-clean.jpg': 'Logo MathLab: Fundo Claro',
     'logo-mathlab-selo.jpg': 'Selo Circular MathLab (Marinho e Dourado)',
     none: 'Sem logo',
   };
@@ -3631,7 +3631,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   const PROFESSOR_ALE_IDENTITY = Object.freeze({
     version: '1.0',
     name: 'Professor Alê (Prof. Alê Barbosa)',
-    role: 'Personagem institucional multidisciplinar — professor, pesquisador e mediador do conhecimento',
+    role: 'Personagem institucional multidisciplinar: professor, pesquisador e mediador do conhecimento',
     consistencyRule: 'O personagem muda de roupa complementar, pose, expressão, objetos e cenário conforme a disciplina, mas continua reconhecível como a mesma pessoa.',
     referenceSheets: Object.freeze({
       modelSheet: 'assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg',
@@ -3762,7 +3762,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   /* ---------- Calibração pedagógica automática por etapa de ensino ---------- */
   const STAGE_PROFILES = {
     ef_iniciais: {
-      label: 'Ensino Fundamental — Anos Iniciais (1º ao 5º ano)',
+      label: 'Ensino Fundamental: Anos Iniciais (1º ao 5º ano)',
       profundidade: 'Introdutória e concreta, partindo de experiências cotidianas observáveis para primeiras generalizações.',
       linguagem: 'Clara, direta e acolhedora, frases curtas e vocabulário explicado no próprio texto.',
       exemplos: 'Situações concretas do dia a dia com forte apoio visual passo a passo.',
@@ -3770,7 +3770,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       registroSugerido: 'escolar',
     },
     ef_finais: {
-      label: 'Ensino Fundamental — Anos Finais (6º ao 9º ano)',
+      label: 'Ensino Fundamental: Anos Finais (6º ao 9º ano)',
       profundidade: 'Intermediária: articula conceitos cotidianos com conceitos científicos e introduz justificativas formais.',
       linguagem: 'Escolar clara com introdução progressiva da terminologia própria da disciplina.',
       exemplos: 'Contextualizados e resolvidos passo a passo, destacando erros típicos.',
@@ -3786,7 +3786,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       registroSugerido: 'escolar',
     },
     eja: {
-      label: 'EJA — Educação de Jovens e Adultos',
+      label: 'EJA: Educação de Jovens e Adultos',
       profundidade: 'Essencial e rigorosa, sem infantilização, valorizando saberes prévios de vida e trabalho.',
       linguagem: 'Adulta, respeitosa, objetiva e clara, evitando jargão desnecessário.',
       exemplos: 'Situações reais do mundo do trabalho, finanças pessoais, cidadania e cotidiano adulto.',
@@ -4262,7 +4262,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const k = EMBLEM_META[tipo] ? tipo : 'geral';
     const meta = EMBLEM_META[k];
     const sz = size ? ' width="' + size + '" height="' + size + '"' : '';
-    return '<svg viewBox="0 0 120 120"' + sz + ' role="img" aria-label="Emblema editorial — ' + esc(meta.area) + '"><title>' + esc(meta.area) + '</title>' +
+    return '<svg viewBox="0 0 120 120"' + sz + ' role="img" aria-label="Emblema editorial: ' + esc(meta.area) + '"><title>' + esc(meta.area) + '</title>' +
       '<circle cx="60" cy="60" r="55" fill="#ffffff" stroke="var(--tt,#14264f)" stroke-width="3.4"/>' +
       '<circle cx="60" cy="60" r="47" fill="none" stroke="var(--ac,#f2b705)" stroke-width="2" stroke-dasharray="5 3"/>' +
       meta.glyph +
@@ -4588,7 +4588,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const profAleKey = p.profAleDiscipline && PROFESSOR_ALE_IDENTITY.disciplines[p.profAleDiscipline] ? p.profAleDiscipline : '';
     if (profAleKey) {
       const ctx = getProfessorAleContext(m.discipline, profAleKey);
-      L.push('IDENTIDADE VISUAL (PERSONAGEM OFICIAL): Professor Alê (' + ctx.label + ') — ' + ctx.visual + '. Elementos permanentes: rosto consistente com óculos e cabelo curto, camisa/marca MathLab em azul marinho (#0D2B5B) e amarelo ouro (#F7B500), estilo cartoon editorial amigável e confiável.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
+      L.push('IDENTIDADE VISUAL (PERSONAGEM OFICIAL): Professor Alê (' + ctx.label + '): ' + ctx.visual + '. Elementos permanentes: rosto consistente com óculos e cabelo curto, camisa/marca MathLab em azul marinho (#0D2B5B) e amarelo ouro (#F7B500), estilo cartoon editorial amigável e confiável.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
     } else {
       L.push('IDENTIDADE VISUAL: Sem personagem ou mascote. Emblema geométrico da área, selo MathLab, capa editorial limpa.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
     }
@@ -4597,13 +4597,13 @@ function montarFlipbook(d, cfg, opts = {}) {
     }
     if (p.interiorStyle === 'caderno') L.push('ESTILO CADERNO ILUSTRADO: fundo de página de caderno pautado com margem azul; ilustrações em traço preto simples de caneta, personagens de palito ou formas geométricas simples, com uma mancha de cor chapada (amarelo-limão ou verde-oliva) sob a cena; números e dados do problema escritos em azul; termos-chave com marca-texto amarelo; definições em caixa azul-clara com sombra de bloco e exemplos em caixa de borda amarela grossa. Cenas do cotidiano que representem exatamente a situação do problema. Arte original, sem copiar livros, personagens ou marcas existentes.');
     L.push('CAIXAS NUMERADAS, cada uma com cor própria, borda grossa, sombra sólida, número em círculo e rótulo em destaque (escreva o texto exatamente como abaixo):');
-    (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ' — ' + s.title : '') + ': "' + s.text + '"'));
+    (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ', ' + s.title : '') + ': "' + s.text + '"'));
     const ex = [];
     if (p.goldTip) ex.push('DICA DE OURO (ícone de lâmpada): "' + p.goldTip + '"');
     if (p.didYouKnow) ex.push('VOCÊ SABIA? (ícone de lâmpada ou interrogação): "' + p.didYouKnow + '"');
     if (p.attention) ex.push('ATENÇÃO AOS DETALHES! (ícone de alerta, caixa em vermelho): "' + p.attention + '"');
     if (ex.length) L.push('CAIXAS EXTRAS: ' + ex.join(' | '));
-    if ((p.summary || []).length) L.push('FAIXA FINAL "EM RESUMO:" com ' + p.summary.length + ' ícones ilustrados e legendas curtas: ' + p.summary.map((s) => s.icon + ' "' + s.label + (s.text ? ' — ' + s.text : '') + '"').join('; ') + '.');
+    if ((p.summary || []).length) L.push('FAIXA FINAL "EM RESUMO:" com ' + p.summary.length + ' ícones ilustrados e legendas curtas: ' + p.summary.map((s) => s.icon + ' "' + s.label + (s.text ? ', ' + s.text : '') + '"').join('; ') + '.');
     L.push('REGRAS: todo o texto em português do Brasil, escrito exatamente como fornecido, sem erros de ortografia e sem inventar textos extras; letras grandes, manuscritas/arredondadas e legíveis; fundo claro com textura sutil; muitos ícones e pequenas ilustrações relacionadas ao assunto; hierarquia visual clara; sem marca d\'água de terceiros e sem personagens de filmes ou desenhos conhecidos.');
     return L.join('\n');
   }
@@ -4665,7 +4665,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     return [
       'Use o MathLab Aulas Visuais + Arquitetura Pedagógica Brasileira (v2.0.0) para criar um material didático substantivo e rigoroso.',
       'Autor: ' + auth,
-      'Fundamento pedagógico: Psicologia Histórico-Cultural (Vigotski, Luria, Leontiev — ZDP, mediação semiótica e articulação entre conceitos cotidianos e científicos; nunca atribua scaffolding a Vigotski) articulada aos três planos da APB sem fusão indevida de teorias.',
+      'Fundamento pedagógico: Psicologia Histórico-Cultural (Vigotski, Luria, Leontiev, ZDP, mediação semiótica e articulação entre conceitos cotidianos e científicos; nunca atribua scaffolding a Vigotski) articulada aos três planos da APB sem fusão indevida de teorias.',
       'Princípio epistemológico: a mediação pedagógica NÃO substitui a epistemologia, os métodos nem os critérios de rigor próprios da disciplina.',
       'Disciplina: ' + (r.discipline || '[informe]'),
       'Epistemologia / Tipo de conhecimento: ' + EPISTEMIC[t].label + (r.type && r.type !== 'auto' ? ' (definido manualmente)' : ' (detectado pela disciplina)'),
@@ -4686,14 +4686,14 @@ function montarFlipbook(d, cfg, opts = {}) {
       'Perfil de conteúdo desejado (' + prof + '): ' + CONTENT_PROFILES[prof],
       'Seções selecionadas (incluir): ' + selSecs.map((x) => x[1]).join(', ') + '.',
       exclSecs.length ? 'Seções NÃO selecionadas (não incluir): ' + exclSecs.map((x) => x[1]).join(', ') + '.' : '',
-      noEx ? 'ATENÇÃO: O professor desmarcou exercícios e gabarito — NÃO inclua lista de exercícios nem gabarito.' : '',
+      noEx ? 'ATENÇÃO: O professor desmarcou exercícios e gabarito, NÃO inclua lista de exercícios nem gabarito.' : '',
       linhasMathLab(r, cal),
       'Padrão obrigatório de qualidade do conteúdo:',
       '  1. Zero frases genéricas de enchimento; cada bloco deve ensinar o objeto em sua estrutura conceitual, com subtítulos, listas, tabelas e exemplos contrastantes.',
       '  2. Mediação observável: inclua perguntas concretas que o professor pode fazer e analise erros típicos como indícios do pensamento do estudante.',
       '  3. Exemplos resolvidos passo a passo (justificando cada passagem, não só dando a resposta final) e gabarito comentado conferido quando houver exercícios.',
       '  4. Recursos visuais que realmente ensinam: inclua ao menos 1 figura SVG limpa com <title> e <desc> (reta numérica, esquema, diagrama, linha do tempo ou mapa conceitual) quando ajudar a compreender o conceito.',
-      '  5. Extensão do miolo: SEM limite máximo de páginas — desenvolva com a profundidade real que o tema e a duração exigem.',
+      '  5. Extensão do miolo: SEM limite máximo de páginas, desenvolva com a profundidade real que o tema e a duração exigem.',
       r.objectives ? 'Objetivos desejados: ' + r.objectives : '',
       'Entregue o material (com 3 a 6 caixas de destaque "callout" nos blocos) e o pôster resumo (author "' + auth + '") no formato ' + SCHEMA + '.',
       'Responda SOMENTE com um bloco de código JSON válido, sem texto antes nem depois.',
@@ -4780,7 +4780,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   }
 
   /* Vínculo com módulo MathLab: whitelist explícita (bloco e questão).
-     A evidência da sugestão só sobrevive com status 'aprovado' — sugestão
+     A evidência da sugestão só sobrevive com status 'aprovado', sugestão
      ainda não aprovada pelo professor não é gravada no material, não gera
      link/QR para o aluno e não atravessa importação/exportação. */
   function normalizeMathlab(v) {
@@ -5037,7 +5037,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     });
     if ((raw.questoes || []).length) {
       const qTxt = raw.questoes.map((q, i) => (i + 1) + '. ' + q.enunciado + (q.alternativas ? '\n' + q.alternativas.map((a) => '   - **' + a.letra + ')** ' + a.texto).join('\n') : '')).join('\n\n');
-      const gTxt = raw.questoes.map((q, i) => (i + 1) + '. **Resposta:** ' + q.gabarito + (q.resolucao ? ' — ' + q.resolucao : '')).join('\n\n');
+      const gTxt = raw.questoes.map((q, i) => (i + 1) + '. **Resposta:** ' + q.gabarito + (q.resolucao ? ', ' + q.resolucao : '')).join('\n\n');
       blocks.push({ id: uid('b'), type: 'exercicios', title: 'Questões', content: qTxt, svg: '', callout: null });
       blocks.push({ id: uid('b'), type: 'gabarito', title: 'Gabarito comentado', content: gTxt, svg: '', callout: null });
     }
@@ -5824,8 +5824,8 @@ function montarFlipbook(d, cfg, opts = {}) {
     if (m.prerequisites.length) o.push('## Conhecimentos prévios', '', ...m.prerequisites.map((x) => '- ' + x), '');
     m.blocks.forEach((b) => { o.push('## ' + b.title, '', b.content, ''); if (b.callout) o.push('> **' + CALLOUTS[b.callout.kind][0] + '** ' + b.callout.text, ''); if (b.svg) o.push('*[Figura SVG: exporte o arquivo .svg deste recurso]*', ''); });
     if (m.poster) {
-      o.push('## Apostila visual', '', '**' + m.poster.title + '** — ' + m.poster.subtitle, '');
-      m.poster.sections.forEach((s, i) => o.push((i + 1) + '. **' + s.label + '** — ' + s.text));
+      o.push('## Apostila visual', '', '**' + m.poster.title + '**: ' + m.poster.subtitle, '');
+      m.poster.sections.forEach((s, i) => o.push((i + 1) + '. **' + s.label + '**: ' + s.text));
       if (m.poster.goldTip) o.push('', '💡 **Dica de ouro:** ' + m.poster.goldTip);
       if (m.poster.didYouKnow) o.push('', '**Você sabia?** ' + m.poster.didYouKnow);
       if (m.poster.attention) o.push('', '⚠️ **Atenção:** ' + m.poster.attention);
@@ -6126,7 +6126,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     const items = (p.sections && p.sections.length)
       ? p.sections.map((s, i) => ({
           num: i + 1,
-          title: (s.label || 'Ponto ' + (i + 1)) + (s.title ? ' — ' + s.title : ''),
+          title: (s.label || 'Ponto ' + (i + 1)) + (s.title ? ': ' + s.title : ''),
           body: inline(s.text || ''),
           color: accents[i % accents.length],
         }))
@@ -6405,7 +6405,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     /* abertura do miolo: percurso histórico-cultural */
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const editionPill = perfil === 'estudante' ? '📘 Caderno do Estudante' : '📗 Caderno do Professor';
-    let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação — dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
+    let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação, dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
       [m.discipline, m.level, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
     if (isEd) intro += '<div class="mled-guide mlmove"><div class="mled-guide-emblema">' + emblemGuide + '</div><div>@@TOC@@</div></div>';
     if (m.poster && m.poster.videoUrl && /^https?:\/\//i.test(m.poster.videoUrl)) {
@@ -6465,7 +6465,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       const c = CALLOUTS[kind] || CALLOUTS.dica;
       const pose = useChar ? CALLOUT_POSE[kind] || 'avatars/prof-ale_confiante.png' : '';
       return '<div class="mlco ' + c[1] + (extraCls ? ' ' + extraCls : '') + (pose ? ' mlco-char' : '') + '">' +
-        (pose ? '<img src="' + assetSrc(pose) + '" alt="Professor Alê — ' + esc(c[0]) + '">' : '') +
+        (pose ? '<img src="' + assetSrc(pose) + '" alt="Professor Alê: ' + esc(c[0]) + '">' : '') +
         '<div><h4>' + c[0] + '</h4>' + textHtml + '</div></div>';
     };
     const visibleBlocks = perfil === 'estudante'
@@ -6531,7 +6531,7 @@ function montarFlipbook(d, cfg, opts = {}) {
       const nav = isEd ? '<span class="mlnav"><a href="#ml-toc" title="Sumário">📑</a><a href="#ml-top" title="Início">🏠</a></span>' : '';
       out.push('<div class="mlpage" data-kind="' + p.kind + '">' + p.html.replace('@@HEAD@@', head(p.pn)).replace('@@TOC@@', tocHtml) + '<div class="mlpf">' + nav + '<span>MathLab Educação · ' + esc(m.title) + (m.author ? ' · ' + esc(m.author) : '') + '</span><span>' + p.pn + ' / ' + total + '</span></div></div>');
     });
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + (isCadEco ? ' ml-cad-eco' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' (apostila)</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + (isCadEco ? ' ml-cad-eco' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
   }
 
   /* ---------- esqueleto offline (honesto: não finge conteúdo) ---------- */
@@ -10497,7 +10497,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   function planoSeduc(u) {
     const m = u.material;
     const linhas = [];
-    linhas.push('# Plano de aula — ' + m.title);
+    linhas.push('# Plano de aula: ' + m.title);
     linhas.push('');
     linhas.push('> ' + SELO_RASCUNHO + '. Gerado da unidade didática (mathlab.material/2, contrato 2.4) com cena IsoLab; conferir antes de protocolar.');
     linhas.push('');
@@ -10538,7 +10538,7 @@ function montarFlipbook(d, cfg, opts = {}) {
     m.blocks.forEach((b, i) => {
       linhas.push((i + 1) + '. **' + b.title + '** (' + (C.BLOCK_TYPES[b.type] ? C.BLOCK_TYPES[b.type][0] : b.type) + ')');
     });
-    linhas.push((m.blocks.length + 1) + '. **Exploração IsoLab** — abrir a cena no passo ' + u.passo + ', testar parâmetros e registrar conclusões; sem rede, usar o card de contingência e o diagrama da apostila.');
+    linhas.push((m.blocks.length + 1) + '. **Exploração IsoLab**: abrir a cena no passo ' + u.passo + ', testar parâmetros e registrar conclusões; sem rede, usar o card de contingência e o diagrama da apostila.');
     linhas.push('');
     linhas.push('## Justificativa metodológica');
     linhas.push('');
@@ -10562,7 +10562,7 @@ function montarFlipbook(d, cfg, opts = {}) {
   function roteiroVideo(u) {
     const cenas = [
       { inicio: 0, fim: 14, papel: 'gancho', narracao: u.mediacao.perguntaDisparadora || ('Você já viu ' + u.cena.titulo.toLowerCase() + ' assim?'), visual: 'Cena IsoLab "' + u.cena.titulo + '" no passo 1, tela cheia.' },
-      { inicio: 14, fim: 29, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum.charAt(0).toLowerCase() + u.mediacao.erroComum.slice(1)) : 'É aqui que a maioria tropeça — olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
+      { inicio: 14, fim: 29, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum.charAt(0).toLowerCase() + u.mediacao.erroComum.slice(1)) : 'É aqui que a maioria tropeça: olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
       { inicio: 29, fim: 44, papel: 'conceito', narracao: u.conceitoChave, visual: 'Passo ' + u.passo + ' de ' + u.cena.totalPassos + ' da cena, com a fórmula em destaque: ' + u.formulaPrincipal },
       { inicio: 44, fim: 52, papel: 'fechamento', narracao: 'Testa você também: abre a simulação, muda os valores e confere se a ideia se mantém.', visual: 'QR Code e endereço da cena: ' + u.link },
     ];
@@ -13370,9 +13370,9 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
 **Regras absolutas — identidade MathLab Educação:**
 
 1. **Paleta oficial e apenas ela:**
-   - Azul marinho ${PALETA_OFICIAL.azulMarinho} — cor principal
-   - Amarelo ouro ${PALETA_OFICIAL.amareloOuro} — destaque
-   - Azul de apoio #2F6FA8 e bege claro ${PALETA_OFICIAL.begeClaro} — superfícies e fundo de apoio
+   - Azul marinho ${PALETA_OFICIAL.azulMarinho}, cor principal
+   - Amarelo ouro ${PALETA_OFICIAL.amareloOuro}, destaque
+   - Azul de apoio #2F6FA8 e bege claro ${PALETA_OFICIAL.begeClaro}, superfícies e fundo de apoio
    - Apoio semântico: azul médio ${PALETA_OFICIAL.azulMedio}, laranja ${PALETA_OFICIAL.laranja}, verde ${PALETA_OFICIAL.verde}, roxo ${PALETA_OFICIAL.roxo}, vermelho ${PALETA_OFICIAL.vermelho}
 
 2. **Tipografia institucional implementada:**
@@ -13383,7 +13383,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
 
 4. **Sem símbolos inventados:** não criar selos, emblemas ou símbolos de certificação genéricos. O único selo válido é o selo circular oficial MathLab.
 
-5. **Metadados proibidos como identidade gráfica:** ${proibidas} são metadados internos de configuração — nunca devem ser usados como logomarcas, selos, assinaturas ou elementos gráficos decorativos não solicitados na capa ou no cabeçalho. **Atenção:** a palavra \`FORMAL\` continua válida como classificação epistemológica (\`Área Formal\` / \`epistemicType: "formal"\`), sendo vedado apenas seu uso como rótulo gráfico ou parte da logomarca.
+5. **Metadados proibidos como identidade gráfica:** ${proibidas} são metadados internos de configuração, nunca devem ser usados como logomarcas, selos, assinaturas ou elementos gráficos decorativos não solicitados na capa ou no cabeçalho. **Atenção:** a palavra \`FORMAL\` continua válida como classificação epistemológica (\`Área Formal\` / \`epistemicType: "formal"\`), sendo vedado apenas seu uso como rótulo gráfico ou parte da logomarca.
 
 6. **Autoria obrigatória:** preservar a identificação **${autor}** exatamente como escrita. Não omitir, não abreviar, não substituir.
 
@@ -13399,7 +13399,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
 
 **Regras de layout para o miolo A4:**
 
-1. **Fundo branco** com texto escuro — economia de tinta e acessibilidade.
+1. **Fundo branco** com texto escuro, economia de tinta e acessibilidade.
 
 2. **Hierarquia tipográfica obrigatória:**
    Título de unidade › Título de seção › Subtítulo › Corpo de texto › Legenda
@@ -13410,7 +13410,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
 
 5. **Sumário = miolo:** os títulos e a ordem do sumário devem corresponder exatamente aos títulos e à ordem do miolo. Nenhuma seção pode estar em um sem estar no outro.
 
-6. **Espaço para respostas:** exercícios que exijam resposta escrita devem ter linhas pontilhadas ou áreas em branco explicitamente demarcadas — nunca assumir que o estudante tem papel separado.
+6. **Espaço para respostas:** exercícios que exijam resposta escrita devem ter linhas pontilhadas ou áreas em branco explicitamente demarcadas, nunca assumir que o estudante tem papel separado.
 
 7. **Distribuição equilibrada:** exercícios, exemplos e diagramas distribuídos ao longo das aulas; não concentrar exercícios todos no final.
 
@@ -13436,7 +13436,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
 
 5. **Correspondência biunívoca exercício ↔ gabarito:** cada questão numerada tem exatamente uma entrada no gabarito, na mesma numeração e ordem. Questão sem resposta no gabarito e resposta sem questão correspondente são ambas bloqueantes.
 
-6. **Representações matemáticas precisas:** reta numérica, diagrama de frações, plano cartesiano e tabelas devem ser construídos com precisão matemática — não como ilustrações decorativas aproximadas.
+6. **Representações matemáticas precisas:** reta numérica, diagrama de frações, plano cartesiano e tabelas devem ser construídos com precisão matemática, não como ilustrações decorativas aproximadas.
 
 7. **Sem divisão por zero** e sem operadores duplicados (ex.: "3 + + 5"). Validar todas as expressões antes de incluir.`;
   }
@@ -13456,7 +13456,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
     const etapa = cfg.etapa || '(não declarada)';
     const ids = Array.isArray(cfg.objetivoIds) && cfg.objetivoIds.length > 0
       ? cfg.objetivoIds.join(', ')
-      : '⚠ NENHUM OBJETIVO DECLARADO — erro de configuração';
+      : '⚠ NENHUM OBJETIVO DECLARADO: erro de configuração';
 
     return `### D. Currículo
 
@@ -13491,7 +13491,7 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
     const dua = cfg.dua !== false;
 
     const linhasPhc = phc
-      ? `**Psicologia Histórico-Cultural (PHC) — aplicação estrutural, não decorativa:**
+      ? `**Psicologia Histórico-Cultural (PHC): aplicação estrutural, não decorativa:**
    - A aprendizagem parte do social para o individual: iniciar com situações-problema contextualizadas antes de formalizar conceitos.
    - Incluir mediação explícita: o que o estudante faz *com apoio* antes do que fará *sozinho*.
    - PHC não é uma etiqueta. Se um bloco declara PHC, a mediação deve ser visível na estrutura didática da atividade.
@@ -13499,11 +13499,11 @@ return {SOURCE_SCHEMA,REVIEW_SCHEMA,blockHash,preservationLoss,exportSource,appl
       : '';
 
     const linhasDua = dua
-      ? `**DUA 3.0 — integração transversal, não seção separada:**
+      ? `**DUA 3.0: integração transversal, não seção separada:**
    - Múltiplos meios de **representação**: texto, diagrama, exemplo numérico, representação visual e concreta.
    - Múltiplos meios de **engajamento**: contextualização, conexão com o cotidiano, desafio gradual, escolha de caminho.
    - Múltiplos meios de **ação e expressão**: questões abertas, questões estruturadas, construção de representações pelo estudante.
-   - DUA não é uma lista de adaptações no final — deve estar na arquitetura de cada atividade.
+   - DUA não é uma lista de adaptações no final: deve estar na arquitetura de cada atividade.
 `
       : '';
 
@@ -13515,7 +13515,7 @@ ${linhasPhc}${linhasDua}**Progressão e avaliação:**
 
 2. **Avaliação formativa integrada:** incluir ao menos uma questão por aula que revele a compreensão do estudante, não apenas reprodução de procedimento.
 
-3. **Sem atividades de cópia simples:** toda atividade exige elaboração conceitual pelo estudante — completar, interpretar, aplicar, criar — não apenas copiar ou repetir.
+3. **Sem atividades de cópia simples:** toda atividade exige elaboração conceitual pelo estudante, completar, interpretar, aplicar, criar, não apenas copiar ou repetir.
 
 4. **Níveis de complexidade declarados:** cada exercício deve ter seu nível explicitado (Apropriação → Consolidação → Aprofundamento) conforme o schema da unidade.`;
   }
@@ -13552,7 +13552,7 @@ ${escopoNota}
 **Regras absolutas de separação:**
 
 1. **Nada de auditoria na apostila do estudante (Caderno do Aluno).**
-   Logs de processamento, avisos técnicos, códigos de regra (QM01, R18, EDA02…), hashes de rastreabilidade, campos JSON, notas de reparo de sintaxe — nada disso pode aparecer no material do estudante. Esses elementos vão exclusivamente no Relatório Técnico de Auditoria.
+   Logs de processamento, avisos técnicos, códigos de regra (QM01, R18, EDA02…), hashes de rastreabilidade, campos JSON, notas de reparo de sintaxe, nada disso pode aparecer no material do estudante. Esses elementos vão exclusivamente no Relatório Técnico de Auditoria.
 
 2. **Gabarito pertence ao Guia do Professor.**
    A apostila do estudante pode ter espaço para respostas (linhas, áreas em branco), mas não as respostas comentadas. O gabarito exclusivo fica no Guia do Professor.
@@ -13600,7 +13600,7 @@ ${escopoNota}
     ].join('\n\n');
 
     return [
-      '## ⚠️ SEÇÃO EDITORIAL OBRIGATÓRIA — MathLab Aulas Visuais',
+      '## ⚠️ SEÇÃO EDITORIAL OBRIGATÓRIA: MathLab Aulas Visuais',
       '',
       '> Esta seção é parte integrante e obrigatória de **todo** pedido MathLab.',
       '> Define os critérios de qualidade editorial que devem ser aplicados ao produzir',
@@ -13610,7 +13610,7 @@ ${escopoNota}
       secoes,
       '',
       '---',
-      `*Seção gerada por MathLabEditorialPrompt v1.0.0 em ${new Date().toISOString().slice(0, 10)} — não editar manualmente.*`
+      `*Seção gerada por MathLabEditorialPrompt v1.0.0 em ${new Date().toISOString().slice(0, 10)}, não editar manualmente.*`
     ].join('\n');
   }
 
@@ -13975,7 +13975,7 @@ ${escopoNota}
       { re: /[+\-×÷*]\s*[+\-×÷*]/,              msg: 'operadores duplicados consecutivos' },
       { re: /\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/,   msg: 'fração mista sem separador explícito (ex: "2 3/4")' },
       { re: /=\s*=\s*=/,                          msg: 'múltiplos sinais de igual consecutivos' },
-      { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla — verifique se a notação é intencional' },
+      { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla: verifique se a notação é intencional' },
     ];
 
     function limparFormatacaoMarkdown(s) {
@@ -14286,7 +14286,7 @@ ${escopoNota}
         if (textoCompleto.includes(palavra)) {
           achados.push(achado('bloqueante', 'EDA08',
             campo,
-            `EDA08: Palavra proibida "${palavra}" encontrada em "${campo}". Verificar toda a seção — metadados internos não podem aparecer como elementos visuais.`
+            `EDA08: Palavra proibida "${palavra}" encontrada em "${campo}". Verificar toda a seção, metadados internos não podem aparecer como elementos visuais.`
           ));
         }
       });
@@ -14919,10 +14919,10 @@ ${escopoNota}
   }
   function llmGuidance(p) {
     var llm = String(p.meta.llm || '');
-    if (/claude/i.test(llm)) return 'Destino: Claude — priorize fluidez, tom natural em trecho longo e revisão fina de estilo sem engessar.';
-    if (/chatgpt|gpt/i.test(llm)) return 'Destino: ChatGPT — priorize escaleta, diálogo, alternativas de passagem difícil e clareza estrutural.';
-    if (/gemini/i.test(llm)) return 'Destino: Gemini — priorize pesquisa, organização de fontes e objetividade factual; separe fato, inferência e opinião.';
-    return 'Destino: LLM externa à escolha do autor — siga o contrato de saída à risca para a importação funcionar.';
+    if (/claude/i.test(llm)) return 'Destino: Claude. Priorize fluidez, tom natural em trecho longo e revisão fina de estilo sem engessar.';
+    if (/chatgpt|gpt/i.test(llm)) return 'Destino: ChatGPT. Priorize escaleta, diálogo, alternativas de passagem difícil e clareza estrutural.';
+    if (/gemini/i.test(llm)) return 'Destino: Gemini. Priorize pesquisa, organização de fontes e objetividade factual; separe fato, inferência e opinião.';
+    return 'Destino: LLM externa à escolha do autor. Siga o contrato de saída à risca para a importação funcionar.';
   }
   function sourcesBlock(p) {
     var verified = p.research.filter(function (r) { return r.status === 'verificada'; });
@@ -14931,7 +14931,7 @@ ${escopoNota}
     if (verified.length) {
       lines.push('FONTES VERIFICADAS PELO AUTOR (cite como [F1], [F2]...; reescreva com suas palavras, nunca copie trechos longos):');
       verified.forEach(function (r, i) {
-        lines.push('[F' + (i + 1) + '] ' + [r.source, r.url, r.notes].filter(Boolean).join(' — '));
+        lines.push('[F' + (i + 1) + '] ' + [r.source, r.url, r.notes].filter(Boolean).join(', '));
       });
     } else lines.push('FONTES VERIFICADAS: nenhuma ainda. Não invente referência, autor, ano, página, norma ou estatística.');
     if (pending.length) {
@@ -14971,13 +14971,13 @@ ${escopoNota}
   function outlineBlock(p) {
     if (!p.chapters.length) return 'ESQUELETO ATUAL: nenhum capítulo ainda.';
     return 'ESQUELETO ATUAL:\n' + p.chapters.map(function (c, i) {
-      return (i + 1) + '. ' + c.title + (c.goal ? ' — ' + c.goal : '') +
+      return (i + 1) + '. ' + c.title + (c.goal ? ': ' + c.goal : '') +
         '\n   Seções: ' + c.sections.map(function (s) { return s.title; }).join(' · ');
     }).join('\n');
   }
   function contextPack(p, chapter, section) {
     var parts = [
-      'OBRA: “' + (p.meta.title || '(sem título)') + '”' + (p.meta.subtitle ? ' — ' + p.meta.subtitle : ''),
+      'OBRA: “' + (p.meta.title || '(sem título)') + '”' + (p.meta.subtitle ? ': ' + p.meta.subtitle : ''),
       'Tipo: ' + (TYPES[p.meta.type] || p.meta.type) + ' · Público: ' + (p.meta.audience || '(definir)') +
         ' · Meta: ~' + p.meta.pagesTarget + ' páginas (~' + targetWords(p).toLocaleString('pt-BR') + ' palavras)',
       p.meta.objective ? 'Objetivo da obra: ' + p.meta.objective : '',
@@ -15010,7 +15010,7 @@ ${escopoNota}
   function reviewScopeNote(section) {
     var s = reviewSlice(section ? section.text : '');
     return s.partial
-      ? 'ATENÇÃO — TRECHO PARCIAL: a seção tem ' + s.total + ' caracteres e este lote envia só os ' +
+      ? 'ATENÇÃO. TRECHO PARCIAL: a seção tem ' + s.total + ' caracteres e este lote envia só os ' +
         s.chars + ' primeiros. Devolva SOMENTE esse trecho revisado; o restante da seção não foi ' +
         'enviado, será preservado automaticamente e não deve ser reescrito nem resumido.'
       : 'A seção inteira vai neste lote; devolva a seção inteira revisada.';
@@ -15043,9 +15043,9 @@ ${escopoNota}
     var task = '';
     if (kind === 'pesquisa') {
       task = [
-        'TAREFA — PESQUISA ANTES DA PROSA.',
+        'TAREFA: PESQUISA ANTES DA PROSA.',
         'Para cada pergunta pendente abaixo, entregue: (1) resposta curta e verificável; (2) fonte real com autor/instituição, título, ano e URL quando existir;',
-        '(3) nível de confiança; (4) o que continua incerto. Se não souber ou não puder verificar, escreva NÃO VERIFICADO — nunca invente fonte.',
+        '(3) nível de confiança; (4) o que continua incerto. Se não souber ou não puder verificar, escreva NÃO VERIFICADO, nunca invente fonte.',
         'Separe fato, inferência e opinião. Termine com uma lista “o que o autor precisa conferir pessoalmente”.',
         'Perguntas:\n' + (p.research.filter(function (r) { return r.status === 'pendente'; })
           .map(function (r, i) { return (i + 1) + '. ' + (r.question || r.source); }).join('\n') || '- (adicione perguntas na etapa Pesquisa)')
@@ -15053,7 +15053,7 @@ ${escopoNota}
     } else if (kind === 'esqueleto') {
       var chaptersGuess = clamp(Math.round(p.meta.pagesTarget / 12), 3, 40);
       task = [
-        'TAREFA — ESQUELETO PRIMEIRO, SEM PROSA.',
+        'TAREFA: ESQUELETO PRIMEIRO, SEM PROSA.',
         'Proponha a arquitetura completa da obra para ~' + p.meta.pagesTarget + ' páginas (referência inicial: cerca de ' + chaptersGuess + ' capítulos, ajuste com justificativa no campo goal).',
         'Cada capítulo precisa de: argumento/objetivo, tensão ou pergunta que o move, e seções com objetivo próprio.',
         'Nada de capítulo genérico (“Introdução”, “Conclusão” vazios): título deve prometer conteúdo concreto.',
@@ -15065,7 +15065,7 @@ ${escopoNota}
       var part = num(spec.part, 1), parts = num(spec.parts, 1);
       var tail = section && section.text ? section.text.slice(-1800) : '';
       task = [
-        'TAREFA — ESCREVER ESTE LOTE, E SÓ ESTE LOTE.',
+        'TAREFA: ESCREVER ESTE LOTE, E SÓ ESTE LOTE.',
         'Escreva a ' + (parts > 1 ? 'parte ' + part + ' de ' + parts + ' da seção' : 'seção') +
           ' com aproximadamente ' + target + ' palavras (aceitável: ±15%). Bloco curto e coerente vale mais que texto longo e vago.',
         'Comece direto no conteúdo, sem anunciar o que vai fazer. Termine em ponto que puxe a próxima parte, sem fechar a obra.',
@@ -15075,25 +15075,25 @@ ${escopoNota}
             ? 'Ficção: entre em cena, mostre desejo e obstáculo em ação e diálogo, e saia da cena com algo mudado.'
             : 'Desenvolva uma ideia por vez, com evidência e exemplo concreto antes de generalizar.',
         'Humanizado de verdade: frases de tamanhos variados, palavras concretas, zero clichê de IA, zero enchimento.',
-        tail ? 'CONTINUAÇÃO — o texto já escrito termina assim (continue daí, sem repetir):\n"""' + tail + '"""' : 'É o início desta seção: não repita o título como primeira frase.'
+        tail ? 'CONTINUAÇÃO: o texto já escrito termina assim (continue daí, sem repetir):\n"""' + tail + '"""' : 'É o início desta seção: não repita o título como primeira frase.'
       ].join('\n');
     } else if (kind === 'continuidade') {
       task = [
-        'TAREFA — AUDITORIA DE CONTINUIDADE DESTE CAPÍTULO (não reescreva).',
+        'TAREFA: AUDITORIA DE CONTINUIDADE DESTE CAPÍTULO (não reescreva).',
         'Liste, com trecho citado curto: contradições, termos que mudaram de nome, números/datas divergentes, promessas não cumpridas, repetições e saltos de lógica.',
         'Para cada achado: gravidade (alta/média/baixa) e correção sugerida em uma frase. Se não houver achado, diga isso explicitamente.',
         'TEXTO DO CAPÍTULO:\n"""' + (chapter ? chapter.sections.map(function (s) { return '## ' + s.title + '\n' + s.text; }).join('\n\n').slice(0, 24000) : '') + '"""'
       ].join('\n');
     } else if (kind === 'factcheck') {
       task = [
-        'TAREFA — CHECAGEM FACTUAL DESTA SEÇÃO (não reescreva o texto).',
+        'TAREFA: CHECAGEM FACTUAL DESTA SEÇÃO (não reescreva o texto).',
         'Extraia cada afirmação verificável (número, data, nome, norma, citação, causa-efeito) e classifique: CONFIRMADA pela fonte indicada / SEM FONTE / SUSPEITA.',
         'Nunca invente uma fonte para “confirmar”. Para SEM FONTE e SUSPEITA, diga exatamente o que o autor deve conferir e onde.',
         'TEXTO:\n"""' + (section ? section.text.slice(0, 16000) : '') + '"""'
       ].join('\n');
     } else if (kind === 'linguagem') {
       task = [
-        'TAREFA — CORREÇÃO DE LINGUAGEM EM PORTUGUÊS BRASILEIRO, PRESERVANDO A VOZ.',
+        'TAREFA: CORREÇÃO DE LINGUAGEM EM PORTUGUÊS BRASILEIRO, PRESERVANDO A VOZ.',
         'Corrija ortografia, acentuação, concordância, regência, crase, pontuação e clareza. Corte redundância e frase enrolada.',
         'NÃO mude fato, número, nome, ordem das ideias nem o jeito de falar do autor. Não deixe o texto “com cara de IA”.',
         'Devolva o trecho corrigido no bloco principal (ele substitui só o trecho enviado, com a versão antiga guardada).',
@@ -15102,7 +15102,7 @@ ${escopoNota}
       ].join('\n');
     } else if (kind === 'humanizar') {
       task = [
-        'TAREFA — HUMANIZAR SEM APAGAR O AUTOR.',
+        'TAREFA: HUMANIZAR SEM APAGAR O AUTOR.',
         'Reescreva só onde soar genérico, robótico ou com clichê de IA. Varie o ritmo das frases, troque abstração por concretude,',
         'mantenha fatos, estrutura e as expressões próprias do autor. Se um trecho já soa humano, deixe como está.',
         'Devolva o trecho humanizado no bloco principal.',
@@ -15111,18 +15111,18 @@ ${escopoNota}
       ].join('\n');
     } else if (kind === 'revisao-final') {
       task = [
-        'TAREFA — REVISÃO FINAL DA OBRA INTEIRA (relatório, sem reescrever).',
+        'TAREFA: REVISÃO FINAL DA OBRA INTEIRA (relatório, sem reescrever).',
         'Avalie: promessa do título cumprida? capítulos em ordem certa? repetições entre capítulos? buracos de argumento/enredo?',
         'começo e fim conversam? termos consistentes? o que cortar sem perda? Entregue achados priorizados (alta/média/baixa) com capítulo indicado.',
         'RESUMO POR CAPÍTULO:\n' + p.chapters.map(function (c, i) {
-          return (i + 1) + '. ' + c.title + ' — ' + c.sections.map(function (s) {
+          return (i + 1) + '. ' + c.title + ': ' + c.sections.map(function (s) {
             return s.title + ' (' + wordCount(s.text) + ' palavras' + (s.summary ? ': ' + s.summary.slice(0, 240) : '') + ')';
           }).join('; ');
         }).join('\n')
       ].join('\n');
     } else if (kind === 'capa-sinopse') {
       task = [
-        'TAREFA — EMBALAGEM EDITORIAL.',
+        'TAREFA: EMBALAGEM EDITORIAL.',
         'Entregue: 5 opções de título/subtítulo (se o atual puder melhorar), sinopse de contracapa (120–180 palavras),',
         'texto curto de orelha, descrição para loja online, 7 palavras-chave e um briefing visual de capa (conceito, cores, tipografia, o que evitar).',
         'Nada de promessa que o livro não cumpre, nada de superlativo vazio.'
@@ -15222,13 +15222,13 @@ ${escopoNota}
       return { ok: false, message: 'Não encontrei JSON de esqueleto válido na resposta.' };
     }
     /* Blindagem: esqueleto novo sobre obra com texto escrito nunca apaga em
-       silêncio — exige confirmação explícita e guarda cópia recuperável. */
+       silêncio: exige confirmação explícita e guarda cópia recuperável. */
     var replacesText = chaptersHaveText(p.chapters);
     if (replacesText && !(options && options.confirmReplaceOutline)) {
       return { ok: false, needsConfirmation: true,
         message: 'Este esqueleto substituiria capítulos que já têm texto escrito (' +
           projectWords(p).toLocaleString('pt-BR') + ' palavras). Nada foi alterado: ' +
-          'confirme explicitamente para aplicar — uma cópia dos capítulos atuais fica guardada e pode ser restaurada.' };
+          'confirme explicitamente para aplicar: uma cópia dos capítulos atuais fica guardada e pode ser restaurada.' };
     }
     if (replacesText) {
       p.outlineBackups = (p.outlineBackups || [])
@@ -15425,7 +15425,7 @@ ${escopoNota}
   function promptPack(p) {
     p = normalizeProject(p);
     return p.batches.filter(function (b) { return b.status !== 'aplicado'; }).map(function (b, i) {
-      return '===== LOTE ' + (i + 1) + ' — ' + b.title + ' =====\n\n' + b.prompt;
+      return '===== LOTE ' + (i + 1) + ': ' + b.title + ' =====\n\n' + b.prompt;
     }).join('\n\n\n') || 'Nenhum lote pendente. Gere os lotes na etapa “Lotes para a LLM”.';
   }
   function exampleProject() {
@@ -15438,7 +15438,7 @@ ${escopoNota}
         avoid: 'jargão sem explicação, frase longa enrolada, clichê de IA',
         person: 'segunda pessoa do singular, conversando com o estudante', register: 'claro e caloroso' },
       bible: { premise: 'Fração nasce de repartir e medir; o símbolo vem depois da experiência.',
-        glossary: 'fração — número que expressa parte de um todo ou quociente\nnumerador — quantas partes tomamos\ndenominador — em quantas partes iguais o todo foi dividido' }
+        glossary: 'fração: número que expressa parte de um todo ou quociente\nnumerador, quantas partes tomamos\ndenominador, em quantas partes iguais o todo foi dividido' }
     });
     var c1 = emptyChapter('Repartir para enxergar');
     c1.goal = 'Dar significado à fração a partir de repartição justa.';
@@ -15603,7 +15603,7 @@ ${escopoNota}
       field('Palavras por lote de prompt', 'meta.batchWords', p.meta.batchWords, { type: 'number', min: 400, max: 6000 }) + '</div>' +
       field('Objetivo da obra (o que o leitor ganha)', 'meta.objective', p.meta.objective, { textarea: true, rows: 2 }) +
       field('Tema / assunto', 'meta.theme', p.meta.theme, { textarea: true, rows: 2 }) +
-      '<h4>Voz do autor — o que a LLM deve preservar</h4><div class="row">' +
+      '<h4>Voz do autor: o que a LLM deve preservar</h4><div class="row">' +
       field('Traços da sua escrita', 'voice.traits', p.voice.traits, { textarea: true, placeholder: 'Ex.: direto, exemplos da cozinha, pergunta antes de definir' }) +
       field('Evitar sempre', 'voice.avoid', p.voice.avoid, { textarea: true, placeholder: 'Ex.: jargão sem explicar, clichê, frase enrolada' }) + '</div><div class="row">' +
       field('Pessoa / narrador', 'voice.person', p.voice.person) +
@@ -15614,12 +15614,12 @@ ${escopoNota}
         ' palavras · diversidade lexical ' + String(vm.lexicalDiversity).replace('.', ',') +
         (vm.topWords.length ? ' · palavras frequentes: ' + esc(vm.topWords.join(', ')) : '') + '.</p>' : '') +
       field('Frases/expressões suas a respeitar (uma por linha)', 'voice.lockedExamples', p.voice.lockedExamples, { textarea: true, rows: 2 }) +
-      '<h4>Bíblia da obra — continuidade travada</h4>' +
+      '<h4>Bíblia da obra: continuidade travada</h4>' +
       field('Premissa', 'bible.premise', p.bible.premise, { textarea: true, rows: 2 }) +
       field(p.meta.type === 'ficcao' ? 'Arco da história' : 'Tese central', 'bible.thesisOrArc', p.bible.thesisOrArc, { textarea: true, rows: 2 }) +
       '<div class="row">' +
       field(p.meta.type === 'ficcao' ? 'Personagens (nome, desejo, estado atual)' : 'Conceitos centrais', 'bible.charactersOrConcepts', p.bible.charactersOrConcepts, { textarea: true, rows: 4 }) +
-      field('Glossário travado (termo — definição, um por linha)', 'bible.glossary', p.bible.glossary, { textarea: true, rows: 4 }) + '</div><div class="row">' +
+      field('Glossário travado (termo: definição, um por linha)', 'bible.glossary', p.bible.glossary, { textarea: true, rows: 4 }) + '</div><div class="row">' +
       field('Regras da obra / do universo', 'bible.rules', p.bible.rules, { textarea: true, rows: 3 }) +
       field('Continuidade já estabelecida', 'bible.continuity', p.bible.continuity, { textarea: true, rows: 3 }) + '</div></section>';
 
@@ -15646,7 +15646,7 @@ ${escopoNota}
     /* 3 — Esqueleto e capítulos */
     h += '<section class="card" id="esc-esqueleto"><h3>3 · Esqueleto e capítulos</h3>' +
       '<p class="muted">Esqueleto primeiro, prosa depois: sumário, argumento por capítulo e ponto de tensão antes de gerar texto. ' +
-      'Sem capítulos, gere o lote de esqueleto, leve à LLM e importe a resposta na etapa 4 — os capítulos nascem prontos aqui.</p>' +
+      'Sem capítulos, gere o lote de esqueleto, leve à LLM e importe a resposta na etapa 4, os capítulos nascem prontos aqui.</p>' +
       '<div class="btns"><button class="b gold sm" type="button" data-book-action="single-prompt" data-kind="esqueleto">Gerar lote de esqueleto p/ LLM</button>' +
       '<button class="b sm" type="button" data-book-action="add-chapter">+ Adicionar capítulo</button>' +
       (p.outlineBackups && p.outlineBackups.length
@@ -15696,7 +15696,7 @@ ${escopoNota}
           }).join('') + '</div>'
         : '<div class="empty"><h3>Nenhum lote gerado</h3><p>Monte o esqueleto e clique em “Gerar lotes de escrita que faltam”.</p></div>') +
       (selected
-        ? '<label for="esc-prompt">Prompt do lote selecionado — copie e cole na LLM</label>' +
+        ? '<label for="esc-prompt">Prompt do lote selecionado, copie e cole na LLM</label>' +
           '<textarea id="esc-prompt" rows="14" readonly>' + esc(selected.prompt) + '</textarea>' +
           '<div class="btns"><button class="b gold" type="button" data-book-action="copy-prompt">📋 Copiar prompt</button>' +
           '<button class="b ghost" type="button" data-book-action="mark-sent" data-id="' + esc(selected.id) + '">Marcar como enviado</button>' +
@@ -15730,7 +15730,7 @@ ${escopoNota}
       '<div class="btns"><button class="b" type="button" data-book-action="plan-review">Gerar lotes de revisão p/ LLM</button>' +
       '<button class="b ghost" type="button" data-book-action="single-prompt" data-kind="revisao-final">Lote de revisão final da obra</button></div>' +
       '<label for="esc-review-note">Nota de revisão do autor (decisão, corte, dúvida)</label>' +
-      '<textarea id="esc-review-note" rows="3" placeholder="Ex.: Capítulo 2 — cortar a repetição do exemplo da pizza; manter o tom da abertura."></textarea>' +
+      '<textarea id="esc-review-note" rows="3" placeholder="Ex.: Capítulo 2, cortar a repetição do exemplo da pizza; manter o tom da abertura."></textarea>' +
       '<div class="btns"><button class="b ghost sm" type="button" data-book-action="add-review">Guardar nota</button></div>' +
       (p.reviews.length
         ? '<h4>Relatórios e notas guardados</h4>' + p.reviews.slice().reverse().map(function (r) {
@@ -16417,7 +16417,7 @@ ${escopoNota}
     $('#tabs').innerHTML = GROUPS[activeGroup].tabs.map((t) => {
       const locked = NEED.includes(t[0]) && !S.draft;
       const sel = S.tab === t[0];
-      return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto — clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
+      return '<button id="tab-' + t[0] + '" class="subtab' + (sel ? ' on' : '') + (locked ? ' locked' : '') + '" type="button" role="tab" aria-selected="' + (sel ? 'true' : 'false') + '" aria-controls="main" tabindex="' + (sel ? '0' : '-1') + '" data-a="tab" data-t="' + t[0] + '"' + (locked ? ' title="Precisa de um material aberto: clique para ver o que faz ou abrir o exemplo"' : '') + '>' + t[1] + (locked ? ' 🔒' : '') + '</button>';
     }).join('');
 
     const v = { biblioteca: vBib, mrd: vMrd, criar: vCriar, motion: vMotion, isolab: vIsoLab, plano: vPlano, curriculo: vCurriculo, bimestre: vBimestre, livro: vLivro, escritor: vEscritor, apresentacao: vApres, editor: vEditor, poster: vPoster, apostila: vApostila, auditoria: vAud, exportar: vExp, diario: vDiario, ajuda: vAjuda }[S.tab];
@@ -16897,13 +16897,13 @@ ${escopoNota}
     if (c.validacaoDocenteRegistrada && c.validacaoDocente) {
       return '<div class="find ok" style="margin-top:6px" role="status"><b>Validação docente registrada</b> por ' + esc(c.validacaoDocente.validadoPor) +
         (c.validacaoDocente.validadoEm ? ' em ' + esc(fmt(c.validacaoDocente.validadoEm)) : '') + ': ' + esc(c.validacaoDocente.justificativa) +
-        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Revogar validação</button></div></div>';
+        '<div class="btns"><button class="b ghost sm" type="button" data-a="bimrevogarvalidacao" data-chave="' + chave + '" aria-label="Revogar validação docente de ' + esc(c.codigoObjetivo) + ', ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Revogar validação</button></div></div>';
     }
     const idJ = 'bim-val-just-' + esc(c.codigoObjetivo) + '-' + Array.from(chave).reduce((a, ch) => ((a * 31 + ch.charCodeAt(0)) >>> 0), 7).toString(36);
     return '<div style="margin-top:6px"><span class="pill warn">Validação pedagógica pendente</span>' +
       '<label for="' + idJ + '">Justificativa da validação docente (' + esc(c.codigoObjetivo) + ')</label>' +
       '<input id="' + idJ + '" data-val-just="' + chave + '" placeholder="Por que esta seção desenvolve o objetivo?">' +
-      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + ' — ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Registrar validação docente</button></div>' +
+      '<div class="btns"><button class="b sm" type="button" data-a="bimregistrarvalidacao" data-chave="' + chave + '" data-just="' + idJ + '" aria-label="Registrar validação docente de ' + esc(c.codigoObjetivo) + ', ' + esc(idRef.obra) + ', ' + esc(idRef.volume) + ', ' + esc(idRef.secao) + '">Registrar validação docente</button></div>' +
       '<small class="muted">Usa o nome em “Professor responsável” (portão editorial). Sem registro, a busca em outros volumes continua.</small></div>';
   }
   function vBimestre() {
@@ -17061,7 +17061,7 @@ ${escopoNota}
         '<h3>' + esc(o.descricao) + '</h3><p class="muted">' + esc(years.get(o.ano) || '') + ' · ' + esc(o.bimestres.map((b) => 'B' + b).join(' e ')) + ' · Currículo Priorizado 2027, p. ' + esc(o.paginaOrigem) + '. Código oficial específico de AE: não publicado na fonte consultada.</p>' +
         '<div class="ae-subsection"><b>Habilidades BNCC relacionadas</b><ul>' + (bncc || '<li>Nenhuma habilidade BNCC listada na fonte consultada.</li>') + '</ul></div>' +
         '<div class="ae-subsection"><b>Dimensões observáveis</b><ul>' + dims + '</ul><p class="muted">As dimensões servem para rastreabilidade do ensino e avaliação; não são códigos nem objetivos oficiais adicionais.</p></div>' +
-        '<details class="ae-evidence"><summary>Evidência técnica do MathLab no commit auditado</summary><dl><dt>Módulos</dt><dd>' + modules + '</dd><dt>Grupos legados</dt><dd>' + esc(groups) + ' — referências ordinais da auditoria; não eram IDs persistidos no sistema.</dd><dt>Simulador</dt><dd>' + esc(evidence.simulador || 'Sem evidência de simulador no relatório-base.') + '</dd><dt>Competências observadas</dt><dd>' + esc(evidence.competencias || 'Não registrada.') + '</dd><dt>Lacunas e justificativa</dt><dd>' + esc(evidence.lacunaEJustificativa || 'Não registrada.') + '</dd></dl></details></article>';
+        '<details class="ae-evidence"><summary>Evidência técnica do MathLab no commit auditado</summary><dl><dt>Módulos</dt><dd>' + modules + '</dd><dt>Grupos legados</dt><dd>' + esc(groups) + ', referências ordinais da auditoria; não eram IDs persistidos no sistema.</dd><dt>Simulador</dt><dd>' + esc(evidence.simulador || 'Sem evidência de simulador no relatório-base.') + '</dd><dt>Competências observadas</dt><dd>' + esc(evidence.competencias || 'Não registrada.') + '</dd><dt>Lacunas e justificativa</dt><dd>' + esc(evidence.lacunaEJustificativa || 'Não registrada.') + '</dd></dl></details></article>';
     }).join('');
     const liveCounts = { coberto: coverage.cobertos.length, parcial: coverage.parciais.length, mencionado: coverage.mencionados.length, sem_destino: coverage.semDestino.length };
     return '<section class="curriculum-page" aria-labelledby="curriculum-title"><div class="card curriculum-intro"><div><p class="eyebrow">MATRIZ CURRICULAR · VERSÃO 2027.1</p><h2 id="curriculum-title">Currículo Priorizado de Matemática de São Paulo</h2><p>Base oficial estruturada para os sete segmentos, relacionada à BNCC e ao mapa de planejamento MathLab. A cobertura atual da sua Biblioteca depende de materiais com objetivos e dimensões vinculados.</p></div><button class="b ghost" type="button" data-a="downloadcurriculum">Baixar dados curriculares (JSON)</button></div>' +
@@ -17235,7 +17235,7 @@ ${escopoNota}
           const d = curData(r), last = r.versions[r.versions.length - 1];
           return '<div class="list-item"><div><b>' + esc(d.title) + '</b><br><span class="muted">' + r.versions.length + ' versão(ões) · atualizado ' + fmt(last.at) + '</span> ' + lvlPill(last.audit.level) + '</div><div class="btns"><button class="b sm" data-a="openmat" data-p="' + p.id + '" data-m="' + r.id + '">Abrir</button><button class="b ghost sm" data-a="dupmat" data-m="' + r.id + '">Duplicar</button><button class="b danger sm" data-a="delmat" data-m="' + r.id + '">Excluir</button></div></div>';
         }).join('') : '<p class="muted">Nenhum material ainda. Vá em <b>Criar</b>.</p>') + '</div>' +
-        '<div class="card"><details><summary>Histórico do projeto</summary>' + p.log.slice().reverse().slice(0, 40).map((l) => '<div class="muted">' + fmt(l.at) + ' — ' + esc(l.msg) + '</div>').join('') + '</details></div>';
+        '<div class="card"><details><summary>Histórico do projeto</summary>' + p.log.slice().reverse().slice(0, 40).map((l) => '<div class="muted">' + fmt(l.at) + ', ' + esc(l.msg) + '</div>').join('') + '</details></div>';
     }
     const q = (S.libQuery || '').trim().toLowerCase();
     const vis = lib.projects.filter((x) => (S.showArch || !x.archived) && (!q || [x.name, x.discipline, x.level].concat(x.materials.map((m) => curData(m).title)).join(' ').toLowerCase().includes(q)));
@@ -17245,7 +17245,7 @@ ${escopoNota}
         '<div class="list-item"><div><b>' + esc(x.name) + '</b> ' + (x.archived ? '<span class="pill">arquivado</span>' : '') + '<br><span class="muted">' + esc([x.discipline, x.level].filter(Boolean).join(' · ')) + ' · ' + x.materials.length + ' material(is)</span></div><div class="btns"><button class="b sm" data-a="openproj" data-id="' + x.id + '">Abrir</button><button class="b danger sm" data-a="delprojnobk" data-id="' + x.id + '">Excluir sem backup</button></div></div>').join('')
         : (q ? '<p class="muted">Nenhum projeto corresponde a “' + esc(S.libQuery) + '”.</p>' : '<p class="muted">Nenhum projeto ainda. Crie o primeiro abaixo ou explore o exemplo completo.</p>')) +
       '<label><input type="checkbox" data-a="toggleArch" ' + (S.showArch ? 'checked' : '') + ' style="width:auto"> mostrar arquivados</label></div>' +
-      '<div class="card"><h3>Novo projeto</h3><div class="row"><div><label for="np-name">Nome</label><input id="np-name" placeholder="Ex.: 7º ano — Matemática"></div><div><label for="np-disc">Disciplina</label><input id="np-disc" placeholder="Ex.: Matemática"></div><div><label for="np-level">Etapa de ensino</label><input id="np-level" placeholder="Ex.: 7º ano do Ensino Fundamental"></div></div><div class="btns"><button class="b gold" data-a="newproj">Criar projeto</button><button class="b ghost" data-a="previewdemo">👁️ Ver exemplo completo</button></div></div>' +
+      '<div class="card"><h3>Novo projeto</h3><div class="row"><div><label for="np-name">Nome</label><input id="np-name" placeholder="Ex.: 7º ano, Matemática"></div><div><label for="np-disc">Disciplina</label><input id="np-disc" placeholder="Ex.: Matemática"></div><div><label for="np-level">Etapa de ensino</label><input id="np-level" placeholder="Ex.: 7º ano do Ensino Fundamental"></div></div><div class="btns"><button class="b gold" data-a="newproj">Criar projeto</button><button class="b ghost" data-a="previewdemo">👁️ Ver exemplo completo</button></div></div>' +
       '<div class="card"><h3>Backup e armazenamento da Biblioteca</h3>' +
       (() => {
         const u = storageUsageInfo();
@@ -17309,7 +17309,7 @@ ${escopoNota}
     const msg = manual
       ? '<b>Epistemologia definida manualmente:</b> ' + esc(C.EPISTEMIC[eff].label) + (f.discipline ? ' <span class="muted">(sugestão automática pela disciplina seria ' + esc(C.EPISTEMIC[det].label.split(' (')[0]) + ')</span>' : '')
       : (f.discipline
-        ? '<b>Detecção epistemológica inteligente:</b> para “' + esc(f.discipline) + '”, sugerimos <b>' + esc(C.EPISTEMIC[det].label) + '</b> — você pode alterar manualmente no seletor acima.'
+        ? '<b>Detecção epistemológica inteligente:</b> para “' + esc(f.discipline) + '”, sugerimos <b>' + esc(C.EPISTEMIC[det].label) + '</b>: você pode alterar manualmente no seletor acima.'
         : '<b>Detecção epistemológica inteligente:</b> digite a disciplina para sugerir automaticamente o tipo de conhecimento (editável manualmente).');
     return msg + '<small>A <b>Psicologia Histórico-Cultural</b> fundamenta a organização pedagógica (mediação, ZDP), mas não substitui a epistemologia própria da disciplina.</small>';
   }
@@ -17641,7 +17641,7 @@ ${escopoNota}
     let h = '<div class="card"><div class="btns" style="justify-content:space-between"><h2 style="margin:0">' + esc(d.title) + ' ' + (S.dirty ? '<span class="dirty" id="dirtymark">● alterações não salvas</span>' : '<span class="pill ok" id="dirtymark">salvo</span>') + '</h2>' +
       '<div class="btns"><button class="b gold" data-a="save">💾 Salvar nova versão</button><button class="b ghost" data-a="prev">👁️ Prévia</button><button class="b ghost" data-a="vers">🕘 Versões (' + (rec ? rec.versions.length : 0) + ')</button></div></div>';
     if (S.showPrev) h += '<iframe class="pv" sandbox="" srcdoc="' + esc(C.toHTML(d)) + '"></iframe>';
-    if (S.showVers && rec) h += '<h3>Versões</h3>' + rec.versions.slice().reverse().map((v, i) => '<div class="list-item"><div>' + fmt(v.at) + ' — ' + esc(v.note || '') + ' ' + (v.vid === rec.cur ? '<span class="pill ok">atual</span>' : '') + ' ' + lvlPill(v.audit.level) + ' <span class="muted">nota ' + v.audit.score + '</span></div>' + (v.vid === rec.cur ? '' : '<button class="b ghost sm" data-a="restorever" data-v="' + v.vid + '">Restaurar como nova versão</button>') + '</div>').join('');
+    if (S.showVers && rec) h += '<h3>Versões</h3>' + rec.versions.slice().reverse().map((v, i) => '<div class="list-item"><div>' + fmt(v.at) + ', ' + esc(v.note || '') + ' ' + (v.vid === rec.cur ? '<span class="pill ok">atual</span>' : '') + ' ' + lvlPill(v.audit.level) + ' <span class="muted">nota ' + v.audit.score + '</span></div>' + (v.vid === rec.cur ? '' : '<button class="b ghost sm" data-a="restorever" data-v="' + v.vid + '">Restaurar como nova versão</button>') + '</div>').join('');
     h += '</div>';
     h += '<div class="card"><h3>Contexto do Conhecimento & Identificação</h3>' +
       '<div class="ctx-bar" aria-label="Resumo do contexto do conhecimento"><span class="pill">🧠 ' + esc(C.EPISTEMIC[d.epistemicType].label) + '</span><span class="pill">📘 Perfil: ' + esc(d.contentProfile || 'completo') + '</span><span class="pill">🗣️ ' + esc(d.registro || 'escolar') + '</span><span class="pill">👤 ' + esc(d.destinatario || 'estudante') + '</span><span class="pill ok">Psicologia Histórico-Cultural</span></div>' +
@@ -17702,11 +17702,11 @@ ${escopoNota}
       (p.showCharacter ? '<label for="ps-charpose">Pose do personagem Professor Alê na capa</label><select id="ps-charpose" data-f="poster.characterPose">' + Object.keys(C.CHARACTER_POSES).map((k) => '<option value="' + k + '"' + ((p.characterPose || 'avatars/prof-ale_confiante.png') === k ? ' selected' : '') + '>' + esc(C.CHARACTER_POSES[k]) + '</option>').join('') + '</select>' : '') +
       '<label><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (p.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (sequência editorial em 4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' +
       '<label for="ps-avatar">Foto do autor em “Sobre o Autor” (a capa nunca leva foto)</label><select id="ps-avatar" data-f="poster.avatarChoice">' + Object.keys(C.AVATAR_OPTIONS).map((k) => '<option value="' + k + '"' + ((p.avatarChoice || 'none') === k ? ' selected' : '') + '>' + esc(C.AVATAR_OPTIONS[k]) + '</option>').join('') + '</select>' +
-      '<label for="ps-profale">Variação contextual do Professor Alê por disciplina (opcional para prompt de imagem)</label><select id="ps-profale" data-f="poster.profAleDiscipline"><option value="none"' + ((!p.profAleDiscipline || p.profAleDiscipline === 'none') ? ' selected' : '') + '>Padrão editorial limpo (sem personagem no prompt)</option>' + Object.keys(C.PROFESSOR_ALE_DISCIPLINE_LABELS).map((k) => '<option value="' + k + '"' + (p.profAleDiscipline === k ? ' selected' : '') + '>' + esc(C.PROFESSOR_ALE_DISCIPLINE_LABELS[k]) + ' — ' + esc(C.PROFESSOR_ALE_IDENTITY.disciplines[k]) + '</option>').join('') + '</select>' +
+      '<label for="ps-profale">Variação contextual do Professor Alê por disciplina (opcional para prompt de imagem)</label><select id="ps-profale" data-f="poster.profAleDiscipline"><option value="none"' + ((!p.profAleDiscipline || p.profAleDiscipline === 'none') ? ' selected' : '') + '>Padrão editorial limpo (sem personagem no prompt)</option>' + Object.keys(C.PROFESSOR_ALE_DISCIPLINE_LABELS).map((k) => '<option value="' + k + '"' + (p.profAleDiscipline === k ? ' selected' : '') + '>' + esc(C.PROFESSOR_ALE_DISCIPLINE_LABELS[k]) + ', ' + esc(C.PROFESSOR_ALE_IDENTITY.disciplines[k]) + '</option>').join('') + '</select>' +
       '<p class="muted" style="margin-top:4px;font-size:.82rem">Sugestão automática para “' + esc(d.discipline || 'Matemática') + '”: <b>' + esc(C.getProfessorAleContext(d.discipline).label) + '</b> (' + esc(C.getProfessorAleContext(d.discipline).visual) + ').</p>' +
       '<label for="ps-logo">Logo MathLab</label><select id="ps-logo" data-f="poster.logoChoice">' + Object.keys(C.LOGO_OPTIONS).map((k) => '<option value="' + k + '"' + ((p.logoChoice || 'logo-mathlab-clean.jpg') === k ? ' selected' : '') + '>' + esc(C.LOGO_OPTIONS[k]) + '</option>').join('') + '</select>' +
       '<label for="ps-theme">Tema de cores</label><select id="ps-theme" data-f="poster.theme">' + Object.keys(C.POSTER_THEMES).map((k) => '<option value="' + k + '"' + (p.theme === k ? ' selected' : '') + '>' + esc(C.POSTER_THEMES[k].nome) + '</option>').join('') + '</select>' +
-      inp('poster.title', 'Título do pôster') + inp('poster.subtitle', 'Subtítulo') + inp('poster.author', 'Autor na capa', C.DEFAULT_AUTHOR) + inp('poster.videoTitle', 'Link de videoaula já publicada (título opcional)', 'Ex.: Aula em vídeo — Prof. Alê') + inp('poster.videoUrl', 'Endereço da videoaula já publicada (YouTube, Drive… — o MathLab não cria o vídeo)', 'https://youtube.com/...') + inp('poster.mascot', 'Elemento visual (descrição opcional para a IA de imagem)', 'Ex.: emblema geométrico ou diagrama próprio da disciplina') +
+      inp('poster.title', 'Título do pôster') + inp('poster.subtitle', 'Subtítulo') + inp('poster.author', 'Autor na capa', C.DEFAULT_AUTHOR) + inp('poster.videoTitle', 'Link de videoaula já publicada (título opcional)', 'Ex.: Aula em vídeo, Prof. Alê') + inp('poster.videoUrl', 'Endereço da videoaula já publicada (YouTube, Drive…, o MathLab não cria o vídeo)', 'https://youtube.com/...') + inp('poster.mascot', 'Elemento visual (descrição opcional para a IA de imagem)', 'Ex.: emblema geométrico ou diagrama próprio da disciplina') +
       '<h3>Caixas numeradas</h3>' + p.sections.map((s, i) => '<div class="blk"><div class="row"><div>' + inp('poster.sections.' + i + '.label', 'Rótulo ' + (i + 1), L[i] || '') + '</div><div>' + inp('poster.sections.' + i + '.title', 'Subtítulo (opcional)') + '</div></div>' + area('poster.sections.' + i + '.text', 'Texto', 3) + '<button class="b danger sm" data-a="delsec" data-i="' + i + '">Remover caixa</button></div>').join('') +
       (p.sections.length < 6 ? '<div class="btns"><button class="b ghost" data-a="addsec">+ Caixa numerada</button></div>' : '') +
       '<h3>Caixas extras</h3>' + inp('poster.goldTip', '💡 Dica de ouro') + inp('poster.didYouKnow', 'Você sabia?') + inp('poster.attention', '⚠️ Atenção aos detalhes') +
@@ -17843,8 +17843,8 @@ ${escopoNota}
       (style === 'caderno' && d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.cadernoSemPauta"' + (d.poster.cadernoSemPauta ? ' checked' : '') + '> Modo econômico sem linhas (remove as pautas na tela e no PDF para economizar tinta)</label>' : '') +
       (style === 'caderno' && d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.illustrationsEnabled"' + (d.poster.illustrationsEnabled !== false ? ' checked' : '') + '> Ativar ilustrações pedagógicas automáticas (pode ser desativado bloco a bloco no Editor)</label><p class="muted">A prévia aparece junto ao bloco quando há correspondência segura. Um SVG autoral sempre prevalece.</p>' : '') +
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
-      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante — Imprimir / PDF</button></div>' +
-      '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor — Imprimir / PDF</button></div></div>' +
+      '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante: Imprimir / PDF</button></div>' +
+      '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor: Imprimir / PDF</button></div></div>' +
       '<div class="card"><iframe id="bookFrame" title="Prévia da apostila do estudante" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d, { perfil: 'estudante' })) + '"></iframe></div>';
   }
 
@@ -17856,7 +17856,7 @@ ${escopoNota}
       '<div class="exp-row"><div class="exp-meta"><b>Apostila do Estudante em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Capa, folha de rosto, sumário e miolo sem gabarito, pronto para imprimir ou salvar em PDF.</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlbook">📘 Estudante (HTML)</button><button class="b sm" data-a="printbook">🖨️ Estudante PDF</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>Caderno do Professor em A4</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão completa com gabarito e notas didáticas para uso exclusivo do docente.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlbookdoc">📗 Professor (HTML)</button><button class="b ghost sm" data-a="printbookdoc">🖨️ Professor PDF</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>Material simples em página corrida</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Versão leve para impressão econômica sem capa em pôster.</span></div><div class="btns" style="margin:0"><button class="b ghost sm" data-a="dlhtml">📄 Baixar HTML</button><button class="b ghost sm" data-a="printall">🖨️ Imprimir</button></div></div>' +
-      '<div class="exp-row"><div class="exp-meta"><b>PDF acessível marcado ou livro editorial (LaTeX/EPUB)</b> <span class="exp-badge cli">Requer programa no computador</span><br><span class="muted">PDF acessível: requer Node + Playwright (<code>npm run pdf</code>). Livro editorial via Pandoc/XeLaTeX: <b>atenção — o PDF gerado via LaTeX não é PDF/UA acessível para leitores de tela</b>; use a apostila ou o EPUB3 quando acessibilidade digital for prioridade.</span></div></div></div>' +
+      '<div class="exp-row"><div class="exp-meta"><b>PDF acessível marcado ou livro editorial (LaTeX/EPUB)</b> <span class="exp-badge cli">Requer programa no computador</span><br><span class="muted">PDF acessível: requer Node + Playwright (<code>npm run pdf</code>). Livro editorial via Pandoc/XeLaTeX: <b>atenção, o PDF gerado via LaTeX não é PDF/UA acessível para leitores de tela</b>; use a apostila ou o EPUB3 quando acessibilidade digital for prioridade.</span></div></div></div>' +
       '<div class="exp-group"><h3>📽️ Para projetar em sala</h3>' +
       '<div class="exp-row"><div class="exp-meta"><b>Apresentação PowerPoint (.pptx)</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">Arquivo .pptx 16:9 editável para PowerPoint, LibreOffice Impress ou Google Slides (converte figuras SVG automaticamente).</span></div><div class="btns" style="margin:0"><button class="b gold sm" data-a="dlpptx">📊 Baixar PowerPoint (.pptx)</button><button class="b ghost sm" data-a="dlpptxgab">📊 .pptx com gabarito</button></div></div>' +
       '<div class="exp-row"><div class="exp-meta"><b>Apresentação em sala (slides interativos HTML)</b> <span class="exp-badge">Disponível neste navegador</span><br><span class="muted">HTML único offline com setas, índice (O) e tela cheia (F). Gabarito fora por padrão.</span></div><div class="btns" style="margin:0"><button class="b sm" data-a="openslides">▶️ Abrir apresentação</button><button class="b ghost sm" data-a="dlslides">🎞️ Sem gabarito</button><button class="b ghost sm" data-a="dlslidesgab">🎞️ Com gabarito</button></div></div>' +
@@ -17883,7 +17883,7 @@ ${escopoNota}
         { id: 'e2', data: '2026-04-14', turma_id: '6a', periodo_id: 'b1', tipo: 'retomada', tema: 'Retomada dos erros mais frequentes', habilidades: ['EF06MA08'], resumo: 'Correção coletiva com desenho antes do cálculo.', destaque: true, reflexao: 'Desenhar antes de calcular reduziu a soma de denominadores.' },
       ],
       avaliacoes: [
-        { id: 'av1', data: '2026-03-24', turma_id: '6a', instrumento: 'prova', n_participantes: 28, itens: [{ item: 'Q1 — fração de fração', habilidade: 'EF06MA08', acertos: 12, n: 28, erros_tipicos: [{ descricao: 'Somou numeradores e denominadores', contagem: 9 }] }], intervencao: 'Retomada com barras de papel (14/04).' },
+        { id: 'av1', data: '2026-03-24', turma_id: '6a', instrumento: 'prova', n_participantes: 28, itens: [{ item: 'Q1: fração de fração', habilidade: 'EF06MA08', acertos: 12, n: 28, erros_tipicos: [{ descricao: 'Somou numeradores e denominadores', contagem: 9 }] }], intervencao: 'Retomada com barras de papel (14/04).' },
       ],
     };
   }

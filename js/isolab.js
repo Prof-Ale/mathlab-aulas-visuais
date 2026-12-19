@@ -206,7 +206,7 @@
   function planoSeduc(u) {
     const m = u.material;
     const linhas = [];
-    linhas.push('# Plano de aula — ' + m.title);
+    linhas.push('# Plano de aula: ' + m.title);
     linhas.push('');
     linhas.push('> ' + SELO_RASCUNHO + '. Gerado da unidade didática (mathlab.material/2, contrato 2.4) com cena IsoLab; conferir antes de protocolar.');
     linhas.push('');
@@ -247,7 +247,7 @@
     m.blocks.forEach((b, i) => {
       linhas.push((i + 1) + '. **' + b.title + '** (' + (C.BLOCK_TYPES[b.type] ? C.BLOCK_TYPES[b.type][0] : b.type) + ')');
     });
-    linhas.push((m.blocks.length + 1) + '. **Exploração IsoLab** — abrir a cena no passo ' + u.passo + ', testar parâmetros e registrar conclusões; sem rede, usar o card de contingência e o diagrama da apostila.');
+    linhas.push((m.blocks.length + 1) + '. **Exploração IsoLab**: abrir a cena no passo ' + u.passo + ', testar parâmetros e registrar conclusões; sem rede, usar o card de contingência e o diagrama da apostila.');
     linhas.push('');
     linhas.push('## Justificativa metodológica');
     linhas.push('');
@@ -271,7 +271,7 @@
   function roteiroVideo(u) {
     const cenas = [
       { inicio: 0, fim: 14, papel: 'gancho', narracao: u.mediacao.perguntaDisparadora || ('Você já viu ' + u.cena.titulo.toLowerCase() + ' assim?'), visual: 'Cena IsoLab "' + u.cena.titulo + '" no passo 1, tela cheia.' },
-      { inicio: 14, fim: 29, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum.charAt(0).toLowerCase() + u.mediacao.erroComum.slice(1)) : 'É aqui que a maioria tropeça — olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
+      { inicio: 14, fim: 29, papel: 'erro-comum', narracao: u.mediacao.erroComum ? ('Muita gente tropeça aqui: ' + u.mediacao.erroComum.charAt(0).toLowerCase() + u.mediacao.erroComum.slice(1)) : 'É aqui que a maioria tropeça: olha só.', visual: 'Parâmetros da cena mudando até o erro aparecer; pausa no passo ' + u.passo + '.' },
       { inicio: 29, fim: 44, papel: 'conceito', narracao: u.conceitoChave, visual: 'Passo ' + u.passo + ' de ' + u.cena.totalPassos + ' da cena, com a fórmula em destaque: ' + u.formulaPrincipal },
       { inicio: 44, fim: 52, papel: 'fechamento', narracao: 'Testa você também: abre a simulação, muda os valores e confere se a ideia se mantém.', visual: 'QR Code e endereço da cena: ' + u.link },
     ];

@@ -298,3 +298,23 @@ test('v2.0: racional.js, auditar-v2.js, importFromText v2 e portfolio.js funcion
   assert.strictEqual(Port.verificar(diario, cfg).filter((x) => x.nivel === 'bloqueante').length, 0);
   assert.match(Port.montarHtml(diario, cfg), /Cobertura curricular/);
 });
+
+test('textos de interface e pedidos gerados não usam travessão longo (auditoria 18/12/2026)', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const SEM_COMENTARIO = (l) => !/^\s*(\/\/|\/\*|\*)/.test(l);
+  /* Fora da regra: regex que DETECTA travessão (diálogo, validação de frases do vídeo),
+     célula vazia de tabela, dado oficial do Guia e catálogo gerado do MathLab. */
+  const PERMITIDO = [/\/\(\^\|\\n\)\\s\*—\/g/, /—–\]/, /<td>—<\/td>|\|\| '—'|: '—'|\? '—'/, /\(\?<=\[\.!\?…\]\)/, /\|—\|/];
+  const arquivos = ['app.js', 'core.js', 'escritor-livro.js', 'planejamento.js', 'video.js', 'editorial-prompt.js', 'editorial-audit-ext.js', 'isolab.js'];
+  const achados = [];
+  for (const a of arquivos) {
+    fs.readFileSync(path.join(__dirname, '..', 'js', a), 'utf8').split('\n').forEach((l, i) => {
+      if (!l.includes('—') || !SEM_COMENTARIO(l)) return;
+      if (/^\s{2,}[^'"`<>=;()]*—[^'"`<>=;()]*$/.test(l)) return; // continuação de comentário em bloco
+      if (PERMITIDO.some((r) => r.test(l))) return;
+      achados.push(a + ':' + (i + 1) + ' ' + l.trim().slice(0, 80));
+    });
+  }
+  assert.deepEqual(achados, []);
+});

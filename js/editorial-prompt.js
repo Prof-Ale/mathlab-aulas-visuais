@@ -79,9 +79,9 @@
 **Regras absolutas — identidade MathLab Educação:**
 
 1. **Paleta oficial e apenas ela:**
-   - Azul marinho ${PALETA_OFICIAL.azulMarinho} — cor principal
-   - Amarelo ouro ${PALETA_OFICIAL.amareloOuro} — destaque
-   - Azul de apoio #2F6FA8 e bege claro ${PALETA_OFICIAL.begeClaro} — superfícies e fundo de apoio
+   - Azul marinho ${PALETA_OFICIAL.azulMarinho}, cor principal
+   - Amarelo ouro ${PALETA_OFICIAL.amareloOuro}, destaque
+   - Azul de apoio #2F6FA8 e bege claro ${PALETA_OFICIAL.begeClaro}, superfícies e fundo de apoio
    - Apoio semântico: azul médio ${PALETA_OFICIAL.azulMedio}, laranja ${PALETA_OFICIAL.laranja}, verde ${PALETA_OFICIAL.verde}, roxo ${PALETA_OFICIAL.roxo}, vermelho ${PALETA_OFICIAL.vermelho}
 
 2. **Tipografia institucional implementada:**
@@ -92,7 +92,7 @@
 
 4. **Sem símbolos inventados:** não criar selos, emblemas ou símbolos de certificação genéricos. O único selo válido é o selo circular oficial MathLab.
 
-5. **Metadados proibidos como identidade gráfica:** ${proibidas} são metadados internos de configuração — nunca devem ser usados como logomarcas, selos, assinaturas ou elementos gráficos decorativos não solicitados na capa ou no cabeçalho. **Atenção:** a palavra \`FORMAL\` continua válida como classificação epistemológica (\`Área Formal\` / \`epistemicType: "formal"\`), sendo vedado apenas seu uso como rótulo gráfico ou parte da logomarca.
+5. **Metadados proibidos como identidade gráfica:** ${proibidas} são metadados internos de configuração, nunca devem ser usados como logomarcas, selos, assinaturas ou elementos gráficos decorativos não solicitados na capa ou no cabeçalho. **Atenção:** a palavra \`FORMAL\` continua válida como classificação epistemológica (\`Área Formal\` / \`epistemicType: "formal"\`), sendo vedado apenas seu uso como rótulo gráfico ou parte da logomarca.
 
 6. **Autoria obrigatória:** preservar a identificação **${autor}** exatamente como escrita. Não omitir, não abreviar, não substituir.
 
@@ -108,7 +108,7 @@
 
 **Regras de layout para o miolo A4:**
 
-1. **Fundo branco** com texto escuro — economia de tinta e acessibilidade.
+1. **Fundo branco** com texto escuro, economia de tinta e acessibilidade.
 
 2. **Hierarquia tipográfica obrigatória:**
    Título de unidade › Título de seção › Subtítulo › Corpo de texto › Legenda
@@ -119,7 +119,7 @@
 
 5. **Sumário = miolo:** os títulos e a ordem do sumário devem corresponder exatamente aos títulos e à ordem do miolo. Nenhuma seção pode estar em um sem estar no outro.
 
-6. **Espaço para respostas:** exercícios que exijam resposta escrita devem ter linhas pontilhadas ou áreas em branco explicitamente demarcadas — nunca assumir que o estudante tem papel separado.
+6. **Espaço para respostas:** exercícios que exijam resposta escrita devem ter linhas pontilhadas ou áreas em branco explicitamente demarcadas, nunca assumir que o estudante tem papel separado.
 
 7. **Distribuição equilibrada:** exercícios, exemplos e diagramas distribuídos ao longo das aulas; não concentrar exercícios todos no final.
 
@@ -145,7 +145,7 @@
 
 5. **Correspondência biunívoca exercício ↔ gabarito:** cada questão numerada tem exatamente uma entrada no gabarito, na mesma numeração e ordem. Questão sem resposta no gabarito e resposta sem questão correspondente são ambas bloqueantes.
 
-6. **Representações matemáticas precisas:** reta numérica, diagrama de frações, plano cartesiano e tabelas devem ser construídos com precisão matemática — não como ilustrações decorativas aproximadas.
+6. **Representações matemáticas precisas:** reta numérica, diagrama de frações, plano cartesiano e tabelas devem ser construídos com precisão matemática, não como ilustrações decorativas aproximadas.
 
 7. **Sem divisão por zero** e sem operadores duplicados (ex.: "3 + + 5"). Validar todas as expressões antes de incluir.`;
   }
@@ -165,7 +165,7 @@
     const etapa = cfg.etapa || '(não declarada)';
     const ids = Array.isArray(cfg.objetivoIds) && cfg.objetivoIds.length > 0
       ? cfg.objetivoIds.join(', ')
-      : '⚠ NENHUM OBJETIVO DECLARADO — erro de configuração';
+      : '⚠ NENHUM OBJETIVO DECLARADO: erro de configuração';
 
     return `### D. Currículo
 
@@ -200,7 +200,7 @@
     const dua = cfg.dua !== false;
 
     const linhasPhc = phc
-      ? `**Psicologia Histórico-Cultural (PHC) — aplicação estrutural, não decorativa:**
+      ? `**Psicologia Histórico-Cultural (PHC): aplicação estrutural, não decorativa:**
    - A aprendizagem parte do social para o individual: iniciar com situações-problema contextualizadas antes de formalizar conceitos.
    - Incluir mediação explícita: o que o estudante faz *com apoio* antes do que fará *sozinho*.
    - PHC não é uma etiqueta. Se um bloco declara PHC, a mediação deve ser visível na estrutura didática da atividade.
@@ -208,11 +208,11 @@
       : '';
 
     const linhasDua = dua
-      ? `**DUA 3.0 — integração transversal, não seção separada:**
+      ? `**DUA 3.0: integração transversal, não seção separada:**
    - Múltiplos meios de **representação**: texto, diagrama, exemplo numérico, representação visual e concreta.
    - Múltiplos meios de **engajamento**: contextualização, conexão com o cotidiano, desafio gradual, escolha de caminho.
    - Múltiplos meios de **ação e expressão**: questões abertas, questões estruturadas, construção de representações pelo estudante.
-   - DUA não é uma lista de adaptações no final — deve estar na arquitetura de cada atividade.
+   - DUA não é uma lista de adaptações no final: deve estar na arquitetura de cada atividade.
 `
       : '';
 
@@ -224,7 +224,7 @@ ${linhasPhc}${linhasDua}**Progressão e avaliação:**
 
 2. **Avaliação formativa integrada:** incluir ao menos uma questão por aula que revele a compreensão do estudante, não apenas reprodução de procedimento.
 
-3. **Sem atividades de cópia simples:** toda atividade exige elaboração conceitual pelo estudante — completar, interpretar, aplicar, criar — não apenas copiar ou repetir.
+3. **Sem atividades de cópia simples:** toda atividade exige elaboração conceitual pelo estudante, completar, interpretar, aplicar, criar, não apenas copiar ou repetir.
 
 4. **Níveis de complexidade declarados:** cada exercício deve ter seu nível explicitado (Apropriação → Consolidação → Aprofundamento) conforme o schema da unidade.`;
   }
@@ -261,7 +261,7 @@ ${escopoNota}
 **Regras absolutas de separação:**
 
 1. **Nada de auditoria na apostila do estudante (Caderno do Aluno).**
-   Logs de processamento, avisos técnicos, códigos de regra (QM01, R18, EDA02…), hashes de rastreabilidade, campos JSON, notas de reparo de sintaxe — nada disso pode aparecer no material do estudante. Esses elementos vão exclusivamente no Relatório Técnico de Auditoria.
+   Logs de processamento, avisos técnicos, códigos de regra (QM01, R18, EDA02…), hashes de rastreabilidade, campos JSON, notas de reparo de sintaxe, nada disso pode aparecer no material do estudante. Esses elementos vão exclusivamente no Relatório Técnico de Auditoria.
 
 2. **Gabarito pertence ao Guia do Professor.**
    A apostila do estudante pode ter espaço para respostas (linhas, áreas em branco), mas não as respostas comentadas. O gabarito exclusivo fica no Guia do Professor.
@@ -309,7 +309,7 @@ ${escopoNota}
     ].join('\n\n');
 
     return [
-      '## ⚠️ SEÇÃO EDITORIAL OBRIGATÓRIA — MathLab Aulas Visuais',
+      '## ⚠️ SEÇÃO EDITORIAL OBRIGATÓRIA: MathLab Aulas Visuais',
       '',
       '> Esta seção é parte integrante e obrigatória de **todo** pedido MathLab.',
       '> Define os critérios de qualidade editorial que devem ser aplicados ao produzir',
@@ -319,7 +319,7 @@ ${escopoNota}
       secoes,
       '',
       '---',
-      `*Seção gerada por MathLabEditorialPrompt v1.0.0 em ${new Date().toISOString().slice(0, 10)} — não editar manualmente.*`
+      `*Seção gerada por MathLabEditorialPrompt v1.0.0 em ${new Date().toISOString().slice(0, 10)}, não editar manualmente.*`
     ].join('\n');
   }
 
