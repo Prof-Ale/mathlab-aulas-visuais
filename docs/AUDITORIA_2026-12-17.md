@@ -28,12 +28,12 @@ nada aqui substitui a revisão do professor.
 
 - `examples/material-2.2-exemplo.json` ganhou conteúdo curto nos três blocos e passa na auditoria do app, sem bloqueio.
 - Content-Security-Policy por meta: `object-src 'none'; base-uri 'none'; form-action 'none'`. Uma política com `script-src 'self'` quebraria a paginação da apostila (script dentro de `srcdoc`) e o standalone (scripts embutidos), então não foi aplicada. O `index.html` não tem script nem estilo inline; o risco que sobra está nos HTMLs gerados.
-- Travessão longo trocado na interface principal: título e metadados do `index.html`, título da página e textos de ajuda, das abas e de avisos do `js/app.js`.
+- Travessão longo trocado no `index.html` e, no PR #123, nos textos de interface, nos pedidos para a IA e nos materiais gerados (`app`, `core`, escritor de livros, planejamento, prompt editorial, auditoria editorial e IsoLab). Teste em `tests/core.test.js` impede a volta.
 - Achado retirado: eu havia apontado a falta de link "pular para o conteúdo", mas ele existe ("Ir para o conteúdo principal"). Minha checagem procurava só as palavras "pular" e "skip".
 
 ## Ainda aberto (nenhum bloqueia o uso)
 
-- Travessão longo em textos gerados pelo `js/core.js` (rótulos de estilo, pedidos para a IA e Markdown) e no `js/escritor-livro.js`. Parte é dado que os testes e a análise de diálogo usam (o travessão de diálogo é detectado de propósito). Trocar com critério, texto a texto.
+- Travessão longo nos JSONs de dados e pilotos (`data/`), no catálogo gerado do MathLab e no texto oficial do Guia. São conteúdo de fonte, não texto escrito pelo app.
 - Política CSP completa (`script-src`) depende de tirar os scripts de dentro dos HTMLs gerados.
 - `tools/sincronizar-isolab.mjs --check` precisa de rede e não roda em ambiente fechado.
 
