@@ -223,6 +223,8 @@
 
   /* QR vetorial no slide: módulos escuros como retângulos OOXML (sem imagem,
      escaneável na projeção), quiet zone de 4 módulos sobre fundo branco. */
+  /* O aluno digita o endereço: o slide mostra o domínio com acento; o QR codifica a forma técnica. */
+  function urlExibida(u) { return String(u || '').replace('https://xn--mathlabeducao-7eb3d.com.br/', 'mathlabeducação.com.br/').replace(/^https?:\/\//, ''); }
   function qrShapes(nextId, mod, x, y, lado) {
     const out = [];
     if (!QR) return { shapes: out, nextId };
@@ -322,7 +324,7 @@
         const r = qrShapes(nextId, mod, qx, qy, lado);
         r.shapes.forEach((sh) => shapes.push(sh)); nextId = r.nextId;
         shapes.push(textShape(nextId++, 'QRrotulo-' + mod.id, qx - 250000, qy + lado + 30000, lado + 700000, rotH,
-          singleRunP('Aponte a câmera: ' + mod.nome, nMods >= 3 ? 1100 : 1200, '0D2B5B', true, 'ctr') + singleRunP(mod.url, nMods >= 3 ? 900 : 1000, '1D2433', false, 'ctr')));
+          singleRunP('Aponte a câmera: ' + mod.nome, nMods >= 3 ? 1100 : 1200, '0D2B5B', true, 'ctr') + singleRunP(urlExibida(mod.url), nMods >= 3 ? 900 : 1000, '1D2433', false, 'ctr')));
       });
       if (hasCallout) {
         const cMeta = (C.CALLOUTS && C.CALLOUTS[s.callout.kind]) || ['DESTAQUE', 'gold'];

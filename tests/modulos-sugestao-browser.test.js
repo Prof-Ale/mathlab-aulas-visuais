@@ -63,14 +63,14 @@ test('E2E sugestão de módulo: piloto frações 6º, aprova só no clique (desk
     assert.equal(await botoes.first().getAttribute('data-id'), 'fra', 'piloto: fra é a primeira sugestão');
     // Antes do clique: nenhum vínculo aprovado, nenhum bloco de fixação.
     assert.equal(await page.locator('text=Vínculo aprovado pelo professor').count(), 0);
-    assert.ok(!(await page.content()).includes('MathLab/#fra'), 'link do módulo não existe antes da aprovação');
+    assert.ok(!(await page.content()).includes('.com.br/#fra'), 'link do módulo não existe antes da aprovação');
     await page.locator('#sugestoes-modulo').scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(ROOT, 'tests', '.tmp-modulos-sugestao-desktop.png') });
     // Clique do professor aprova: bloco novo, edição preservada, evidência visível.
     await botoes.first().click();
     await page.waitForSelector('text=Vínculo aprovado pelo professor');
     const corpo = await page.content();
-    assert.ok(corpo.includes('MathLab/#fra'), 'bloco aprovado traz o link do módulo');
+    assert.ok(corpo.includes('.com.br/#fra'), 'bloco aprovado traz o link do módulo');
     assert.ok(corpo.includes('Edição docente do piloto, não apagar.'), 'edição existente preservada');
     assert.equal(await page.locator('button[data-a="aprovarmodulo"][data-id="fra"]').count(), 0,
       'módulo aprovado não é sugerido de novo');

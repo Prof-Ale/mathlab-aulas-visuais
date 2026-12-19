@@ -17,7 +17,7 @@ test('o catálogo cobre do 6º ano à 3ª série, com ids únicos', () => {
 });
 
 test('link, rótulo de série e etapa', () => {
-  assert.equal(K.link('funcafim'), 'https://prof-ale.github.io/MathLab/#funcafim');
+  assert.equal(K.link('funcafim'), 'https://xn--mathlabeducao-7eb3d.com.br/#funcafim');
   assert.equal(K.link('nao_existe'), '');
   assert.equal(K.serieRotulo(6), '6º ano');
   assert.equal(K.serieRotulo(10), '1ª série do Ensino Médio');
@@ -29,7 +29,7 @@ test('link, rótulo de série e etapa', () => {
 
 test('o texto do bloco traz módulo, link e meta, sem travessão longo', () => {
   const t = K.textoFixacao(['funcafim', 'inexistente'], { meta: 8 }); // meta ignorada: fonte única
-  assert.match(t, /\[Abrir no MathLab\]\(https:\/\/prof-ale\.github\.io\/MathLab\/#funcafim\)/);
+  assert.match(t, /\[Abrir no MathLab\]\(https:\/\/xn--mathlabeducao-7eb3d\.com\.br\/#funcafim\)/);
   assert.match(t, new RegExp('acertar ' + K.META_ACERTOS + ' questões'));
   assert.ok(!/inexistente/.test(t));
   assert.ok(!/[—–]/.test(t));
@@ -84,7 +84,8 @@ test('Fase 0: bloco com moduloId imprime QR offline e URL em texto, sem @page co
   const h = C.toApostila(m, { perfil: 'estudante' });
   assert.equal((h.match(/class="mlqr-item"/g) || []).length, 1, 'um cartão QR, sem duplicar estruturado + citado');
   assert.match(h, /QR Code para o módulo MathLab: Frações/);
-  assert.ok(h.includes('<span class="mlqr-url">https://prof-ale.github.io/MathLab/#fra</span>'));
+  assert.ok(h.includes('<span class="mlqr-url">mathlabeducação.com.br/#fra</span>'), 'o aluno vê o domínio com acento');
+  assert.ok(!h.includes('prof-ale.github.io'), 'o endereço antigo nunca é gerado');
   assert.equal((h.match(/@page/g) || []).length, 1, 'só o @page da apostila');
 });
 
@@ -114,7 +115,7 @@ test('perfil estudante: módulo citado só em seção docente não vira QR no ca
   assert.ok(C.toApostila(noAluno, { perfil: 'estudante' }).includes(K.link(b.id)), 'link no texto do aluno continua');
   const estruturado = mk('Texto do aluno.\n\n## Para o professor\n[x](' + K.link(a.id) + ')\n', { mathlab: { moduloId: b.id, grupoIds: [], evidenciaEsperada: 'x' } });
   const h = C.toApostila(estruturado, { perfil: 'estudante' });
-  assert.ok(h.includes(K.link(b.id)) && !h.includes(K.link(a.id)), 'moduloId estruturado vale, o link docente não');
+  assert.ok(h.includes(K.exibir(K.link(b.id))) && !h.includes(K.link(a.id)) && !h.includes(K.exibir(K.link(a.id))), 'moduloId estruturado vale (o cartão mostra o domínio com acento), o link docente não');
 });
 
 test('lacunas: meta de fonte única, QR em slides/PPTX sem vazar docente, troca de módulo', () => {
@@ -131,9 +132,9 @@ test('lacunas: meta de fonte única, QR em slides/PPTX sem vazar docente, troca 
   const m = mk(K.textoFixacao(['fra']), { mathlab: { moduloId: 'fra', grupoIds: [], evidenciaEsperada: K.evidenciaFixacao() } });
   const h = C.toSlides(m);
   assert.match(h, /class="mlqr-item"/); assert.match(h, /QR Code para o módulo MathLab: Frações/);
-  assert.ok(h.includes('https://prof-ale.github.io/MathLab/#fra'));
+  assert.ok(h.includes('https://xn--mathlabeducao-7eb3d.com.br/#fra'));
   const pptx = Buffer.from(P.buildPptxBytes(m, {})).toString('utf8');
-  assert.ok(pptx.includes('QR-fra') && pptx.includes('Aponte a câmera: Frações') && pptx.includes('https://prof-ale.github.io/MathLab/#fra'), 'QR vetorial + URL no PPTX');
+  assert.ok(pptx.includes('QR-fra') && pptx.includes('Aponte a câmera: Frações') && pptx.includes('mathlabeducação.com.br/#fra'), 'QR vetorial + URL no PPTX');
   // PR111 nos slides/PPTX: só docente não vaza; estruturado vale
   const soDoc = mk('Texto do aluno.\n\n## Para o professor\nUse [x](' + K.link('dec') + ')\n');
   assert.ok(!C.toSlides(soDoc).includes('class="mlqr"'), 'slide sem QR docente');
@@ -261,7 +262,7 @@ test('Fase 2: sugestão não aprovada não vaza para o aluno; aprovada gera QR',
         sugestao: { status: 'aprovado', criterio: 'bncc', bnccComuns: ['EF06MA07'], termosComuns: [], explicacao: 'BNCC em comum.', aprovadoPor: 'Prof. Alê', aprovadoEm: '2026-12-16' } } }],
   }));
   const aluno = C.toApostila(aprovada, { perfil: 'estudante' });
-  assert.ok(aluno.includes('https://prof-ale.github.io/MathLab/#fra'), 'aprovado chega ao aluno com QR/link');
+  assert.ok(aluno.includes('https://xn--mathlabeducao-7eb3d.com.br/#fra'), 'aprovado chega ao aluno com QR/link');
   assert.ok(!aluno.includes('BNCC em comum'), 'evidência da sugestão é registro docente, não texto do aluno');
   assert.ok(!C.toSlides(aprovada).includes('BNCC em comum'), 'nem no slide');
 });
@@ -340,4 +341,15 @@ test('vínculos sugeridos do pai: sugestão explicável, nunca aprovada', () => 
   const n = C.normalize(JSON.parse(JSON.stringify(m)));
   assert.deepEqual(n.blocks[0].mathlab.sugestao, bloco.mathlab.sugestao);
   assert.equal(n.blocks[0].mathlab.moduloId, bloco.mathlab.moduloId);
+});
+
+test('domínio do MathLab dos alunos: link gerado, exibição e reconhecimento do endereço antigo', () => {
+  assert.equal(K.BASE, 'https://xn--mathlabeducao-7eb3d.com.br/');
+  assert.equal(K.link('fra'), 'https://xn--mathlabeducao-7eb3d.com.br/#fra');
+  assert.equal(K.exibir(K.link('fra')), 'mathlabeducação.com.br/#fra');
+  const c = K.citados('mathlabeducação.com.br/#fra, https://xn--mathlabeducao-7eb3d.com.br/#funcafim, prof-ale.github.io/MathLab/#adsub e mathlabeducação.com.br/#zzz');
+  assert.deepEqual(c.validos.sort(), ['adsub', 'fra', 'funcafim']);
+  assert.deepEqual(c.invalidos, ['zzz']);
+  const decomposto = 'mathlabeduca\u0063\u0327a\u0303o.com.br/#fra'.normalize('NFD');
+  assert.deepEqual(K.citados(decomposto).validos, ['fra'], 'aceita o acento decomposto (NFD) colado de outros programas');
 });
