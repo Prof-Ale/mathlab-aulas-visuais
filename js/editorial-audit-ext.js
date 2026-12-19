@@ -293,7 +293,7 @@
       { re: /[+\-×÷*]\s*[+\-×÷*]/,              msg: 'operadores duplicados consecutivos' },
       { re: /\b(\d+)\s+(\d+)\s*\/\s*(\d+)\b/,   msg: 'fração mista sem separador explícito (ex: "2 3/4")' },
       { re: /=\s*=\s*=/,                          msg: 'múltiplos sinais de igual consecutivos' },
-      { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla — verifique se a notação é intencional' },
+      { re: /\d+\s*:\s*\d+\s*:\s*\d+/,           msg: 'razão tripla: verifique se a notação é intencional' },
     ];
 
     function limparFormatacaoMarkdown(s) {
@@ -604,7 +604,7 @@
         if (textoCompleto.includes(palavra)) {
           achados.push(achado('bloqueante', 'EDA08',
             campo,
-            `EDA08: Palavra proibida "${palavra}" encontrada em "${campo}". Verificar toda a seção — metadados internos não podem aparecer como elementos visuais.`
+            `EDA08: Palavra proibida "${palavra}" encontrada em "${campo}". Verificar toda a seção, metadados internos não podem aparecer como elementos visuais.`
           ));
         }
       });

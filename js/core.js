@@ -20,11 +20,11 @@
   const DEFAULT_AUTHOR = 'Prof. Alê Barbosa';
 
   const REGISTROS = {
-    escolar: 'Escolar (anos finais e ensino médio — termo técnico com apoio)',
-    ludico: 'Lúdico (crianças, anos iniciais — frases curtas e narrativa)',
-    acessivel: 'Acessível (público geral — sem jargão, glossário cotidiano)',
-    tecnico: 'Técnico (ensino técnico e graduação — notação formal)',
-    academico: 'Acadêmico (pós-graduação e pesquisa — demonstração e limites)',
+    escolar: 'Escolar (anos finais e ensino médio: termo técnico com apoio)',
+    ludico: 'Lúdico (crianças, anos iniciais, frases curtas e narrativa)',
+    acessivel: 'Acessível (público geral: sem jargão, glossário cotidiano)',
+    tecnico: 'Técnico (ensino técnico e graduação: notação formal)',
+    academico: 'Acadêmico (pós-graduação e pesquisa: demonstração e limites)',
   };
 
   const DESTINATARIOS = {
@@ -42,14 +42,14 @@
 
   const AVATAR_OPTIONS = {
     none: 'Sem foto (apenas emblema editorial da área)',
-    'avatar-prof-ale-1.jpg': 'Prof. Alê — Jaleco e Livro (Pesquisa)',
-    'avatar-prof-ale-2.jpg': 'Prof. Alê — Moletom MathLab',
-    'avatar-prof-ale-3.jpg': 'Prof. Alê — Camisa Marinho MathLab',
-    'avatar-prof-ale-4.jpg': 'Prof. Alê — Camisa Branca e Logo',
+    'avatar-prof-ale-1.jpg': 'Prof. Alê: Jaleco e Livro (Pesquisa)',
+    'avatar-prof-ale-2.jpg': 'Prof. Alê: Moletom MathLab',
+    'avatar-prof-ale-3.jpg': 'Prof. Alê: Camisa Marinho MathLab',
+    'avatar-prof-ale-4.jpg': 'Prof. Alê: Camisa Branca e Logo',
   };
 
   const LOGO_OPTIONS = {
-    'logo-mathlab-clean.jpg': 'Logo MathLab — Fundo Claro',
+    'logo-mathlab-clean.jpg': 'Logo MathLab: Fundo Claro',
     'logo-mathlab-selo.jpg': 'Selo Circular MathLab (Marinho e Dourado)',
     none: 'Sem logo',
   };
@@ -96,7 +96,7 @@
   const PROFESSOR_ALE_IDENTITY = Object.freeze({
     version: '1.0',
     name: 'Professor Alê (Prof. Alê Barbosa)',
-    role: 'Personagem institucional multidisciplinar — professor, pesquisador e mediador do conhecimento',
+    role: 'Personagem institucional multidisciplinar: professor, pesquisador e mediador do conhecimento',
     consistencyRule: 'O personagem muda de roupa complementar, pose, expressão, objetos e cenário conforme a disciplina, mas continua reconhecível como a mesma pessoa.',
     referenceSheets: Object.freeze({
       modelSheet: 'assets/identidade/ficha-oficial-personagem-prof-ale-v1.0.jpg',
@@ -227,7 +227,7 @@
   /* ---------- Calibração pedagógica automática por etapa de ensino ---------- */
   const STAGE_PROFILES = {
     ef_iniciais: {
-      label: 'Ensino Fundamental — Anos Iniciais (1º ao 5º ano)',
+      label: 'Ensino Fundamental: Anos Iniciais (1º ao 5º ano)',
       profundidade: 'Introdutória e concreta, partindo de experiências cotidianas observáveis para primeiras generalizações.',
       linguagem: 'Clara, direta e acolhedora, frases curtas e vocabulário explicado no próprio texto.',
       exemplos: 'Situações concretas do dia a dia com forte apoio visual passo a passo.',
@@ -235,7 +235,7 @@
       registroSugerido: 'escolar',
     },
     ef_finais: {
-      label: 'Ensino Fundamental — Anos Finais (6º ao 9º ano)',
+      label: 'Ensino Fundamental: Anos Finais (6º ao 9º ano)',
       profundidade: 'Intermediária: articula conceitos cotidianos com conceitos científicos e introduz justificativas formais.',
       linguagem: 'Escolar clara com introdução progressiva da terminologia própria da disciplina.',
       exemplos: 'Contextualizados e resolvidos passo a passo, destacando erros típicos.',
@@ -251,7 +251,7 @@
       registroSugerido: 'escolar',
     },
     eja: {
-      label: 'EJA — Educação de Jovens e Adultos',
+      label: 'EJA: Educação de Jovens e Adultos',
       profundidade: 'Essencial e rigorosa, sem infantilização, valorizando saberes prévios de vida e trabalho.',
       linguagem: 'Adulta, respeitosa, objetiva e clara, evitando jargão desnecessário.',
       exemplos: 'Situações reais do mundo do trabalho, finanças pessoais, cidadania e cotidiano adulto.',
@@ -727,7 +727,7 @@
     const k = EMBLEM_META[tipo] ? tipo : 'geral';
     const meta = EMBLEM_META[k];
     const sz = size ? ' width="' + size + '" height="' + size + '"' : '';
-    return '<svg viewBox="0 0 120 120"' + sz + ' role="img" aria-label="Emblema editorial — ' + esc(meta.area) + '"><title>' + esc(meta.area) + '</title>' +
+    return '<svg viewBox="0 0 120 120"' + sz + ' role="img" aria-label="Emblema editorial: ' + esc(meta.area) + '"><title>' + esc(meta.area) + '</title>' +
       '<circle cx="60" cy="60" r="55" fill="#ffffff" stroke="var(--tt,#14264f)" stroke-width="3.4"/>' +
       '<circle cx="60" cy="60" r="47" fill="none" stroke="var(--ac,#f2b705)" stroke-width="2" stroke-dasharray="5 3"/>' +
       meta.glyph +
@@ -1053,7 +1053,7 @@
     const profAleKey = p.profAleDiscipline && PROFESSOR_ALE_IDENTITY.disciplines[p.profAleDiscipline] ? p.profAleDiscipline : '';
     if (profAleKey) {
       const ctx = getProfessorAleContext(m.discipline, profAleKey);
-      L.push('IDENTIDADE VISUAL (PERSONAGEM OFICIAL): Professor Alê (' + ctx.label + ') — ' + ctx.visual + '. Elementos permanentes: rosto consistente com óculos e cabelo curto, camisa/marca MathLab em azul marinho (#0D2B5B) e amarelo ouro (#F7B500), estilo cartoon editorial amigável e confiável.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
+      L.push('IDENTIDADE VISUAL (PERSONAGEM OFICIAL): Professor Alê (' + ctx.label + '): ' + ctx.visual + '. Elementos permanentes: rosto consistente com óculos e cabelo curto, camisa/marca MathLab em azul marinho (#0D2B5B) e amarelo ouro (#F7B500), estilo cartoon editorial amigável e confiável.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
     } else {
       L.push('IDENTIDADE VISUAL: Sem personagem ou mascote. Emblema geométrico da área, selo MathLab, capa editorial limpa.' + (p.mascot ? ' Detalhe visual complementar: ' + p.mascot + '.' : ''));
     }
@@ -1062,13 +1062,13 @@
     }
     if (p.interiorStyle === 'caderno') L.push('ESTILO CADERNO ILUSTRADO: fundo de página de caderno pautado com margem azul; ilustrações em traço preto simples de caneta, personagens de palito ou formas geométricas simples, com uma mancha de cor chapada (amarelo-limão ou verde-oliva) sob a cena; números e dados do problema escritos em azul; termos-chave com marca-texto amarelo; definições em caixa azul-clara com sombra de bloco e exemplos em caixa de borda amarela grossa. Cenas do cotidiano que representem exatamente a situação do problema. Arte original, sem copiar livros, personagens ou marcas existentes.');
     L.push('CAIXAS NUMERADAS, cada uma com cor própria, borda grossa, sombra sólida, número em círculo e rótulo em destaque (escreva o texto exatamente como abaixo):');
-    (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ' — ' + s.title : '') + ': "' + s.text + '"'));
+    (p.sections || []).forEach((s, i) => L.push((i + 1) + ') ' + String(s.label || '').toUpperCase() + (s.title ? ', ' + s.title : '') + ': "' + s.text + '"'));
     const ex = [];
     if (p.goldTip) ex.push('DICA DE OURO (ícone de lâmpada): "' + p.goldTip + '"');
     if (p.didYouKnow) ex.push('VOCÊ SABIA? (ícone de lâmpada ou interrogação): "' + p.didYouKnow + '"');
     if (p.attention) ex.push('ATENÇÃO AOS DETALHES! (ícone de alerta, caixa em vermelho): "' + p.attention + '"');
     if (ex.length) L.push('CAIXAS EXTRAS: ' + ex.join(' | '));
-    if ((p.summary || []).length) L.push('FAIXA FINAL "EM RESUMO:" com ' + p.summary.length + ' ícones ilustrados e legendas curtas: ' + p.summary.map((s) => s.icon + ' "' + s.label + (s.text ? ' — ' + s.text : '') + '"').join('; ') + '.');
+    if ((p.summary || []).length) L.push('FAIXA FINAL "EM RESUMO:" com ' + p.summary.length + ' ícones ilustrados e legendas curtas: ' + p.summary.map((s) => s.icon + ' "' + s.label + (s.text ? ', ' + s.text : '') + '"').join('; ') + '.');
     L.push('REGRAS: todo o texto em português do Brasil, escrito exatamente como fornecido, sem erros de ortografia e sem inventar textos extras; letras grandes, manuscritas/arredondadas e legíveis; fundo claro com textura sutil; muitos ícones e pequenas ilustrações relacionadas ao assunto; hierarquia visual clara; sem marca d\'água de terceiros e sem personagens de filmes ou desenhos conhecidos.');
     return L.join('\n');
   }
@@ -1130,7 +1130,7 @@
     return [
       'Use o MathLab Aulas Visuais + Arquitetura Pedagógica Brasileira (v2.0.0) para criar um material didático substantivo e rigoroso.',
       'Autor: ' + auth,
-      'Fundamento pedagógico: Psicologia Histórico-Cultural (Vigotski, Luria, Leontiev — ZDP, mediação semiótica e articulação entre conceitos cotidianos e científicos; nunca atribua scaffolding a Vigotski) articulada aos três planos da APB sem fusão indevida de teorias.',
+      'Fundamento pedagógico: Psicologia Histórico-Cultural (Vigotski, Luria, Leontiev, ZDP, mediação semiótica e articulação entre conceitos cotidianos e científicos; nunca atribua scaffolding a Vigotski) articulada aos três planos da APB sem fusão indevida de teorias.',
       'Princípio epistemológico: a mediação pedagógica NÃO substitui a epistemologia, os métodos nem os critérios de rigor próprios da disciplina.',
       'Disciplina: ' + (r.discipline || '[informe]'),
       'Epistemologia / Tipo de conhecimento: ' + EPISTEMIC[t].label + (r.type && r.type !== 'auto' ? ' (definido manualmente)' : ' (detectado pela disciplina)'),
@@ -1151,14 +1151,14 @@
       'Perfil de conteúdo desejado (' + prof + '): ' + CONTENT_PROFILES[prof],
       'Seções selecionadas (incluir): ' + selSecs.map((x) => x[1]).join(', ') + '.',
       exclSecs.length ? 'Seções NÃO selecionadas (não incluir): ' + exclSecs.map((x) => x[1]).join(', ') + '.' : '',
-      noEx ? 'ATENÇÃO: O professor desmarcou exercícios e gabarito — NÃO inclua lista de exercícios nem gabarito.' : '',
+      noEx ? 'ATENÇÃO: O professor desmarcou exercícios e gabarito, NÃO inclua lista de exercícios nem gabarito.' : '',
       linhasMathLab(r, cal),
       'Padrão obrigatório de qualidade do conteúdo:',
       '  1. Zero frases genéricas de enchimento; cada bloco deve ensinar o objeto em sua estrutura conceitual, com subtítulos, listas, tabelas e exemplos contrastantes.',
       '  2. Mediação observável: inclua perguntas concretas que o professor pode fazer e analise erros típicos como indícios do pensamento do estudante.',
       '  3. Exemplos resolvidos passo a passo (justificando cada passagem, não só dando a resposta final) e gabarito comentado conferido quando houver exercícios.',
       '  4. Recursos visuais que realmente ensinam: inclua ao menos 1 figura SVG limpa com <title> e <desc> (reta numérica, esquema, diagrama, linha do tempo ou mapa conceitual) quando ajudar a compreender o conceito.',
-      '  5. Extensão do miolo: SEM limite máximo de páginas — desenvolva com a profundidade real que o tema e a duração exigem.',
+      '  5. Extensão do miolo: SEM limite máximo de páginas, desenvolva com a profundidade real que o tema e a duração exigem.',
       r.objectives ? 'Objetivos desejados: ' + r.objectives : '',
       'Entregue o material (com 3 a 6 caixas de destaque "callout" nos blocos) e o pôster resumo (author "' + auth + '") no formato ' + SCHEMA + '.',
       'Responda SOMENTE com um bloco de código JSON válido, sem texto antes nem depois.',
@@ -1245,7 +1245,7 @@
   }
 
   /* Vínculo com módulo MathLab: whitelist explícita (bloco e questão).
-     A evidência da sugestão só sobrevive com status 'aprovado' — sugestão
+     A evidência da sugestão só sobrevive com status 'aprovado', sugestão
      ainda não aprovada pelo professor não é gravada no material, não gera
      link/QR para o aluno e não atravessa importação/exportação. */
   function normalizeMathlab(v) {
@@ -1502,7 +1502,7 @@
     });
     if ((raw.questoes || []).length) {
       const qTxt = raw.questoes.map((q, i) => (i + 1) + '. ' + q.enunciado + (q.alternativas ? '\n' + q.alternativas.map((a) => '   - **' + a.letra + ')** ' + a.texto).join('\n') : '')).join('\n\n');
-      const gTxt = raw.questoes.map((q, i) => (i + 1) + '. **Resposta:** ' + q.gabarito + (q.resolucao ? ' — ' + q.resolucao : '')).join('\n\n');
+      const gTxt = raw.questoes.map((q, i) => (i + 1) + '. **Resposta:** ' + q.gabarito + (q.resolucao ? ', ' + q.resolucao : '')).join('\n\n');
       blocks.push({ id: uid('b'), type: 'exercicios', title: 'Questões', content: qTxt, svg: '', callout: null });
       blocks.push({ id: uid('b'), type: 'gabarito', title: 'Gabarito comentado', content: gTxt, svg: '', callout: null });
     }
@@ -2289,8 +2289,8 @@
     if (m.prerequisites.length) o.push('## Conhecimentos prévios', '', ...m.prerequisites.map((x) => '- ' + x), '');
     m.blocks.forEach((b) => { o.push('## ' + b.title, '', b.content, ''); if (b.callout) o.push('> **' + CALLOUTS[b.callout.kind][0] + '** ' + b.callout.text, ''); if (b.svg) o.push('*[Figura SVG: exporte o arquivo .svg deste recurso]*', ''); });
     if (m.poster) {
-      o.push('## Apostila visual', '', '**' + m.poster.title + '** — ' + m.poster.subtitle, '');
-      m.poster.sections.forEach((s, i) => o.push((i + 1) + '. **' + s.label + '** — ' + s.text));
+      o.push('## Apostila visual', '', '**' + m.poster.title + '**: ' + m.poster.subtitle, '');
+      m.poster.sections.forEach((s, i) => o.push((i + 1) + '. **' + s.label + '**: ' + s.text));
       if (m.poster.goldTip) o.push('', '💡 **Dica de ouro:** ' + m.poster.goldTip);
       if (m.poster.didYouKnow) o.push('', '**Você sabia?** ' + m.poster.didYouKnow);
       if (m.poster.attention) o.push('', '⚠️ **Atenção:** ' + m.poster.attention);
@@ -2591,7 +2591,7 @@
     const items = (p.sections && p.sections.length)
       ? p.sections.map((s, i) => ({
           num: i + 1,
-          title: (s.label || 'Ponto ' + (i + 1)) + (s.title ? ' — ' + s.title : ''),
+          title: (s.label || 'Ponto ' + (i + 1)) + (s.title ? ': ' + s.title : ''),
           body: inline(s.text || ''),
           color: accents[i % accents.length],
         }))
@@ -2870,7 +2870,7 @@
     /* abertura do miolo: percurso histórico-cultural */
     const profLabel = m.contentProfile === 'expositivo' ? 'Expositivo' : m.contentProfile === 'expositivo_visual' ? 'Expositivo Visual' : m.contentProfile === 'pratica' ? 'Prática' : 'Completo';
     const editionPill = perfil === 'estudante' ? '📘 Caderno do Estudante' : '📗 Caderno do Professor';
-    let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação — dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
+    let intro = '<div id="ml-toc"></div>@@HEAD@@<h2 class="mlh2">Antes de começar</h2><p class="mlsub-hand">Percurso de mediação, dos conhecimentos cotidianos aos científicos</p><div class="mlinfo">' +
       [m.discipline, m.level, editionPill, '🤝 Mediação PHC'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
     if (isEd) intro += '<div class="mled-guide mlmove"><div class="mled-guide-emblema">' + emblemGuide + '</div><div>@@TOC@@</div></div>';
     if (m.poster && m.poster.videoUrl && /^https?:\/\//i.test(m.poster.videoUrl)) {
@@ -2930,7 +2930,7 @@
       const c = CALLOUTS[kind] || CALLOUTS.dica;
       const pose = useChar ? CALLOUT_POSE[kind] || 'avatars/prof-ale_confiante.png' : '';
       return '<div class="mlco ' + c[1] + (extraCls ? ' ' + extraCls : '') + (pose ? ' mlco-char' : '') + '">' +
-        (pose ? '<img src="' + assetSrc(pose) + '" alt="Professor Alê — ' + esc(c[0]) + '">' : '') +
+        (pose ? '<img src="' + assetSrc(pose) + '" alt="Professor Alê: ' + esc(c[0]) + '">' : '') +
         '<div><h4>' + c[0] + '</h4>' + textHtml + '</div></div>';
     };
     const visibleBlocks = perfil === 'estudante'
@@ -2996,7 +2996,7 @@
       const nav = isEd ? '<span class="mlnav"><a href="#ml-toc" title="Sumário">📑</a><a href="#ml-top" title="Início">🏠</a></span>' : '';
       out.push('<div class="mlpage" data-kind="' + p.kind + '">' + p.html.replace('@@HEAD@@', head(p.pn)).replace('@@TOC@@', tocHtml) + '<div class="mlpf">' + nav + '<span>MathLab Educação · ' + esc(m.title) + (m.author ? ' · ' + esc(m.author) : '') + '</span><span>' + p.pn + ' / ' + total + '</span></div></div>');
     });
-    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' — apostila</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + (isCadEco ? ' ml-cad-eco' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(m.title) + ' (apostila)</title>' + getLocalFontsStyleTag({ poster: true, apostila: true }) + getKatexStyleTag() + '<style>' + COVER_CSS + '\n' + POSTER_CSS + '\n' + INFOGRAPHIC_CSS + '\n' + BOOK_CSS + '</style></head><body><div class="mlbook' + (isEd ? ' ml-ed' : '') + (isCad ? ' ml-cad' : '') + (isCadEco ? ' ml-cad-eco' : '') + '" style="' + themeStyle(theme) + '">' + out.join('\n') + '</div>' + BOOK_SCRIPT + '</body></html>';
   }
 
   /* ---------- esqueleto offline (honesto: não finge conteúdo) ---------- */

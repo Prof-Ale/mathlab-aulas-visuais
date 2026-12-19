@@ -311,10 +311,10 @@
   }
   function llmGuidance(p) {
     var llm = String(p.meta.llm || '');
-    if (/claude/i.test(llm)) return 'Destino: Claude — priorize fluidez, tom natural em trecho longo e revisão fina de estilo sem engessar.';
-    if (/chatgpt|gpt/i.test(llm)) return 'Destino: ChatGPT — priorize escaleta, diálogo, alternativas de passagem difícil e clareza estrutural.';
-    if (/gemini/i.test(llm)) return 'Destino: Gemini — priorize pesquisa, organização de fontes e objetividade factual; separe fato, inferência e opinião.';
-    return 'Destino: LLM externa à escolha do autor — siga o contrato de saída à risca para a importação funcionar.';
+    if (/claude/i.test(llm)) return 'Destino: Claude. Priorize fluidez, tom natural em trecho longo e revisão fina de estilo sem engessar.';
+    if (/chatgpt|gpt/i.test(llm)) return 'Destino: ChatGPT. Priorize escaleta, diálogo, alternativas de passagem difícil e clareza estrutural.';
+    if (/gemini/i.test(llm)) return 'Destino: Gemini. Priorize pesquisa, organização de fontes e objetividade factual; separe fato, inferência e opinião.';
+    return 'Destino: LLM externa à escolha do autor. Siga o contrato de saída à risca para a importação funcionar.';
   }
   function sourcesBlock(p) {
     var verified = p.research.filter(function (r) { return r.status === 'verificada'; });
@@ -323,7 +323,7 @@
     if (verified.length) {
       lines.push('FONTES VERIFICADAS PELO AUTOR (cite como [F1], [F2]...; reescreva com suas palavras, nunca copie trechos longos):');
       verified.forEach(function (r, i) {
-        lines.push('[F' + (i + 1) + '] ' + [r.source, r.url, r.notes].filter(Boolean).join(' — '));
+        lines.push('[F' + (i + 1) + '] ' + [r.source, r.url, r.notes].filter(Boolean).join(', '));
       });
     } else lines.push('FONTES VERIFICADAS: nenhuma ainda. Não invente referência, autor, ano, página, norma ou estatística.');
     if (pending.length) {
@@ -363,13 +363,13 @@
   function outlineBlock(p) {
     if (!p.chapters.length) return 'ESQUELETO ATUAL: nenhum capítulo ainda.';
     return 'ESQUELETO ATUAL:\n' + p.chapters.map(function (c, i) {
-      return (i + 1) + '. ' + c.title + (c.goal ? ' — ' + c.goal : '') +
+      return (i + 1) + '. ' + c.title + (c.goal ? ': ' + c.goal : '') +
         '\n   Seções: ' + c.sections.map(function (s) { return s.title; }).join(' · ');
     }).join('\n');
   }
   function contextPack(p, chapter, section) {
     var parts = [
-      'OBRA: “' + (p.meta.title || '(sem título)') + '”' + (p.meta.subtitle ? ' — ' + p.meta.subtitle : ''),
+      'OBRA: “' + (p.meta.title || '(sem título)') + '”' + (p.meta.subtitle ? ': ' + p.meta.subtitle : ''),
       'Tipo: ' + (TYPES[p.meta.type] || p.meta.type) + ' · Público: ' + (p.meta.audience || '(definir)') +
         ' · Meta: ~' + p.meta.pagesTarget + ' páginas (~' + targetWords(p).toLocaleString('pt-BR') + ' palavras)',
       p.meta.objective ? 'Objetivo da obra: ' + p.meta.objective : '',
@@ -402,7 +402,7 @@
   function reviewScopeNote(section) {
     var s = reviewSlice(section ? section.text : '');
     return s.partial
-      ? 'ATENÇÃO — TRECHO PARCIAL: a seção tem ' + s.total + ' caracteres e este lote envia só os ' +
+      ? 'ATENÇÃO. TRECHO PARCIAL: a seção tem ' + s.total + ' caracteres e este lote envia só os ' +
         s.chars + ' primeiros. Devolva SOMENTE esse trecho revisado; o restante da seção não foi ' +
         'enviado, será preservado automaticamente e não deve ser reescrito nem resumido.'
       : 'A seção inteira vai neste lote; devolva a seção inteira revisada.';
@@ -435,9 +435,9 @@
     var task = '';
     if (kind === 'pesquisa') {
       task = [
-        'TAREFA — PESQUISA ANTES DA PROSA.',
+        'TAREFA: PESQUISA ANTES DA PROSA.',
         'Para cada pergunta pendente abaixo, entregue: (1) resposta curta e verificável; (2) fonte real com autor/instituição, título, ano e URL quando existir;',
-        '(3) nível de confiança; (4) o que continua incerto. Se não souber ou não puder verificar, escreva NÃO VERIFICADO — nunca invente fonte.',
+        '(3) nível de confiança; (4) o que continua incerto. Se não souber ou não puder verificar, escreva NÃO VERIFICADO, nunca invente fonte.',
         'Separe fato, inferência e opinião. Termine com uma lista “o que o autor precisa conferir pessoalmente”.',
         'Perguntas:\n' + (p.research.filter(function (r) { return r.status === 'pendente'; })
           .map(function (r, i) { return (i + 1) + '. ' + (r.question || r.source); }).join('\n') || '- (adicione perguntas na etapa Pesquisa)')
@@ -445,7 +445,7 @@
     } else if (kind === 'esqueleto') {
       var chaptersGuess = clamp(Math.round(p.meta.pagesTarget / 12), 3, 40);
       task = [
-        'TAREFA — ESQUELETO PRIMEIRO, SEM PROSA.',
+        'TAREFA: ESQUELETO PRIMEIRO, SEM PROSA.',
         'Proponha a arquitetura completa da obra para ~' + p.meta.pagesTarget + ' páginas (referência inicial: cerca de ' + chaptersGuess + ' capítulos, ajuste com justificativa no campo goal).',
         'Cada capítulo precisa de: argumento/objetivo, tensão ou pergunta que o move, e seções com objetivo próprio.',
         'Nada de capítulo genérico (“Introdução”, “Conclusão” vazios): título deve prometer conteúdo concreto.',
@@ -457,7 +457,7 @@
       var part = num(spec.part, 1), parts = num(spec.parts, 1);
       var tail = section && section.text ? section.text.slice(-1800) : '';
       task = [
-        'TAREFA — ESCREVER ESTE LOTE, E SÓ ESTE LOTE.',
+        'TAREFA: ESCREVER ESTE LOTE, E SÓ ESTE LOTE.',
         'Escreva a ' + (parts > 1 ? 'parte ' + part + ' de ' + parts + ' da seção' : 'seção') +
           ' com aproximadamente ' + target + ' palavras (aceitável: ±15%). Bloco curto e coerente vale mais que texto longo e vago.',
         'Comece direto no conteúdo, sem anunciar o que vai fazer. Termine em ponto que puxe a próxima parte, sem fechar a obra.',
@@ -467,25 +467,25 @@
             ? 'Ficção: entre em cena, mostre desejo e obstáculo em ação e diálogo, e saia da cena com algo mudado.'
             : 'Desenvolva uma ideia por vez, com evidência e exemplo concreto antes de generalizar.',
         'Humanizado de verdade: frases de tamanhos variados, palavras concretas, zero clichê de IA, zero enchimento.',
-        tail ? 'CONTINUAÇÃO — o texto já escrito termina assim (continue daí, sem repetir):\n"""' + tail + '"""' : 'É o início desta seção: não repita o título como primeira frase.'
+        tail ? 'CONTINUAÇÃO: o texto já escrito termina assim (continue daí, sem repetir):\n"""' + tail + '"""' : 'É o início desta seção: não repita o título como primeira frase.'
       ].join('\n');
     } else if (kind === 'continuidade') {
       task = [
-        'TAREFA — AUDITORIA DE CONTINUIDADE DESTE CAPÍTULO (não reescreva).',
+        'TAREFA: AUDITORIA DE CONTINUIDADE DESTE CAPÍTULO (não reescreva).',
         'Liste, com trecho citado curto: contradições, termos que mudaram de nome, números/datas divergentes, promessas não cumpridas, repetições e saltos de lógica.',
         'Para cada achado: gravidade (alta/média/baixa) e correção sugerida em uma frase. Se não houver achado, diga isso explicitamente.',
         'TEXTO DO CAPÍTULO:\n"""' + (chapter ? chapter.sections.map(function (s) { return '## ' + s.title + '\n' + s.text; }).join('\n\n').slice(0, 24000) : '') + '"""'
       ].join('\n');
     } else if (kind === 'factcheck') {
       task = [
-        'TAREFA — CHECAGEM FACTUAL DESTA SEÇÃO (não reescreva o texto).',
+        'TAREFA: CHECAGEM FACTUAL DESTA SEÇÃO (não reescreva o texto).',
         'Extraia cada afirmação verificável (número, data, nome, norma, citação, causa-efeito) e classifique: CONFIRMADA pela fonte indicada / SEM FONTE / SUSPEITA.',
         'Nunca invente uma fonte para “confirmar”. Para SEM FONTE e SUSPEITA, diga exatamente o que o autor deve conferir e onde.',
         'TEXTO:\n"""' + (section ? section.text.slice(0, 16000) : '') + '"""'
       ].join('\n');
     } else if (kind === 'linguagem') {
       task = [
-        'TAREFA — CORREÇÃO DE LINGUAGEM EM PORTUGUÊS BRASILEIRO, PRESERVANDO A VOZ.',
+        'TAREFA: CORREÇÃO DE LINGUAGEM EM PORTUGUÊS BRASILEIRO, PRESERVANDO A VOZ.',
         'Corrija ortografia, acentuação, concordância, regência, crase, pontuação e clareza. Corte redundância e frase enrolada.',
         'NÃO mude fato, número, nome, ordem das ideias nem o jeito de falar do autor. Não deixe o texto “com cara de IA”.',
         'Devolva o trecho corrigido no bloco principal (ele substitui só o trecho enviado, com a versão antiga guardada).',
@@ -494,7 +494,7 @@
       ].join('\n');
     } else if (kind === 'humanizar') {
       task = [
-        'TAREFA — HUMANIZAR SEM APAGAR O AUTOR.',
+        'TAREFA: HUMANIZAR SEM APAGAR O AUTOR.',
         'Reescreva só onde soar genérico, robótico ou com clichê de IA. Varie o ritmo das frases, troque abstração por concretude,',
         'mantenha fatos, estrutura e as expressões próprias do autor. Se um trecho já soa humano, deixe como está.',
         'Devolva o trecho humanizado no bloco principal.',
@@ -503,18 +503,18 @@
       ].join('\n');
     } else if (kind === 'revisao-final') {
       task = [
-        'TAREFA — REVISÃO FINAL DA OBRA INTEIRA (relatório, sem reescrever).',
+        'TAREFA: REVISÃO FINAL DA OBRA INTEIRA (relatório, sem reescrever).',
         'Avalie: promessa do título cumprida? capítulos em ordem certa? repetições entre capítulos? buracos de argumento/enredo?',
         'começo e fim conversam? termos consistentes? o que cortar sem perda? Entregue achados priorizados (alta/média/baixa) com capítulo indicado.',
         'RESUMO POR CAPÍTULO:\n' + p.chapters.map(function (c, i) {
-          return (i + 1) + '. ' + c.title + ' — ' + c.sections.map(function (s) {
+          return (i + 1) + '. ' + c.title + ': ' + c.sections.map(function (s) {
             return s.title + ' (' + wordCount(s.text) + ' palavras' + (s.summary ? ': ' + s.summary.slice(0, 240) : '') + ')';
           }).join('; ');
         }).join('\n')
       ].join('\n');
     } else if (kind === 'capa-sinopse') {
       task = [
-        'TAREFA — EMBALAGEM EDITORIAL.',
+        'TAREFA: EMBALAGEM EDITORIAL.',
         'Entregue: 5 opções de título/subtítulo (se o atual puder melhorar), sinopse de contracapa (120–180 palavras),',
         'texto curto de orelha, descrição para loja online, 7 palavras-chave e um briefing visual de capa (conceito, cores, tipografia, o que evitar).',
         'Nada de promessa que o livro não cumpre, nada de superlativo vazio.'
@@ -614,13 +614,13 @@
       return { ok: false, message: 'Não encontrei JSON de esqueleto válido na resposta.' };
     }
     /* Blindagem: esqueleto novo sobre obra com texto escrito nunca apaga em
-       silêncio — exige confirmação explícita e guarda cópia recuperável. */
+       silêncio: exige confirmação explícita e guarda cópia recuperável. */
     var replacesText = chaptersHaveText(p.chapters);
     if (replacesText && !(options && options.confirmReplaceOutline)) {
       return { ok: false, needsConfirmation: true,
         message: 'Este esqueleto substituiria capítulos que já têm texto escrito (' +
           projectWords(p).toLocaleString('pt-BR') + ' palavras). Nada foi alterado: ' +
-          'confirme explicitamente para aplicar — uma cópia dos capítulos atuais fica guardada e pode ser restaurada.' };
+          'confirme explicitamente para aplicar: uma cópia dos capítulos atuais fica guardada e pode ser restaurada.' };
     }
     if (replacesText) {
       p.outlineBackups = (p.outlineBackups || [])
@@ -817,7 +817,7 @@
   function promptPack(p) {
     p = normalizeProject(p);
     return p.batches.filter(function (b) { return b.status !== 'aplicado'; }).map(function (b, i) {
-      return '===== LOTE ' + (i + 1) + ' — ' + b.title + ' =====\n\n' + b.prompt;
+      return '===== LOTE ' + (i + 1) + ': ' + b.title + ' =====\n\n' + b.prompt;
     }).join('\n\n\n') || 'Nenhum lote pendente. Gere os lotes na etapa “Lotes para a LLM”.';
   }
   function exampleProject() {
@@ -830,7 +830,7 @@
         avoid: 'jargão sem explicação, frase longa enrolada, clichê de IA',
         person: 'segunda pessoa do singular, conversando com o estudante', register: 'claro e caloroso' },
       bible: { premise: 'Fração nasce de repartir e medir; o símbolo vem depois da experiência.',
-        glossary: 'fração — número que expressa parte de um todo ou quociente\nnumerador — quantas partes tomamos\ndenominador — em quantas partes iguais o todo foi dividido' }
+        glossary: 'fração: número que expressa parte de um todo ou quociente\nnumerador, quantas partes tomamos\ndenominador, em quantas partes iguais o todo foi dividido' }
     });
     var c1 = emptyChapter('Repartir para enxergar');
     c1.goal = 'Dar significado à fração a partir de repartição justa.';
@@ -995,7 +995,7 @@
       field('Palavras por lote de prompt', 'meta.batchWords', p.meta.batchWords, { type: 'number', min: 400, max: 6000 }) + '</div>' +
       field('Objetivo da obra (o que o leitor ganha)', 'meta.objective', p.meta.objective, { textarea: true, rows: 2 }) +
       field('Tema / assunto', 'meta.theme', p.meta.theme, { textarea: true, rows: 2 }) +
-      '<h4>Voz do autor — o que a LLM deve preservar</h4><div class="row">' +
+      '<h4>Voz do autor: o que a LLM deve preservar</h4><div class="row">' +
       field('Traços da sua escrita', 'voice.traits', p.voice.traits, { textarea: true, placeholder: 'Ex.: direto, exemplos da cozinha, pergunta antes de definir' }) +
       field('Evitar sempre', 'voice.avoid', p.voice.avoid, { textarea: true, placeholder: 'Ex.: jargão sem explicar, clichê, frase enrolada' }) + '</div><div class="row">' +
       field('Pessoa / narrador', 'voice.person', p.voice.person) +
@@ -1006,12 +1006,12 @@
         ' palavras · diversidade lexical ' + String(vm.lexicalDiversity).replace('.', ',') +
         (vm.topWords.length ? ' · palavras frequentes: ' + esc(vm.topWords.join(', ')) : '') + '.</p>' : '') +
       field('Frases/expressões suas a respeitar (uma por linha)', 'voice.lockedExamples', p.voice.lockedExamples, { textarea: true, rows: 2 }) +
-      '<h4>Bíblia da obra — continuidade travada</h4>' +
+      '<h4>Bíblia da obra: continuidade travada</h4>' +
       field('Premissa', 'bible.premise', p.bible.premise, { textarea: true, rows: 2 }) +
       field(p.meta.type === 'ficcao' ? 'Arco da história' : 'Tese central', 'bible.thesisOrArc', p.bible.thesisOrArc, { textarea: true, rows: 2 }) +
       '<div class="row">' +
       field(p.meta.type === 'ficcao' ? 'Personagens (nome, desejo, estado atual)' : 'Conceitos centrais', 'bible.charactersOrConcepts', p.bible.charactersOrConcepts, { textarea: true, rows: 4 }) +
-      field('Glossário travado (termo — definição, um por linha)', 'bible.glossary', p.bible.glossary, { textarea: true, rows: 4 }) + '</div><div class="row">' +
+      field('Glossário travado (termo: definição, um por linha)', 'bible.glossary', p.bible.glossary, { textarea: true, rows: 4 }) + '</div><div class="row">' +
       field('Regras da obra / do universo', 'bible.rules', p.bible.rules, { textarea: true, rows: 3 }) +
       field('Continuidade já estabelecida', 'bible.continuity', p.bible.continuity, { textarea: true, rows: 3 }) + '</div></section>';
 
@@ -1038,7 +1038,7 @@
     /* 3 — Esqueleto e capítulos */
     h += '<section class="card" id="esc-esqueleto"><h3>3 · Esqueleto e capítulos</h3>' +
       '<p class="muted">Esqueleto primeiro, prosa depois: sumário, argumento por capítulo e ponto de tensão antes de gerar texto. ' +
-      'Sem capítulos, gere o lote de esqueleto, leve à LLM e importe a resposta na etapa 4 — os capítulos nascem prontos aqui.</p>' +
+      'Sem capítulos, gere o lote de esqueleto, leve à LLM e importe a resposta na etapa 4, os capítulos nascem prontos aqui.</p>' +
       '<div class="btns"><button class="b gold sm" type="button" data-book-action="single-prompt" data-kind="esqueleto">Gerar lote de esqueleto p/ LLM</button>' +
       '<button class="b sm" type="button" data-book-action="add-chapter">+ Adicionar capítulo</button>' +
       (p.outlineBackups && p.outlineBackups.length
@@ -1088,7 +1088,7 @@
           }).join('') + '</div>'
         : '<div class="empty"><h3>Nenhum lote gerado</h3><p>Monte o esqueleto e clique em “Gerar lotes de escrita que faltam”.</p></div>') +
       (selected
-        ? '<label for="esc-prompt">Prompt do lote selecionado — copie e cole na LLM</label>' +
+        ? '<label for="esc-prompt">Prompt do lote selecionado, copie e cole na LLM</label>' +
           '<textarea id="esc-prompt" rows="14" readonly>' + esc(selected.prompt) + '</textarea>' +
           '<div class="btns"><button class="b gold" type="button" data-book-action="copy-prompt">📋 Copiar prompt</button>' +
           '<button class="b ghost" type="button" data-book-action="mark-sent" data-id="' + esc(selected.id) + '">Marcar como enviado</button>' +
@@ -1122,7 +1122,7 @@
       '<div class="btns"><button class="b" type="button" data-book-action="plan-review">Gerar lotes de revisão p/ LLM</button>' +
       '<button class="b ghost" type="button" data-book-action="single-prompt" data-kind="revisao-final">Lote de revisão final da obra</button></div>' +
       '<label for="esc-review-note">Nota de revisão do autor (decisão, corte, dúvida)</label>' +
-      '<textarea id="esc-review-note" rows="3" placeholder="Ex.: Capítulo 2 — cortar a repetição do exemplo da pizza; manter o tom da abertura."></textarea>' +
+      '<textarea id="esc-review-note" rows="3" placeholder="Ex.: Capítulo 2, cortar a repetição do exemplo da pizza; manter o tom da abertura."></textarea>' +
       '<div class="btns"><button class="b ghost sm" type="button" data-book-action="add-review">Guardar nota</button></div>' +
       (p.reviews.length
         ? '<h4>Relatórios e notas guardados</h4>' + p.reviews.slice().reverse().map(function (r) {

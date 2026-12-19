@@ -250,7 +250,7 @@ function montarCorpo(d, cfg) {
     }).join("")}`);
   }
   if (secoes.has("matriz_cobertura")) {
-    const blocos = matriz(d, cfg).map((m) => `<h3>${esc(m.turma.nome)} — ${esc(m.turma.componente)}${ETAPA[m.turma.etapa] ? ` (${esc(ETAPA[m.turma.etapa])})` : ""}</h3>
+    const blocos = matriz(d, cfg).map((m) => `<h3>${esc(m.turma.nome)}, ${esc(m.turma.componente)}${ETAPA[m.turma.etapa] ? ` (${esc(ETAPA[m.turma.etapa])})` : ""}</h3>
       <table><tr><th>Habilidade</th>${m.periodos.map((p) => `<th>${esc(p.nome)}</th>`).join("")}</tr>
       ${m.linhas.map((l) => `<tr><td>${codHtml(l.codigo)}${l.hab?.descricao ? `<br><span class="nota">${esc(l.hab.descricao)}</span>` : ""}</td>${l.celulas.map((x) => `<td class="c ${x.estado}">${x.estado === "lacuna" ? "lacuna" : x.estado === "vazio" ? "—" : `${x.n} reg.${x.av ? " · aval." : ""}${x.estado === "extra" ? " (não prevista)" : ""}`}</td>`).join("")}</tr>`).join("")}</table>`).join("");
     resumo.push(`<h2>Cobertura curricular</h2>${blocos}
@@ -267,7 +267,7 @@ function montarCorpo(d, cfg) {
   for (const t of c.turmas) {
     const eT = c.entradas.filter((e) => e.turma_id === t.id);
     const aT = c.avals.filter((a) => a.turma_id === t.id);
-    let h = `<section class="pg"><h2>${esc(t.nome)} — ${esc(t.componente)}</h2>`;
+    let h = `<section class="pg"><h2>${esc(t.nome)}, ${esc(t.componente)}</h2>`;
     if (secoes.has("linha_do_periodo")) {
       h += `<h3>Linha do período</h3><table><tr><th>Data</th><th>Tipo</th><th>Tema</th><th>Habilidades</th></tr>${eT.map((e) => `<tr><td>${dataBR(e.data)}</td><td>${esc(TIPO[e.tipo])}</td><td>${esc(e.tema)}</td><td>${(e.habilidades ?? []).map(codHtml).join("<br>")}</td></tr>`).join("")}</table>`;
     }
