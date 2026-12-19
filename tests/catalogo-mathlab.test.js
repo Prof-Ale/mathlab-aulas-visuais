@@ -378,3 +378,34 @@ test('QR da plataforma: fecha a apostila, o último slide e o PPTX, e pode ser d
   const Q = require('../js/qr-svg.js');
   assert.equal(Q.qrMatrix(url).size > 20, true);
 });
+
+test('interruptor do Editor: escolha por material persiste e vale nas três superfícies', () => {
+  const P = require('../js/pptx.js');
+  // material antigo, sem o campo: cartão ligado (comportamento atual)
+  const antigo = C.demo();
+  delete antigo.qrPlataforma;
+  assert.ok(C.toApostila(antigo, { perfil: 'estudante' }).includes('Pratique no MathLab'), 'sem o campo, mantém o cartão');
+  // professor desmarcou no Editor: campo gravado no material, sem opção de exportação
+  const desligado = C.demo();
+  desligado.qrPlataforma = false;
+  for (const perfil of ['estudante', 'docente']) {
+    assert.ok(!C.toApostila(desligado, { perfil }).includes('Pratique no MathLab'), 'apostila ' + perfil + ' sem cartão');
+  }
+  assert.ok(!C.toSlides(desligado, {}).includes('class="mlqr-plat mlqr-plat-slide"'), 'slides sem cartão');
+  assert.ok(!Buffer.from(P.buildPptxBytes(desligado, {})).toString('utf8').includes('QR-plataforma'), 'PPTX sem cartão');
+  // round-trip salvar/reabrir/exportar/importar: o normalize não derruba o campo
+  const reaberto = C.normalize(JSON.parse(JSON.stringify(desligado)));
+  assert.equal(reaberto.qrPlataforma, false, 'desligamento sobrevive ao round-trip');
+  assert.ok(!C.toApostila(reaberto, { perfil: 'estudante' }).includes('Pratique no MathLab'));
+  const importado = C.importFromText(JSON.stringify(desligado));
+  assert.equal(importado.ok, true);
+  assert.equal(importado.material ? importado.material.qrPlataforma : importado.m.qrPlataforma, false, 'importação preserva');
+  // religar: ausência do campo volta a ligar
+  const religado = C.normalize(JSON.parse(JSON.stringify(antigo)));
+  assert.equal(religado.qrPlataforma, undefined);
+  assert.ok(C.toApostila(religado, { perfil: 'docente' }).includes('Pratique no MathLab'));
+  // interruptor alcançável no Editor, em linguagem de professor
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.ok(app.includes('Cartão final com QR do MathLab'), 'rótulo do interruptor no Editor');
+  assert.ok(app.includes('data-f="qrPlataforma"'), 'interruptor ligado ao campo do material');
+});

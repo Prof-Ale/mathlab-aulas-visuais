@@ -1469,6 +1469,11 @@
         estadoEditorial: ['GERADO', 'VALIDADO_ESTRUTURALMENTE', 'AUDITADO_AUTOMATICAMENTE'].includes(pv.estadoEditorial) ? pv.estadoEditorial : '' };
     }
     m.ecossistema = normalizeEcossistema(o.ecossistema);
+    /* Cartão final com QR do MathLab: ligado por padrão; só o desligamento
+       explícito do professor (interruptor no Editor) é gravado no material,
+       para sobreviver a salvar/reabrir/exportar/importar. Ausência = ligado,
+       inclusive em material antigo sem o campo. */
+    if (o.qrPlataforma === false) m.qrPlataforma = false;
     if (o._v2) m._v2 = o._v2;
     return m;
   }
