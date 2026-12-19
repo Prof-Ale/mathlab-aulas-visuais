@@ -1693,7 +1693,9 @@
       '<div><label for="ed-profile">Perfil do material</label><select id="ed-profile" data-f="contentProfile">' + Object.keys(C.CONTENT_PROFILES).map((k) => '<option value="' + k + '"' + (d.contentProfile === k ? ' selected' : '') + '>' + esc(C.CONTENT_PROFILES[k]) + '</option>').join('') + '</select></div>' +
       '<div><label for="ed-registro">Registro de linguagem</label><select id="ed-registro" data-f="registro">' + Object.keys(C.REGISTROS).map((k) => '<option value="' + k + '"' + ((d.registro || 'escolar') === k ? ' selected' : '') + '>' + esc(C.REGISTROS[k]) + '</option>').join('') + '</select></div>' +
       '<div><label for="ed-dest">Destinatário</label><select id="ed-dest" data-f="destinatario">' + Object.keys(C.DESTINATARIOS).map((k) => '<option value="' + k + '"' + ((d.destinatario || 'estudante') === k ? ' selected' : '') + '>' + esc(C.DESTINATARIOS[k]) + '</option>').join('') + '</select></div></div>' +
-      area('objectives', 'Objetivos de aprendizagem (um por linha)', 4, true) + area('prerequisites', 'Conhecimentos prévios (um por linha)', 3, true) + '</div>';
+      area('objectives', 'Objetivos de aprendizagem (um por linha)', 4, true) + area('prerequisites', 'Conhecimentos prévios (um por linha)', 3, true) +
+      '<label style="margin:12px 0 0;display:block"><input type="checkbox" style="width:auto" data-f="qrPlataforma"' + (d.qrPlataforma !== false ? ' checked' : '') + '> Cartão final com QR do MathLab</label>' +
+      '<p class="muted" style="margin:4px 0 0">Fecha a apostila (estudante e docente), o slide final e o PowerPoint com o QR e o endereço mathlabeducação.com.br. Desmarque neste material quando não quiser o cartão, por exemplo numa prova. A escolha fica salva neste material.</p></div>';
     h += revisaoDocenteCardHtml(d, rec);
     h += '<div class="card" id="card-reparo"><h3>Conferência e reparo</h3><p class="muted">O ciclo de correção (pedir à IA, colar o JSON, auditar de novo e comparar) fica na barra de ações no topo desta página. Para revisar sem sair do Editor, use os botões dela.</p></div>';
     h += '<div class="card"><h3>Blocos do material</h3>' + d.blocks.map((b, i) => {
@@ -3351,7 +3353,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       else scheduleAutosave();
       const rs = $('#revisao-estado'); if (rs) { const e = C.estadoRevisao(S.draft); rs.textContent = e.texto; rs.className = 'pill ' + (e.validado ? 'ok' : 'warn'); }
       if (S.tab === 'poster' && S.draft.poster) { const pv = $('#posterPreview'); if (pv) pv.innerHTML = (S.draft.poster.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(S.draft) + '</div>' : '') + C.renderPoster(S.draft.poster, S.draft.author, S.draft.epistemicType); }
-      if (/^blocks\.\d+\.(?:type|title|content|svg|image\.alt|illustration\.)/.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled') render();
+      if (/^blocks\.\d+\.(?:type|title|content|svg|image\.alt|illustration\.)/.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled' || el.dataset.f === 'qrPlataforma') render();
     }
   });
   /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) e radiogroups ---------- */
