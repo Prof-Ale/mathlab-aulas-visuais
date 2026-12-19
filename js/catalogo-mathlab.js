@@ -10,7 +10,11 @@
   else root.MathLabCatalogo = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const BASE = 'https://prof-ale.github.io/MathLab/';
+  /* Endereço oficial do MathLab dos alunos (domínio próprio do repositório-pai, CNAME).
+     BASE_LEGADA só é reconhecida em links colados de textos antigos ou da IA; nunca é gerada. */
+  const BASE = 'https://xn--mathlabeducao-7eb3d.com.br/';
+  const BASE_LEGADA = 'https://prof-ale.github.io/MathLab/';
+  const DOMINIO_EXIBIDO = 'mathlabeducação.com.br';
   const CONTRATO = {"schema":"mathlab.catalogo-modulos/1","versao":"2026-12-16-vinculos-sugeridos","fonte":"Prof-Ale/MathLab catalogo-modulos.json","fonteCommit":"cc6bc3c"};
   /* Fonte única da meta de acertos: texto do bloco e evidenciaEsperada leem daqui. */
   const META_ACERTOS = 10;
@@ -24,6 +28,8 @@
   function serieRotulo(ano) { return ano >= 10 ? (ano - 9) + 'ª série do Ensino Médio' : ano + 'º ano'; }
   function etapaDe(ano) { return ano >= 10 ? 'em' : 'ef_finais'; }
   function porId(id) { return POR_ID[id] || null; }
+  /* Na tela e no papel o aluno digita o endereço: mostra o domínio com acento; o QR e o href usam a forma técnica. */
+  function exibir(url) { return String(url || '').replace(BASE, DOMINIO_EXIBIDO + '/').replace(/^https?:\/\//, ''); }
   function link(id) { return POR_ID[id] ? BASE + '#' + id : ''; }
   function porEtapa(etapa) { return MODULOS.filter((m) => etapaDe(m.ano) === etapa); }
   function buscar(texto, filtro) {
@@ -121,8 +127,9 @@
   }
   /* Ids de módulos citados em um texto, pelo link (MathLab/#id). Devolve {validos, invalidos}. */
   function citados(texto) {
-    const ids = []; const re = /prof-ale\.github\.io\/MathLab\/?#([a-z0-9_]+)/gi; let m;
-    while ((m = re.exec(String(texto || '')))) ids.push(m[1].toLowerCase());
+    const ids = []; const re = /(?:prof-ale\.github\.io\/MathLab|xn--mathlabeducao-7eb3d\.com\.br|mathlabeducação\.com\.br)\/?#([a-z0-9_]+)/gi; let m;
+    const txt = String(texto || '').normalize('NFC');
+    while ((m = re.exec(txt))) ids.push(m[1].toLowerCase());
     const unicos = Array.from(new Set(ids));
     return { validos: unicos.filter((i) => POR_ID[i]), invalidos: unicos.filter((i) => !POR_ID[i]) };
   }
@@ -130,5 +137,5 @@
   function listaParaPedido(etapa) {
     return porEtapa(etapa).map((m) => '- ' + m.id + ': ' + m.nome + ' (' + serieRotulo(m.ano) + ')').join('\n');
   }
-  return { BASE, CONTRATO, META_ACERTOS, evidenciaFixacao, MODULOS, serieRotulo, etapaDe, porId, link, porEtapa, buscar, sugerirModulos, textoFixacao, citados, listaParaPedido };
+  return { BASE, BASE_LEGADA, DOMINIO_EXIBIDO, exibir, CONTRATO, META_ACERTOS, evidenciaFixacao, MODULOS, serieRotulo, etapaDe, porId, link, porEtapa, buscar, sugerirModulos, textoFixacao, citados, listaParaPedido };
 });

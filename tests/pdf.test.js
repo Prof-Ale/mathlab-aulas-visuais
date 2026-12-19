@@ -144,7 +144,7 @@ test('renderizador A4: separação rigorosa Estudante vs Professor, capa com 4 o
     limitations: ['Nenhuma fonte externa foi consultada.', 'revisaoProfessor não foi revisado.'],
     blocks: [
       { id: 'b1', type: 'problematizacao', title: 'Duas fatias', content: 'Quem comeu mais pizza?' },
-      { id: 'b2', type: 'conceito', title: 'Aula 1', content: 'Fração $\\frac{3}{4}$ e [Abrir no MathLab](https://prof-ale.github.io/MathLab/#fra).' },
+      { id: 'b2', type: 'conceito', title: 'Aula 1', content: 'Fração $\\frac{3}{4}$ e [Abrir no MathLab](https://xn--mathlabeducao-7eb3d.com.br/#fra).' },
       { id: 'b3', type: 'exemplo', title: 'Aula 1 exemplos', content: 'Exemplo resolvido.' },
       { id: 'b4', type: 'conceito', title: 'Aula 2', content: 'Frações equivalentes.' },
       { id: 'b5', type: 'exemplo', title: 'Aula 2 exemplos', content: 'Mais exemplos.' },
@@ -187,7 +187,7 @@ test('renderizador A4: separação rigorosa Estudante vs Professor, capa com 4 o
   assert.ok(htmlDoc.includes('Caderno do Professor'));
 
   // Links Markdown renderizados como <a> e não sintaxe crua
-  assert.ok(htmlEst.includes('<a href="https://prof-ale.github.io/MathLab/#fra"'), 'link Markdown deve virar <a>');
+  assert.ok(htmlEst.includes('<a href="https://xn--mathlabeducao-7eb3d.com.br/#fra"'), 'link Markdown deve virar <a>');
   assert.ok(!htmlEst.includes('[Abrir no MathLab]('), 'não deve vazar sintaxe Markdown de link');
 
   // Regras CSS e paginação A4 real
@@ -216,7 +216,7 @@ test('duração fica fora da capa e só aparece na Apresentação ao professor',
     { id: 'b1', type: 'conceito', title: 'Aula 1: o que é uma fração', content: '### Tempo sugerido\n\n20 min.\n\n### Definição\n\nParte de um inteiro.' },
     { id: 'b2', type: 'gabarito', title: 'Gabarito comentado', content: '1. 3/5' },
     { id: 'b2b', type: 'exemplo', title: 'Aula 1: exemplos resolvidos', content: 'Exemplo.' },
-    { id: 'b3', type: 'atividade', title: 'Para fixar', content: 'Abra https://prof-ale.github.io/MathLab/#fra e treine.' },
+    { id: 'b3', type: 'atividade', title: 'Para fixar', content: 'Abra https://xn--mathlabeducao-7eb3d.com.br/#fra e treine.' },
     { id: 'b4', type: 'problematizacao', title: 'Aula 0: problematização inicial', content: 'Situação.' },
     { id: 'b5', type: 'atividade', title: 'Aula 4: oficina das tiras', content: 'Atividade.' },
     { id: 'b6', type: 'exercicios', title: 'Aula 5: exercícios graduados', content: 'Lista.' }] });
@@ -231,7 +231,7 @@ test('duração fica fora da capa e só aparece na Apresentação ao professor',
   assert.ok(!seq.includes('Para fixar'), 'bloco sem número de aula não entra na sequência');
   assert.strictEqual((seq.match(/<li>Aula 1/g) || []).length, 1, 'cada aula aparece uma vez');
   assert.ok(doc.includes('Gabarito comentado, com a resolução'));
-  assert.ok(doc.includes('Tempo sugerido, perguntas para a mediação') && doc.includes('href="https://prof-ale.github.io/MathLab/#fra"'));
+  assert.ok(doc.includes('Tempo sugerido, perguntas para a mediação') && doc.includes('href="https://xn--mathlabeducao-7eb3d.com.br/#fra"'));
   assert.ok(doc.includes('Sem fonte externa.') && doc.includes('A revisão pedagógica é sua'));
 });
 

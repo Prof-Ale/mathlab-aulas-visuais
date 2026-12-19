@@ -2449,7 +2449,7 @@
       const url = CATALOGO.link(m.id);
       const qr = QR_SVG ? QR_SVG.qrSvg(url, { titulo: 'QR Code para o módulo MathLab: ' + m.nome, tamanho: tamanho || 132 }) : '';
       return '<div class="mlqr-item">' + qr + '<div><b>' + esc(m.nome) + ' (' + esc(CATALOGO.serieRotulo(m.ano)) + ')</b>'
-        + '<span>Aponte a câmera do celular ou digite:</span><br><span class="mlqr-url">' + esc(url) + '</span></div></div>';
+        + '<span>Aponte a câmera do celular ou digite:</span><br><span class="mlqr-url">' + esc(CATALOGO.exibir(url)) + '</span></div></div>';
     }).join('');
     return '<div class="mlqr" role="note" aria-label="Módulos do MathLab para praticar">' + itens + '</div>';
   }
@@ -2902,7 +2902,7 @@
       if (temDoc) soProf.push('Tempo sugerido, perguntas para a mediação e o que cada erro revela, dentro de cada aula.');
       if (m.limitations && m.limitations.length) soProf.push('Declaração do que o material não cobre ou não confirmou.');
       const mlIds = [];
-      m.blocks.forEach((b) => { String(b.content || '').replace(/https:\/\/prof-ale\.github\.io\/MathLab\/#([A-Za-z0-9_-]+)/g, (x, id) => { if (mlIds.indexOf(id) < 0) mlIds.push(id); return x; }); });
+      m.blocks.forEach((b) => { const c = CATALOGO.citados(b.content); c.validos.concat(c.invalidos).forEach((id) => { if (mlIds.indexOf(id) < 0) mlIds.push(id); }); });
       let ap = '@@HEAD@@<h2 class="mlh2">Apresentação ao professor</h2><p class="mlsub-hand">Como este material foi pensado e como usá-lo</p><div class="mlinfo">' +
         [m.discipline, m.level, '📗 Caderno do Professor'].filter(Boolean).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>';
       if (resumo.length) ap += card('📌', '', 'Em resumo', L(resumo), 1);
@@ -2911,7 +2911,7 @@
       const mat = ['O material reúne ' + [nBl('exemplo') && nBl('exemplo') + ' conjunto' + (nBl('exemplo') > 1 ? 's' : '') + ' de exemplos resolvidos', nBl('exercicios') && nBl('exercicios') + ' conjunto' + (nBl('exercicios') > 1 ? 's' : '') + ' de exercícios graduados', nBl('atividade') && nBl('atividade') + ' atividade' + (nBl('atividade') > 1 ? 's' : '')].filter(Boolean).join(', ') + '.'];
       if (soProf.length) mat.push('O Caderno do Estudante sai do mesmo material e <strong>não traz</strong>:');
       ap += card('📖', '', 'Como o material está organizado', '<p>' + mat[0] + '</p>' + (soProf.length ? '<p>' + mat[1] + '</p>' + L(soProf.map(esc)) : ''), 3);
-      if (mlIds.length) ap += card('💻', '', 'Fixação no MathLab', '<p>O estudante treina em módulos do MathLab, que mostram uma explicação quando ele erra.</p>' + L(mlIds.map((id) => '<a href="https://prof-ale.github.io/MathLab/#' + esc(id) + '" target="_blank" rel="noopener">Módulo ' + esc(id) + '</a>')), 2);
+      if (mlIds.length) ap += card('💻', '', 'Fixação no MathLab', '<p>O estudante treina em módulos do MathLab, que mostram uma explicação quando ele erra.</p>' + L(mlIds.map((id) => '<a href="' + esc(CATALOGO.link(id) || (CATALOGO.BASE + '#' + id)) + '" target="_blank" rel="noopener">Módulo ' + esc(id) + '</a>')), 2);
       const conf = [];
       if (m.calculations && m.calculations.length) conf.push('O contrato declara ' + m.calculations.length + ' cálculos para conferência automática com frações exatas. Essa conferência acontece no site, na auditoria do material.');
       if (nQ) conf.push('Há ' + nQ + ' questões registradas com o modo de verificação de cada uma.');
