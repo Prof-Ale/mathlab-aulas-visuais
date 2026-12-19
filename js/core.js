@@ -2359,6 +2359,7 @@
     '.mlqr-item{display:flex;gap:12px;align-items:center;border:2px solid #0D2B5B;border-radius:12px;background:#fffbea;padding:10px 14px;break-inside:avoid;page-break-inside:avoid}',
     '.mlqr-item svg{flex:0 0 auto;border:1.5px solid #0D2B5B;border-radius:6px;background:#fff}',
     '.mlqr-item b{display:block;color:#0D2B5B}.mlqr-url{word-break:break-all;font-weight:700;font-size:12.5px}',
+    '.mlqr-plat{display:flex;gap:14px;align-items:center;border:2px solid #0D2B5B;border-radius:14px;background:#0D2B5B;color:#fff;padding:12px 16px;margin-top:12px;break-inside:avoid;page-break-inside:avoid}.mlqr-plat svg{flex:0 0 auto;border-radius:8px;background:#fff}.mlqr-plat b{display:block;color:#F7B500;font-size:15px}.mlqr-plat .mlqr-url{color:#F7B500}.mlqr-plat .mlqr-sub{display:block;font-size:11.5px;color:#dbe6ff;margin-top:4px}',
     '.mlc-tag{position:absolute;top:-3px;left:-3px;display:flex;align-items:center;gap:7px;background:var(--c);color:#fff;border-radius:14px 12px 12px 0;padding:4px 14px 4px 7px;font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:700;font-size:15px;max-width:94%}',
     '.mlc-num{display:inline-flex;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#fff;color:var(--c);align-items:center;justify-content:center;font-size:14px}',
     '.mlc-ped{display:inline-block;margin:0 0 8px;padding:2px 10px;border-radius:99px;background:#f3f6fc;border:1.5px solid var(--c);color:var(--c);font-size:11.5px;font-weight:800;letter-spacing:.2px}',
@@ -2440,6 +2441,17 @@
     if (b.mathlab) add(String(b.mathlab.moduloId || ''));
     CATALOGO.citados(conteudo === undefined ? b.content : conteudo).validos.forEach(add);
     return ids.map((id) => CATALOGO.MODULOS.find((m) => m.id === id)).filter(Boolean);
+  }
+  /* QR da plataforma (MathLab dos alunos): fecha a apostila e a apresentação.
+     Desligável por material (m.qrPlataforma === false) ou pela opção o.qrPlataforma === false. */
+  function qrPlataformaAtivo(m, o) { return !(o && o.qrPlataforma === false) && !(m && m.qrPlataforma === false) && !!CATALOGO && !!QR_SVG; }
+  function qrPlataformaHtml(tamanho, classe) {
+    if (!CATALOGO || !QR_SVG) return '';
+    const url = CATALOGO.BASE;
+    const qr = QR_SVG.qrSvg(url, { titulo: 'QR Code do MathLab: ' + CATALOGO.DOMINIO_EXIBIDO, tamanho: tamanho || 120 });
+    return '<div class="' + (classe || 'mlqr-plat mlmove') + '" role="note" aria-label="Pratique no MathLab">' + qr
+      + '<div><b>Pratique no MathLab</b><span>Aponte a câmera do celular ou digite:</span><br><span class="mlqr-url">' + esc(CATALOGO.DOMINIO_EXIBIDO) + '</span>'
+      + '<span class="mlqr-sub">Gratuito, do 6º ano ao Ensino Médio, funciona no celular.</span></div></div>';
   }
   /* Cartão impresso por módulo: QR offline + URL em texto (papel não clica). */
   function qrModulosHtml(b, conteudo, tamanho) {
@@ -2974,6 +2986,7 @@
       '<div class="mlsynth-q">3. Uma dúvida ou exemplo próprio para discutir em aula:</div><div class="mlsynth-line"></div></div>';
     if (m.references.length) fin += card('📚', '', 'Referências', '<ul class="mlrefs">' + m.references.map((r) => '<li>' + esc(r.authors) + ' (' + esc(r.year) + '). <em>' + esc(r.title) + '</em>. ' + esc(r.venue) + (r.doi ? ' DOI: ' + esc(r.doi) : '') + ' <small>[acesso: ' + esc(r.accessLevel) + ']</small></li>').join('') + '</ul>', 3);
     if (perfil !== 'estudante' && m.limitations.length) fin += card('⚠️', '', 'Sobre este material', '<ul>' + m.limitations.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul>', 4);
+    if (qrPlataformaAtivo(m, o)) fin += qrPlataformaHtml(120);
     fin += '<div class="mlauthor-box mlmove">' + (m.poster && m.poster.avatarChoice !== 'svg' ? av : '') + '<div><strong>' + esc(m.author || DEFAULT_AUTHOR) + '</strong><br></div></div>';
     if (perfil !== 'estudante') fin += '<div class="mlcolophon mlmove" id="ml-colophon"><div><b>Título:</b> ' + esc(m.title) + '</div><div><b>Autoria:</b> ' + esc(m.author || DEFAULT_AUTHOR) + '</div><div><b>Perfil:</b> ' + esc(profLabel) + '</div><div><b>Estilo do miolo:</b> ' + (isCad ? ('Caderno ilustrado' + (isCadEco ? ' (econômico sem linhas)' : ' (com pauta)')) : (isEd ? 'Editorial Clean' : 'Lúdico / HQ')) + '</div><div><b>Tipografia:</b> ' + (isCad ? 'Patrick Hand · Fredoka · Nunito' : 'Fredoka · Caveat · Nunito') + '</div><div><b>Formato:</b> A4 · Versão ' + VERSION + '</div></div>';
     pages.push({ kind: 'final', html: fin, title: 'Em resumo' });
@@ -3144,7 +3157,7 @@
     });
     if (m.references.length) slides.push({ kind: 'refs', icon: '📚', title: 'Referências', items: m.references.map((r) => [r.authors, r.year ? '(' + r.year + ')' : '', r.title, r.venue].filter(Boolean).join(' ') + (r.doi ? ' DOI: ' + r.doi : '')) });
     if (m.limitations.length) slides.push({ kind: 'lista', icon: '⚠️', title: 'Limitações documentais', items: m.limitations.slice() });
-    slides.push({ kind: 'fim', title: 'Fim', meta: [m.title], status: '', validado: rev.validado });
+    slides.push({ kind: 'fim', title: 'Fim', meta: [m.title], status: '', validado: rev.validado, qrPlataforma: qrPlataformaAtivo(m, o) });
     slides.forEach((s) => { if (s.words > maxW * 1.4) rep.densos++; });
     rep.slides = slides.length;
     return { slides, relatorio: rep, titulo: m.title, idioma: 'pt-BR', motionDuration: motionProject && motionProject.film ? motionProject.film.duration : null };
@@ -3176,6 +3189,7 @@
     '.slide .co.gold{border-color:#b07d00;background:#fff3b8}.slide .co.know{border-color:#0369a1;background:#e0f2fe}.slide .co.warn{border-color:#b91c1c;background:#fee2e2}.slide .co.prova{border-color:#6d28d9;background:#efe6ff}',
     '.slide .co b{display:block;font-size:.8em;letter-spacing:.3px}',
     '.slide.capa,.slide.fim{justify-content:center;background:var(--navy);color:#fff}',
+    '.slide .mlqr-plat{display:flex;gap:22px;align-items:center;margin-top:26px;background:rgba(255,255,255,.08);border:2px solid var(--gold);border-radius:16px;padding:14px 22px;width:max-content;max-width:100%;font-size:24px}.slide .mlqr-plat svg{border-radius:10px;background:#fff;flex:none}.slide .mlqr-plat b{display:block;color:var(--gold);font-size:30px}.slide .mlqr-plat .mlqr-url{color:var(--gold);font-weight:700;font-size:30px}.slide .mlqr-plat .mlqr-sub{display:block;font-size:20px;color:#dbe6ff;margin-top:4px}',
     '.slide.capa h1,.slide.fim h1{font-size:68px;line-height:1.08;margin:0 0 20px;color:#fff;border-bottom:8px solid var(--gold);padding-bottom:14px}',
     '.slide.capa .meta,.slide.fim .meta{font-size:30px;color:#dbe6ff}',
     '.slide .status{margin-top:28px;font-size:24px;background:#fff;color:var(--navy);border-radius:10px;padding:8px 16px;align-self:flex-start;font-weight:700}',
@@ -3232,7 +3246,8 @@
       const motionAttr = s.motionTiming ? ' data-motion-start="' + esc(s.motionTiming.start) + '" data-motion-end="' + esc(s.motionTiming.end) + '" data-motion-id="' + esc(s.motionTiming.id) + '"' : '';
       const head = '<section class="slide ' + s.kind + '" id="' + id + '" data-title="' + esc(s.title) + '"' + motionAttr + ' role="group" aria-roledescription="slide" aria-label="' + esc(label) + '">';
       if (s.kind === 'capa' || s.kind === 'fim') {
-        return head + '<h1>' + esc(s.title) + '</h1><div class="meta">' + s.meta.map(esc).join(' · ') + '</div>' + (s.status ? '<div class="status">' + esc(s.status) + '</div>' : '') + num + '</section>';
+        const qrPlat = s.kind === 'fim' && s.qrPlataforma ? qrPlataformaHtml(170, 'mlqr-plat mlqr-plat-slide') : '';
+        return head + '<h1>' + esc(s.title) + '</h1><div class="meta">' + s.meta.map(esc).join(' · ') + '</div>' + (s.status ? '<div class="status">' + esc(s.status) + '</div>' : '') + qrPlat + num + '</section>';
       }
       if (s.kind === 'lista' || s.kind === 'refs') {
         const tag = s.kind === 'refs' ? 'ul' : 'ul';

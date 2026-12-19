@@ -275,6 +275,13 @@
       const metaTxt = (s.meta || []).join('  ·  ');
       if (metaTxt) shapes.push(textShape(nextId++, 'Meta', 762000, 3950000, 10668000, 620000, singleRunP(metaTxt, 2000, 'C3D0EE', false)));
       if (s.status) shapes.push(textShape(nextId++, 'Status', 762000, 5600000, 9200000, 520000, singleRunP(s.status || '', 1300, '0D2B5B', true), { fillHex: 'F7B500', anchor: 'ctr' }));
+      if (s.kind === 'fim' && s.qrPlataforma && C.CATALOGO_MATHLAB && C.CATALOGO_MATHLAB.BASE) {
+        const cat = C.CATALOGO_MATHLAB, lado = 1700000, qx = 9500000, qy = 4050000;
+        const r = qrShapes(nextId, { id: 'plataforma', url: cat.BASE }, qx, qy, lado);
+        r.shapes.forEach((sh) => shapes.push(sh)); nextId = r.nextId;
+        shapes.push(textShape(nextId++, 'QRrotulo-plataforma', qx - 600000, qy + lado + 40000, lado + 1200000, 560000,
+          singleRunP('Pratique no MathLab', 1400, 'F7B500', true, 'ctr') + singleRunP(cat.DOMINIO_EXIBIDO, 1200, 'FFFFFF', true, 'ctr')));
+      }
       shapes.push(textShape(nextId++, 'Num', 10400000, 6280000, 1200000, 380000, singleRunP(footerNum, 1200, 'C3D0EE', true, 'r')));
     } else {
       shapes.push(rectShape(nextId++, 'BG', 0, 0, W, H, 'FBF8F1'));
@@ -388,7 +395,7 @@
   /* ---------- Montador síncrono e assíncrono do arquivo .pptx ---------- */
   function buildPptxBytes(material, opts) {
     opts = opts || {};
-    const plan = C.slidePlan(material, { gabarito: !!opts.gabarito });
+    const plan = C.slidePlan(material, { gabarito: !!opts.gabarito, qrPlataforma: opts.qrPlataforma });
     const slides = plan.slides || [];
     const preImages = opts.images || {};
     const entries = [];
