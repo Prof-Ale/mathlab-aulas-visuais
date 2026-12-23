@@ -218,6 +218,34 @@ test('mural por turma: colunas por bimestre, cartões com selos, sem rede e com 
   assert.match(P.montarMural(d3, cfg), /<img src="data:image\/png;base64,/);
 });
 
+test('mural não embute foto com rosto fora da regra do P01, mesmo sem destaque', () => {
+  const url = 'data:image/png;base64,ROSTO_SECRETO';
+  const comFoto = (ev) => {
+    const d = diario();
+    d.entradas[0].destaque = false;
+    d.entradas[0].evidencias = [{ id: 'ev-foto', tipo: 'foto', conteudo: 'pessoas', descricao: 'Roda de conversa', dataurl: url, ...ev }];
+    return d;
+  };
+  // Rosto sem borrão, sem destaque: P01 é só aviso, mas o mural não embute nem vaza o dataurl.
+  const dSem = comFoto({ contem_rosto: true, rostos_borrados: false });
+  assert.ok(P.verificar(dSem, ex('escolar')).some((a) => a.regra === 'P01' && a.nivel === 'aviso'), 'P01 continua aviso fora de destaque');
+  const hSem = P.montarMural(dSem, ex('escolar'));
+  assert.ok(!hSem.includes(url), 'dataurl da foto com rosto não aparece no mural');
+  assert.ok(!hSem.includes('ROSTO_SECRETO'), 'nenhum pedaço do dataurl vaza');
+  assert.match(hSem, /Foto: Roda de conversa/, 'vira marcador com a descrição');
+  // Rosto borrado embute; sem rosto embute.
+  assert.ok(P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: true }), ex('escolar')).includes(url), 'rosto borrado embute');
+  assert.ok(P.montarMural(comFoto({ contem_rosto: false }), ex('escolar')).includes(url), 'sem rosto embute');
+  // Perfil externo exige borrão mesmo com autorização registrada e configuração dizendo o contrário.
+  const cfgExt = ex('processo-seletivo'); cfgExt.privacidade = { exigir_rostos_borrados: false };
+  const hExt = P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false, autorizacao_imagem: 'registrada' }), cfgExt);
+  assert.ok(!hExt.includes(url), 'perfil externo não embute rosto sem borrão, mesmo com autorização');
+  // Escolar sem exigir borrão e com autorização registrada embute; sem autorização, não.
+  const cfgEsc = ex('escolar'); cfgEsc.privacidade = { exigir_rostos_borrados: false };
+  assert.ok(P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false, autorizacao_imagem: 'registrada' }), cfgEsc).includes(url), 'escolar sem exigir e com autorização embute');
+  assert.ok(!P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false }), cfgEsc).includes(url), 'escolar sem exigir e sem autorização não embute');
+});
+
 test('flipbook Fase 1: índice, miniaturas, deslize, ir à página e hash no arquivo gerado', () => {
   const h = P.montarFlipbook(diario(), ex('escolar'), { lib: LIB });
   for (const id of ['btn-indice', 'indice', 'btn-miniaturas', 'miniaturas', 'primeira', 'ultima', 'btn-ir', 'form-ir', 'campo-pagina', 'deslize', 'progresso-barra']) {

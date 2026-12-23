@@ -801,6 +801,17 @@ const PERFIS = {
 const perfilDe = (cfg) => (PERFIS[cfg.perfil] ? cfg.perfil : "escolar");
 /** Perfis para fora da escola sempre exigem rostos borrados, mesmo que a configuração diga o contrário. */
 const exigirRostos = (cfg) => perfilDe(cfg) !== "escolar" || cfg.privacidade?.exigir_rostos_borrados !== false;
+/**
+ * Regra única de privacidade da foto (P01), compartilhada entre verificar()
+ * e as saídas que embutem imagem. Foto com rosto só passa com rostos
+ * borrados ou, quando o perfil não exige borrão, com autorização registrada.
+ * Sem rosto, passa. O mural mostra todas as entradas, não só destaques,
+ * então ele filtra por esta regra mesmo quando o P01 é só aviso.
+ */
+const fotoPassaPrivacidade = (ev, exigir) =>
+  !(ev.tipo === "foto" && ev.contem_rosto) ||
+  ev.rostos_borrados === true ||
+  (!exigir && ev.autorizacao_imagem === "registrada");
 
 const CFG_PADRAO = (d, perfil = "escolar") => {
   const pf = PERFIS[perfil] ? perfil : "escolar";
@@ -861,9 +872,8 @@ function verificar(d, cfg, vigiar = []) {
   for (const e of d.entradas) {
     const dentro = incluidas.has(e.id);
     for (const ev of e.evidencias ?? []) {
-      if (ev.tipo === "foto" && ev.contem_rosto) {
-        const ok = ev.rostos_borrados === true || (!exigir && ev.autorizacao_imagem === "registrada");
-        if (!ok) add(dentro && e.destaque ? "bloqueante" : "aviso", "P01", `entradas.${e.id}.${ev.id}`, `foto com rosto sem tratamento (${exigir ? "exige rostos borrados" : "exige borrar ou autorização registrada"}).`);
+      if (ev.tipo === "foto" && ev.contem_rosto && !fotoPassaPrivacidade(ev, exigir)) {
+        add(dentro && e.destaque ? "bloqueante" : "aviso", "P01", `entradas.${e.id}.${ev.id}`, `foto com rosto sem tratamento (${exigir ? "exige rostos borrados" : "exige borrar ou autorização registrada"}).`);
       }
     }
     if (dentro && e.tipo === "aula" && !(e.habilidades?.length)) add("aviso", "P04", `entradas.${e.id}`, "aula sem habilidade: não entra na matriz de cobertura.");
@@ -1510,17 +1520,20 @@ footer{color:#5b6a7a;font-size:13px;text-align:center;padding:0 16px 30px;line-h
 /**
  * Mural por turma em HTML único. Cartões vêm das entradas do diário nos
  * períodos e turmas escolhidos na configuração. Foto só entra embutida se
- * for dataurl de imagem; sem imagem, o cartão mostra um marcador com a
- * descrição da evidência. Nenhum recurso externo é carregado.
+ * for dataurl de imagem E passar na regra de privacidade do P01: o mural
+ * mostra também entradas sem destaque, em que o P01 é só aviso, então foto
+ * com rosto sem tratamento vira marcador com a descrição, sem o dataurl
+ * em lugar nenhum do arquivo. Nenhum recurso externo é carregado.
  */
 function montarMural(d, cfg) {
   const c = contexto(d, cfg);
+  const exigir = exigirRostos(cfg);
   const badge = (h) => (h && !h.verificado ? `<span class="aconf">a conferir</span>` : "");
   const chipHab = (cod) => `<span class="chip">${esc(cod)}${badge(c.catalogo.get(cod))}</span>`;
   const fotoHtml = (e) => {
     const ev = (e.evidencias ?? [])[0];
     if (!ev) return "";
-    if (typeof ev.dataurl === "string" && /^data:image\//i.test(ev.dataurl)) {
+    if (typeof ev.dataurl === "string" && /^data:image\//i.test(ev.dataurl) && fotoPassaPrivacidade(ev, exigir)) {
       return `<figure><img src="${esc(ev.dataurl)}" alt="${esc(ev.descricao)}"><figcaption>${esc(ev.descricao)}</figcaption></figure>`;
     }
     const classe = ["caderno", "mural", "quadro", "pessoas"].includes(ev.conteudo) ? ev.conteudo : "outro";
