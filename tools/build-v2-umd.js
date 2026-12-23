@@ -23,11 +23,14 @@ let aud = rd('tools/auditar-v2.mjs')
 wr('js/auditar-v2.js', wrapUmd('MathLabAuditV2', "require('./racional.js')", 'root.MathLabRacional', aud, 'auditar'));
 
 // 3. portfolio.mjs -> js/portfolio.js
+const libPageFlip = rd('assets/vendor/page-flip/page-flip.browser.js');
 let port = rd('tools/portfolio.mjs')
   .split('// ---- CLI ----')[0]
   .replace(/^#!.*\r?\n/, '')
   .replace(/import\s*\{[^}]+\}\s*from\s*["']node:fs["'];\r?\n/, '')
+  .replace('const libPageFlip = "";', () => 'const libPageFlip = ' + JSON.stringify(libPageFlip) + ';')
   .replace(/export\s+(function|const)\s+/g, '$1 ');
-wr('js/portfolio.js', wrapUmd('MathLabPortfolio', '', '', port, 'CFG_PADRAO, PERFIS, verificar, montarCorpo, montarHtml, montarFlipbook, montarMural, matriz'));
+if (!port.includes('const libPageFlip = "')) throw new Error('build-v2-umd: biblioteca StPageFlip não foi embutida em js/portfolio.js');
+wr('js/portfolio.js', wrapUmd('MathLabPortfolio', '', '', port, 'CFG_PADRAO, PERFIS, verificar, montarCorpo, montarHtml, montarFlipbook, montarMural, matriz, libPageFlip'));
 
 console.log('UMD gerados: js/racional.js, js/auditar-v2.js, js/portfolio.js');

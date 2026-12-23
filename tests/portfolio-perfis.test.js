@@ -305,3 +305,93 @@ test('flipbook no Chromium: hash com clamp, índice, miniaturas e ir à página'
     assert.deepEqual(erros, []);
   } finally { await b.close(); fs.rmSync(out, { recursive: true, force: true }); }
 });
+
+test('flipbook Fase 2: zoom, tela cheia, barra fixa e sinal de rolagem no arquivo gerado', () => {
+  const h = P.montarFlipbook(diario(), ex('escolar'), { lib: LIB });
+  for (const id of ['zoom-menos', 'zoom-mais', 'zoom-rotulo', 'btn-tela-cheia']) assert.ok(h.includes(`id="${id}"`), id);
+  assert.match(h, /NIVEIS_ZOOM/, 'níveis de zoom declarados');
+  assert.match(h, /requestFullscreen/, 'tela cheia com alternância');
+  assert.match(h, /fullscreenchange/, 'estado do botão reflete a tela cheia');
+  assert.match(h, /aria-pressed="false"/);
+  assert.match(h, /position:fixed/, 'barra de controles fixa no celular');
+  assert.match(h, /min-height:48px/, 'alvos de toque confortáveis no celular');
+  assert.match(h, /rola-aviso/, 'sinal de bloco que rola dentro da página');
+  assert.match(h, /Há mais conteúdo/);
+});
+
+test('contracapa: última seção do corpo, com identidade e sem dado inventado', () => {
+  const corpo = P.montarCorpo(diario(), ex('escolar'));
+  const secoes = corpo.split('<section class="pg');
+  assert.match(secoes[secoes.length - 1], /contracapa/, 'contracapa fecha o documento');
+  assert.match(corpo, /MathLab Aulas Visuais/);
+  assert.match(corpo, /Registro, evidência e reflexão, turma a turma/);
+  const h = P.montarFlipbook(diario(), ex('escolar'), { lib: LIB });
+  assert.match(h, /Contracapa/, 'índice nomeia a contracapa');
+});
+
+test('corpo não embute foto de destaque fora da regra do P01, mesmo sem verificar', () => {
+  const url = 'data:image/png;base64,ROSTO_DESTAQUE';
+  const d = diario();
+  const entrada = d.entradas.find((e) => e.destaque) || d.entradas[0];
+  entrada.destaque = true;
+  entrada.evidencias = [{ id: 'ev-dest', tipo: 'foto', conteudo: 'pessoas', descricao: 'Turma reunida', contem_rosto: true, rostos_borrados: false, dataurl: url }];
+  const corpo = P.montarCorpo(d, ex('escolar'));
+  assert.ok(!corpo.includes(url), 'dataurl fora da regra não aparece no corpo');
+  assert.ok(!corpo.includes('ROSTO_DESTAQUE'), 'nenhum pedaço do dataurl vaza');
+  assert.match(corpo, /Foto \(pessoas\)/, 'vira marcador com a descrição');
+  entrada.evidencias[0].rostos_borrados = true;
+  assert.ok(P.montarCorpo(d, ex('escolar')).includes(url), 'rosto borrado embute no destaque');
+});
+
+test('mural Fase 2: linha do tempo cronológica por turma, sem JavaScript', () => {
+  const d = diario(), cfg = ex('escolar');
+  const h = P.montarMural(d, cfg);
+  for (const turma of d.turmas) {
+    assert.ok(h.includes(`id="linha-${turma.id}"`), 'linha do tempo de ' + turma.id);
+    assert.ok(h.includes(`href="#linha-${turma.id}"`), 'atalho para a linha de ' + turma.id);
+  }
+  assert.match(h, /Linha do tempo:/);
+  assert.doesNotMatch(h, /<script>/, 'linha do tempo não precisa de JavaScript');
+  const datas = [...h.matchAll(/class="quando">(\d{2})\/(\d{2})\/(\d{4})/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
+  assert.ok(datas.length >= d.entradas.length, 'cada registro aparece na linha do tempo');
+});
+
+test('download do flipbook sem rede: biblioteca embutida no pacote do site', () => {
+  assert.equal(typeof P.libPageFlip, 'string');
+  assert.ok(P.libPageFlip.length > 10000, 'biblioteca embutida tem o tamanho esperado');
+  assert.equal(P.libPageFlip, LIB, 'embutida é a mesma do arquivo vendor, sem cópia divergente');
+  const h = P.montarFlipbook(diario(), ex('escolar'), { lib: P.libPageFlip });
+  assert.match(h, /id="livro"/);
+  const app = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
+  assert.match(app, /P\.libPageFlip/, 'aplicativo usa a biblioteca embutida antes de qualquer busca');
+});
+
+test('flipbook no Chromium Fase 2: zoom repagina com o livro visível e contracapa fecha', { skip: !temPlaywright && 'playwright não instalado' }, async () => {
+  const { chromium } = require('playwright');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-'));
+  const arq = path.join(out, 'f.html');
+  fs.writeFileSync(arq, P.montarFlipbook(diario(), ex('escolar'), { lib: LIB }));
+  const b = await chromium.launch();
+  try {
+    const pg = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const erros = []; pg.on('pageerror', (e) => erros.push(e.message));
+    await pg.goto('file://' + arq); await pg.waitForTimeout(700);
+    const secoes = await pg.evaluate(() => window.__flipbook.secoes());
+    assert.equal(secoes[secoes.length - 1].nome, 'Contracapa');
+    await pg.evaluate((n) => window.__flipbook.irPara(n), secoes[1].pagina); await pg.waitForTimeout(900);
+    const totalAntes = await pg.evaluate(() => window.__flipbook.total());
+    await pg.click('#zoom-mais'); await pg.waitForTimeout(700);
+    const depois = await pg.evaluate(() => {
+      const l = document.getElementById('livro');
+      return { conectado: !!l && l.isConnected, altura: l ? Math.round(l.getBoundingClientRect().height) : 0, zoom: window.__flipbook.zoom(), total: window.__flipbook.total(), ind: document.getElementById('indicador').textContent };
+    });
+    assert.equal(depois.conectado, true, 'livro continua no documento depois do zoom');
+    assert.ok(depois.altura > 200, 'livro visível depois do zoom: ' + depois.altura);
+    assert.equal(depois.zoom, 1.15);
+    assert.ok(depois.total >= totalAntes, 'fonte maior repagina');
+    assert.match(depois.ind, new RegExp(secoes[1].nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'zoom preserva a seção');
+    await pg.evaluate(() => window.__flipbook.irPara(window.__flipbook.total())); await pg.waitForTimeout(1000);
+    assert.match(await pg.textContent('#indicador'), /Contracapa/);
+    assert.deepEqual(erros, []);
+  } finally { await b.close(); fs.rmSync(out, { recursive: true, force: true }); }
+});

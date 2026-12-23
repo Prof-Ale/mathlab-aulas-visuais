@@ -2998,9 +2998,16 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     dlflipbook: async () => {
       const P = window.MathLabPortfolio; if (!S.diario || !P) return;
       try {
-        const r = await fetch('assets/vendor/page-flip/page-flip.browser.js'); if (!r.ok) throw new Error('HTTP ' + r.status);
-        dl('portfolio-docente-flipbook.html', 'text/html', P.montarFlipbook(S.diario, portCfg(S.diario), { lib: await r.text() }));
-      } catch (e) { toast('O flipbook precisa da versão publicada (http) ou de um servidor local; no arquivo aberto do disco use o comando node tools/portfolio.mjs. (' + e.message + ')', true); }
+        // Biblioteca embutida no pacote pelo build: baixar o flipbook
+        // funciona também abrindo o aplicativo do disco, sem rede. A busca
+        // no arquivo vendor fica só como reserva para pacotes antigos.
+        let lib = P.libPageFlip;
+        if (!lib) {
+          const r = await fetch('assets/vendor/page-flip/page-flip.browser.js'); if (!r.ok) throw new Error('HTTP ' + r.status);
+          lib = await r.text();
+        }
+        dl('portfolio-docente-flipbook.html', 'text/html', P.montarFlipbook(S.diario, portCfg(S.diario), { lib }));
+      } catch (e) { toast('Não foi possível gerar o flipbook agora. (' + e.message + ')', true); }
     },
     portperfil: (el) => { S.portPerfil = el.value; savePort(); render(); },
     importportcfg: (el) => {
