@@ -35,6 +35,15 @@ const exigirRostos = (cfg) => perfilDe(cfg) !== "escolar" || cfg.privacidade?.ex
  * Sem rosto, passa. O mural mostra todas as entradas, não só destaques,
  * então ele filtra por esta regra mesmo quando o P01 é só aviso.
  */
+/**
+ * Texto da biblioteca StPageFlip embutido no pacote do site pelo build
+ * (tools/build-v2-umd.js injeta o conteúdo de assets/vendor/page-flip).
+ * Na fonte fica vazio: o CLI lê o arquivo vendor direto. Com a biblioteca
+ * embutida, o botão de baixar o flipbook funciona também abrindo o
+ * aplicativo do disco, sem buscar nada pela rede.
+ */
+export const libPageFlip = "";
+
 const fotoPassaPrivacidade = (ev, exigir) =>
   !(ev.tipo === "foto" && ev.contem_rosto) ||
   ev.rostos_borrados === true ||
@@ -199,7 +208,15 @@ h2{font-size:15pt;color:#1d3557;border-bottom:2px solid #2a9d8f;padding-bottom:4
 h3{font-size:12pt;color:#1d3557;margin:14px 0 6px;break-after:avoid;page-break-after:avoid}
 .bloco{break-inside:avoid;page-break-inside:avoid}
 tr{break-inside:avoid;page-break-inside:avoid}
-.capa{display:flex;flex-direction:column;justify-content:center;min-height:255mm;border-left:10px solid #2a9d8f;padding-left:18px}
+section.pg.capa{display:flex;flex-direction:column;justify-content:center;min-height:255mm;background:linear-gradient(150deg,#14264f,#1d3a73);color:#fff;border-left:12px solid #f7b500;padding:24px;border-radius:6px}
+.capa h1{color:#fff}
+.capa .sub{color:#f7b500}
+.capa .meta{color:#cfdaee;overflow-wrap:anywhere;line-height:1.7}
+section.pg.contracapa{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:255mm;background:linear-gradient(150deg,#1d3a73,#14264f);color:#fff;border-right:12px solid #f7b500;padding:24px;border-radius:6px}
+.contracapa .selo-capa{background:#f7b500;color:#14264f;font-weight:700;font-size:9pt;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:5px 14px;margin-bottom:20px}
+.contracapa h2{color:#fff;border:0;font-size:20pt;margin:0 0 10px}
+.contracapa .meta{color:#cfdaee;overflow-wrap:anywhere;line-height:1.7}
+.contracapa .fecho{color:#f7b500;font-size:12pt;margin:22px 0 6px}
 .sub{font-size:13pt;color:#4a5a6a;margin-bottom:22px}
 .meta{color:#4a5a6a;font-size:10.5pt}
 table{border-collapse:collapse;width:100%;font-size:9.5pt;margin:6px 0}
@@ -282,7 +299,7 @@ export function montarCorpo(d, cfg) {
       const todos = eT.filter((e) => e.destaque), ds = todos.slice(0, PF.maxDestaques);
       if (ds.length) h += `<h3>${PF.tituloDestaques}</h3>${todos.length > ds.length ? `<p class="nota">Mostrando ${ds.length} de ${todos.length} práticas em destaque desta turma.</p>` : ""}${ds.map((e) => `<div class="card"><div class="t">${dataBR(e.data)} · ${esc(e.tema)}</div>${e.resumo ? `<div>${esc(e.resumo)}</div>` : ""}
         <div class="nota">${(e.habilidades ?? []).map(codHtml).join(" · ")}</div>
-        ${(e.evidencias ?? []).length ? `<div class="ev">${e.evidencias.map((ev) => ev.dataurl ? `<figure style="margin:0"><img src="${esc(ev.dataurl)}" alt="${esc(ev.descricao)}"><figcaption class="nota">${esc(ev.descricao)}</figcaption></figure>` : `<div class="ph"><b>${esc(ev.tipo === "foto" ? `Foto (${ev.conteudo})` : ev.tipo)}</b><br>${esc(ev.descricao)}${ev.contem_rosto ? `<br><i>${ev.rostos_borrados ? "rostos borrados" : exigir ? "" : "autorização registrada"}</i>` : ""}</div>`).join("")}</div>` : ""}
+        ${(e.evidencias ?? []).length ? `<div class="ev">${e.evidencias.map((ev) => (typeof ev.dataurl === "string" && /^data:image\//i.test(ev.dataurl) && fotoPassaPrivacidade(ev, exigir)) ? `<figure style="margin:0"><img src="${esc(ev.dataurl)}" alt="${esc(ev.descricao)}"><figcaption class="nota">${esc(ev.descricao)}</figcaption></figure>` : `<div class="ph"><b>${esc(ev.tipo === "foto" ? `Foto (${ev.conteudo})` : ev.tipo)}</b><br>${esc(ev.descricao)}${ev.contem_rosto ? `<br><i>${ev.rostos_borrados ? "rostos borrados" : exigir ? "" : "autorização registrada"}</i>` : ""}</div>`).join("")}</div>` : ""}
         ${e.reflexao ? `<div class="refl"><b>Reflexão:</b> ${esc(e.reflexao)}</div>` : ""}</div>`).join("")}`;
     }
     if (secoes.has("avaliacoes") && aT.length) {
@@ -305,6 +322,11 @@ export function montarCorpo(d, cfg) {
     <li>Fotos: ${exigir ? "só entram fotos sem rosto ou com rostos borrados." : "fotos com rosto só entram se borradas ou com autorização registrada."}</li>
     <li>Habilidades ainda não conferidas no documento oficial: ${aConf.length ? aConf.map(esc).join("; ") : "nenhuma"}.</li>
     <li>A matriz de cobertura reflete o que foi registrado, não necessariamente tudo o que foi trabalhado.</li>${perfil === "processo_seletivo" ? `<li>Seleção de até ${PF.maxDestaques} práticas por turma; o diário completo permanece com o autor.</li>` : ""}${perfil === "pos_graduacao" ? `<li>A fundamentação e as referências são do autor; o MathLab não cria citações.</li>` : ""}</ul></div></section>`);
+
+  partes.push(`<section class="pg contracapa"><span class="selo-capa">MathLab Aulas Visuais</span><h2>${esc(cfg.titulo)}</h2>
+    <div class="meta">${esc(d.professor?.nome ?? "")}${d.professor?.escola ? ` · ${esc(d.professor.escola)}` : ""}<br>Ano letivo ${esc(d.ano_letivo)} · ${esc(periodoTxt)}<br>${c.turmas.map((t) => esc(t.nome)).join(" · ")}</div>
+    <p class="fecho">Registro, evidência e reflexão, turma a turma.</p>
+    <div class="meta">Portfólio gerado a partir do diário de aula do próprio professor.</div></section>`);
 
   return partes.join("\n");
 }
@@ -330,22 +352,27 @@ function paginadorNoNavegador() {
   var painelIndice = document.getElementById("indice"), painelMinis = document.getElementById("miniaturas");
   var formIr = document.getElementById("form-ir"), campoPagina = document.getElementById("campo-pagina");
   var deslize = document.getElementById("deslize"), progresso = document.getElementById("progresso-barra");
+  var btnZoomMenos = document.getElementById("zoom-menos"), btnZoomMais = document.getElementById("zoom-mais"), rotuloZoom = document.getElementById("zoom-rotulo");
+  var btnTela = document.getElementById("btn-tela-cheia");
   if (!window.St || !linear || !livro) return;
   var reduzir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var flip = null, total = 0, ativo = false;
   var paginasAtuais = [], nomesSecao = [], inicioSecao = [], secaoDaPagina = [];
   var paginaAtual = 0, minisMontadas = false;
+  // Zoom de leitura: níveis de fonte com repaginação. Pinça fica fora de
+  // propósito: ela conflita com o gesto de folhear do StPageFlip.
+  var NIVEIS_ZOOM = [0.85, 1, 1.15, 1.3, 1.5], zoomIdx = 1;
 
   function medidas() {
     var w = Math.max(280, Math.min(window.innerWidth - 24, 1500));
-    var h = Math.max(380, window.innerHeight - 190);
+    var h = Math.max(380, window.innerHeight - (window.innerWidth <= 640 ? 235 : 190));
     var doisLados = w >= 900;
     var pw = doisLados ? Math.floor(w / 2) : w;
     var ph = Math.floor(pw * 1.414);
     if (ph > h) { ph = h; pw = Math.floor(ph / 1.414); }
     return { pw: pw, ph: ph, doisLados: doisLados };
   }
-  function vars(el, m) { el.style.setProperty("--fs", Math.max(8.5, Math.min(13, m.pw / 52)) + "px"); el.style.setProperty("--pad", Math.round(m.pw * 0.07) + "px"); }
+  function vars(el, m) { el.style.setProperty("--fs", (Math.max(8.5, Math.min(13, m.pw / 52)) * NIVEIS_ZOOM[zoomIdx]) + "px"); el.style.setProperty("--pad", Math.round(m.pw * 0.07) + "px"); }
   function novaPagina(m, secao) {
     var p = document.createElement("div");
     p.className = "fp";
@@ -356,6 +383,7 @@ function paginadorNoNavegador() {
   function cabe(p) { return p.scrollHeight <= p.clientHeight + 1; }
   function nomeDaSecao(sec, si) {
     if (sec.classList.contains("capa")) return "Capa";
+    if (sec.classList.contains("contracapa")) return "Contracapa";
     var t = sec.querySelector("h2, h1");
     var nome = t ? t.textContent.replace(/\s+/g, " ").trim() : "";
     return nome || ("Seção " + (si + 1));
@@ -385,8 +413,8 @@ function paginadorNoNavegador() {
       secaoCorrente = si;
       atual = novaPagina(m, si); medidor.innerHTML = ""; conteudo = [];
       inicioSecao[si] = paginas.length;
-      if (sec.classList.contains("capa")) {
-        atual.classList.add("capa-fp");
+      if (sec.classList.contains("capa") || sec.classList.contains("contracapa")) {
+        atual.classList.add(sec.classList.contains("capa") ? "capa-fp" : "contracapa-fp");
         conteudo.push(sec.cloneNode(true));
         fecha();
         return;
@@ -415,6 +443,14 @@ function paginadorNoNavegador() {
     });
     document.body.removeChild(medidor);
     paginas.forEach(function (p, i) {
+      p.classList.add(i % 2 ? "fp-impar" : "fp-par");
+      if (p.querySelector(".longo")) {
+        p.classList.add("tem-rola");
+        var aviso = document.createElement("div");
+        aviso.className = "rola-aviso"; aviso.setAttribute("aria-hidden", "true");
+        aviso.textContent = "Há mais conteúdo: role dentro do bloco";
+        p.appendChild(aviso);
+      }
       p.setAttribute("role", "group"); p.setAttribute("aria-roledescription", "página");
       p.setAttribute("aria-label", "Página " + (i + 1) + " de " + paginas.length + ": " + (nomesSecao[secaoDaPagina[i]] || ""));
       var rod = document.createElement("div"); rod.className = "pn"; rod.setAttribute("aria-hidden", "true"); rod.textContent = (i + 1) + " / " + paginas.length; p.appendChild(rod);
@@ -447,6 +483,9 @@ function paginadorNoNavegador() {
     if (btnPrev) btnPrev.disabled = i <= 0;
     if (btnNext) btnNext.disabled = i >= total - 1;
     if (btnUltima) btnUltima.disabled = i >= total - 1;
+    if (rotuloZoom) rotuloZoom.textContent = Math.round(NIVEIS_ZOOM[zoomIdx] * 100) + "%";
+    if (btnZoomMenos) btnZoomMenos.disabled = zoomIdx <= 0;
+    if (btnZoomMais) btnZoomMais.disabled = zoomIdx >= NIVEIS_ZOOM.length - 1;
     // replaceState: o endereço acompanha a página sem empilhar uma entrada
     // de histórico por virada. Voltar no navegador sai do livro, como antes.
     try { window.history.replaceState(null, "", "#pagina=" + (i + 1)); } catch (e) { /* arquivo local sem histórico */ }
@@ -526,6 +565,16 @@ function paginadorNoNavegador() {
   }
   function monta(paginaInicial) {
     if (flip) { try { flip.destroy(); } catch (e) { /* ignora */ } flip = null; }
+    // O destroy do StPageFlip remove o #livro do documento. Sem recriar o
+    // elemento, a repaginação (zoom, girar a tela) montaria o livro num nó
+    // solto e a tela ficaria vazia, com o indicador ainda funcionando.
+    if (!livro || !livro.isConnected) {
+      var novo = document.createElement("div");
+      novo.id = "livro";
+      var ajuda = app.querySelector("p.barra");
+      if (ajuda) app.insertBefore(novo, ajuda); else app.appendChild(novo);
+      livro = novo;
+    }
     var m = medidas();
     livro.innerHTML = "";
     paginasAtuais = paginar(m); total = paginasAtuais.length;
@@ -551,6 +600,27 @@ function paginadorNoNavegador() {
     if (painelMinis && !painelMinis.hidden) montarMiniaturas(m);
     atualizar(flip.getCurrentPageIndex());
   }
+  function mudarZoom(delta) {
+    var novo = Math.max(0, Math.min(NIVEIS_ZOOM.length - 1, zoomIdx + delta));
+    if (novo === zoomIdx || !ativo) return false;
+    zoomIdx = novo;
+    monta(ancoraAtual());
+    var r = livro.getBoundingClientRect();
+    if (r.top < 0 || r.top > window.innerHeight * 0.5) livro.scrollIntoView({ block: "start" });
+    return true;
+  }
+  function alternarTelaCheia() {
+    try {
+      if (document.fullscreenElement) { var s = document.exitFullscreen(); if (s && s.catch) s.catch(function () {}); }
+      else if (app.requestFullscreen) { var r = app.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
+    } catch (e) { /* navegador sem tela cheia: o livro continua utilizável */ }
+  }
+  function refletirTelaCheia() {
+    if (!btnTela) return;
+    var cheia = !!document.fullscreenElement;
+    btnTela.setAttribute("aria-pressed", cheia ? "true" : "false");
+    btnTela.textContent = cheia ? "Sair da tela cheia" : "Tela cheia";
+  }
   function liga() {
     raiz.classList.add("flip-on"); app.hidden = false; ativo = true; btnModo.textContent = "Ler em página corrida";
     monta(paginaDoHash() || paginaAtual + 1);
@@ -570,6 +640,10 @@ function paginadorNoNavegador() {
   if (btnMinis) btnMinis.addEventListener("click", function () {
     alternarPainel(painelMinis, btnMinis, function () { if (!minisMontadas) montarMiniaturas(medidas()); atualizar(paginaAtual); });
   });
+  if (btnZoomMenos) btnZoomMenos.addEventListener("click", function () { mudarZoom(-1); });
+  if (btnZoomMais) btnZoomMais.addEventListener("click", function () { mudarZoom(1); });
+  if (btnTela) btnTela.addEventListener("click", alternarTelaCheia);
+  document.addEventListener("fullscreenchange", refletirTelaCheia);
   if (btnIr) btnIr.addEventListener("click", function () {
     alternarPainel(formIr, btnIr, function () { if (campoPagina) campoPagina.value = paginaAtual + 1; });
   });
@@ -591,6 +665,8 @@ function paginadorNoNavegador() {
     else if (ev.key === "ArrowLeft" || ev.key === "PageUp") { flip.flipPrev(); ev.preventDefault(); }
     else if (ev.key === "Home") { irPara(1); ev.preventDefault(); }
     else if (ev.key === "End") { irPara(total); ev.preventDefault(); }
+    else if (ev.key === "+" || ev.key === "=") { mudarZoom(1); ev.preventDefault(); }
+    else if (ev.key === "-") { mudarZoom(-1); ev.preventDefault(); }
   });
   var tempo = null;
   window.addEventListener("resize", function () {
@@ -609,6 +685,8 @@ function paginadorNoNavegador() {
     irPara: irPara,
     pagina: function () { return paginaAtual + 1; },
     secoes: function () { return nomesSecao.map(function (nome, si) { return { nome: nome, pagina: (inicioSecao[si] ?? 0) + 1 }; }); },
+    zoom: function () { return NIVEIS_ZOOM[zoomIdx]; },
+    mudarZoom: mudarZoom,
   };
   liga();
 }
@@ -645,7 +723,19 @@ html.flip-on #linear{display:none}
 .mini-moldura{display:block;position:relative;overflow:hidden;background:#fff;border:1px solid #c9d3dc}
 .mini-conteudo{position:absolute;left:0;top:0;transform-origin:top left;pointer-events:none}
 .mini-num{display:block;text-align:center;font-size:12px;font-weight:700;color:#14264f;margin-top:4px}
-#livro{margin:0 auto;max-width:100%}
+#zoom-rotulo{min-width:3.4em;text-align:center;font-size:14px;font-weight:700}
+#livro{margin:0 auto;max-width:100%;filter:drop-shadow(0 18px 34px #00000073)}
+.fp-par{box-shadow:inset -22px 0 26px -22px #14264f59}
+.fp-impar{box-shadow:inset 22px 0 26px -22px #14264f59}
+.fp.tem-rola::after{content:"";position:absolute;left:0;right:0;bottom:0;height:52px;background:linear-gradient(transparent,#14264f2e);pointer-events:none}
+.rola-aviso{position:absolute;left:50%;transform:translateX(-50%);bottom:24px;z-index:5;background:#14264f;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:4px 12px;white-space:nowrap;pointer-events:none}
+@media (max-width:640px){
+  #app{padding:8px 8px 168px}
+  #app .barra[role="toolbar"]{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#14264fe8;backdrop-filter:blur(6px);margin:0;padding:10px 8px calc(10px + env(safe-area-inset-bottom));flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;box-shadow:0 -8px 24px #0006}
+  #app .barra[role="toolbar"] button{min-height:48px;min-width:48px;flex:0 0 auto}
+  #indicador{flex:0 0 auto;min-width:10em}
+  .painel{top:64px;max-height:calc(100vh - 190px)}
+}
 .fp{background:#fff;color:#1b2430;overflow:hidden;position:relative}
 .fpi,.medidor{box-sizing:border-box;width:100%;height:100%;overflow:hidden;line-height:1.4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:var(--fs,11px);padding:var(--pad,24px);padding-bottom:calc(var(--pad,24px) + 1.8em)}
 .medidor{position:absolute;left:-99999px;top:0;visibility:hidden}
@@ -656,7 +746,9 @@ html.flip-on #linear{display:none}
 .fpi h3,.medidor h3{font-size:1.1em}
 .fpi table,.medidor table{font-size:.85em}
 .fpi p,.medidor p{font-size:1em;margin:.4em 0}.fpi .nota,.medidor .nota,.fpi .meta,.medidor .meta,.fpi .sobre,.medidor .sobre{font-size:.82em}.fpi .sub,.medidor .sub{font-size:1.2em}.fpi .aconf,.medidor .aconf{font-size:.72em}.fpi .ph,.medidor .ph{font-size:.82em}
-.fpi .capa,.medidor .capa{min-height:0;height:100%;border-left-width:6px;padding-left:1em;box-sizing:border-box}
+.fpi section.pg.capa,.medidor section.pg.capa,.fpi section.pg.contracapa,.medidor section.pg.contracapa{min-height:0;height:100%;box-sizing:border-box}
+.fpi .capa,.medidor .capa{border-left-width:8px}
+.fpi .contracapa,.medidor .contracapa{border-right-width:8px}
 .fpi .longo,.medidor .longo{overflow:auto;max-height:100%;box-shadow:inset 0 -18px 14px -14px #14264f66}
 .fp .pn{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;color:#6b7785}
 .pulo{position:absolute;left:-9999px}.pulo:focus{left:8px;top:8px;background:#fff;color:#14264f;padding:8px;z-index:10}
@@ -683,6 +775,10 @@ export function montarFlipbook(d, cfg, opts = {}) {
 <button id="next" type="button" aria-label="Próxima página">Próxima ▶</button>
 <button id="ultima" type="button" aria-label="Última página">▶|</button>
 <button id="btn-ir" type="button" aria-expanded="false" aria-controls="form-ir">Ir para página</button>
+<button id="zoom-menos" type="button" aria-label="Diminuir a fonte do livro">A-</button>
+<span id="zoom-rotulo" role="status" aria-label="Nível de zoom da fonte">100%</span>
+<button id="zoom-mais" type="button" aria-label="Aumentar a fonte do livro">A+</button>
+<button id="btn-tela-cheia" type="button" aria-pressed="false">Tela cheia</button>
 </div>
 <form id="form-ir" hidden novalidate><label for="campo-pagina">Página</label><input id="campo-pagina" type="number" min="1" step="1" inputmode="numeric"><button type="submit">Ir</button></form>
 <div class="barra"><input id="deslize" type="range" min="1" max="1" step="1" value="1" aria-label="Deslizar para a página"></div>
@@ -690,7 +786,7 @@ export function montarFlipbook(d, cfg, opts = {}) {
 <nav id="indice" class="painel" aria-label="Índice do portfólio" hidden></nav>
 <div id="miniaturas" class="painel" aria-label="Miniaturas das páginas" hidden></div>
 <div id="livro" aria-label="${esc(cfg.titulo)}"></div>
-<p class="barra" style="font-size:13px">Setas do teclado, Home e End viram as páginas. Esc fecha o índice e as miniaturas.</p>
+<p class="barra" style="font-size:13px">Setas do teclado, Home e End viram as páginas. Teclas + e - ajustam a fonte. Esc fecha o índice e as miniaturas e sai da tela cheia.</p>
 </div>
 <div class="barra" style="margin:8px"><button id="modo" type="button" hidden>Folhear como livro</button></div>
 <main id="linear">${comEscopo(montarCorpo(d, cfg))}</main>
@@ -740,8 +836,17 @@ section.turma{margin:0 0 34px}
 .chip{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:#eef3fb;color:#1d3a73;border:1px solid #d9e0ea}
 .chip.destaque{background:#f7b500;color:#14264f;border-color:#f7b500}
 .chip .aconf{font-size:10px;background:#fff3cd;border:1px solid #e6c65c;border-radius:3px;padding:0 3px;margin-left:4px}
+.linha-tempo{margin-top:22px;background:#fff;border:1px solid #d9e0ea;border-radius:16px;padding:16px 18px}
+.linha-tempo h3{margin:0 0 4px;font-size:17px;color:#14264f}
+.linha-tempo .nota-lt{margin:0 0 12px;color:#5b6a7a;font-size:13px}
+.linha-tempo ol{list-style:none;margin:0;padding:0 0 0 18px;border-left:3px solid #d9e0ea}
+.linha-tempo li{position:relative;padding:0 0 14px 14px}
+.linha-tempo li::before{content:"";position:absolute;left:-26px;top:4px;width:11px;height:11px;border-radius:50%;background:#f7b500;border:2px solid #14264f}
+.linha-tempo .quando{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#1d3a73}
+.linha-tempo .o-que{font-size:15px;font-weight:700;color:#1b2430;line-height:1.35}
+.linha-tempo .detalhe{font-size:13.5px;color:#33414f;line-height:1.5}
 footer{color:#5b6a7a;font-size:13px;text-align:center;padding:0 16px 30px;line-height:1.6}
-@media print{header{background:#14264f}nav.turmas{display:none}.cartao{break-inside:avoid;box-shadow:none;border:1px solid #d9e0ea}}
+@media print{header{background:#14264f}nav.turmas{display:none}.cartao,.linha-tempo li{break-inside:avoid;box-shadow:none}.cartao{border:1px solid #d9e0ea}}
 `;
 
 /**
@@ -777,7 +882,16 @@ export function montarMural(d, cfg) {
       const es = eT.filter((e) => c.pid(e) === p.id);
       return `<section class="coluna" aria-label="${esc(t.nome)}, ${esc(p.nome)}"><h3>${esc(p.nome)} · ${es.length} registro(s)</h3>${es.length ? es.map(cartao).join("\n") : `<p class="vazia">Sem registros neste período.</p>`}</section>`;
     }).join("\n");
-    return `<section class="turma" id="turma-${esc(t.id)}"><div class="turma-cab"><h2>${esc(t.nome)}</h2><p>${esc(t.componente)}${ETAPA[t.etapa] ? ` · ${esc(ETAPA[t.etapa])}` : ""} · ${eT.length} registro(s) no ano</p></div><div class="colunas">${colunas}</div></section>`;
+    const nomePeriodo = (e) => c.periodos.find((p) => p.id === c.pid(e))?.nome ?? "";
+    const linhaTempo = `<section class="linha-tempo" id="linha-${esc(t.id)}" aria-label="Linha do tempo de ${esc(t.nome)}">
+      <h3>Linha do tempo: ${esc(t.nome)}</h3>
+      <p class="nota-lt">Todos os registros da turma em ordem cronológica, do mesmo diário dos cartões acima.</p>
+      ${eT.length ? `<ol>${eT.map((e) => `<li><div class="quando">${dataBR(e.data)}${nomePeriodo(e) ? ` · ${esc(nomePeriodo(e))}` : ""} · ${esc(TIPO[e.tipo] ?? e.tipo)}${e.destaque ? " · Destaque" : ""}</div>
+        <div class="o-que">${esc(e.tema)}</div>
+        ${e.resumo ? `<div class="detalhe">${esc(e.resumo)}</div>` : ""}
+        ${(e.habilidades ?? []).length ? `<div class="meta">${(e.habilidades ?? []).map(chipHab).join("")}</div>` : ""}</li>`).join("\n")}</ol>` : `<p class="nota-lt">Sem registros desta turma no período escolhido.</p>`}
+    </section>`;
+    return `<section class="turma" id="turma-${esc(t.id)}"><div class="turma-cab"><h2>${esc(t.nome)}</h2><p>${esc(t.componente)}${ETAPA[t.etapa] ? ` · ${esc(ETAPA[t.etapa])}` : ""} · ${eT.length} registro(s) no ano · <a href="#linha-${esc(t.id)}">linha do tempo</a></p></div><div class="colunas">${colunas}</div>${linhaTempo}</section>`;
   }).join("\n");
   const periodoTxt = c.periodos.map((p) => p.nome).join(" e ");
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(cfg.titulo)} (mural por turma)</title><style>${CSS_MURAL}</style></head><body>
