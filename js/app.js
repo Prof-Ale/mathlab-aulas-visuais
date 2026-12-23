@@ -1994,8 +1994,8 @@
       '<p class="muted">' + d.turmas.length + ' turma(s) · ' + d.entradas.length + ' registro(s) · ' + (d.avaliacoes || []).length + ' avaliação(ões)</p>' +
       (ach.length ? '<div style="margin:8px 0">' + ach.map((x) => '<div class="find ' + (x.nivel === 'bloqueante' ? 'hard' : 'warn') + '"><b>' + esc(x.regra) + '</b>: ' + esc(x.msg) + '</div>').join('') + '</div>' : '') +
       perfilSelectHtml(cfg) +
-      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>Baixar para folhear (flipbook)</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>Imprimir / salvar PDF</button></div>' +
-      '<p class="muted">PDF acessível (marcado, com estrutura e marcadores): use <code>node tools/portfolio.mjs diario.json portfolio.json --pacote pasta</code>, que gera HTML, flipbook e PDF juntos. O PDF do navegador (Imprimir) não garante a marcação para leitor de tela.</p></div>' +
+      '<div class="btns"><button class="b gold" data-a="dlportfolio"' + (nb ? ' disabled' : '') + '>Baixar Portfólio (HTML)</button><button class="b" data-a="dlflipbook"' + (nb ? ' disabled' : '') + '>Baixar para folhear (flipbook)</button><button class="b" data-a="dlmural"' + (nb ? ' disabled' : '') + '>Baixar mural por turma</button><button class="b" data-a="printportfolio"' + (nb ? ' disabled' : '') + '>Imprimir / salvar PDF</button></div>' +
+      '<p class="muted">Um registro, três vistas: documento, livro para folhear e mural por turma em colunas de bimestre. PDF acessível (marcado, com estrutura e marcadores): use <code>node tools/portfolio.mjs diario.json portfolio.json --pacote pasta</code>, que gera HTML, flipbook, mural e PDF juntos. O PDF do navegador (Imprimir) não garante a marcação para leitor de tela.</p></div>' +
       '<div class="card"><h3>Novo registro estruturado no diário</h3>' +
       '<p class="muted">Preencha apenas o que efetivamente ocorreu em aula. Campos deixados vazios permanecem vazios, sem geração automática.</p>' +
       '<div class="row">' +
@@ -2993,6 +2993,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       saveDiario(); render(); toast('Registro estruturado adicionado ao diário.');
     },
     dlportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) dl('portfolio-docente.html', 'text/html', P.montarHtml(S.diario, portCfg(S.diario))); },
+    dlmural: () => { const P = window.MathLabPortfolio; if (S.diario && P) dl('portfolio-mural-turmas.html', 'text/html', P.montarMural(S.diario, portCfg(S.diario))); },
     printportfolio: () => { const P = window.MathLabPortfolio; if (S.diario && P) printHTML(P.montarHtml(S.diario, portCfg(S.diario))); },
     dlflipbook: async () => {
       const P = window.MathLabPortfolio; if (!S.diario || !P) return;

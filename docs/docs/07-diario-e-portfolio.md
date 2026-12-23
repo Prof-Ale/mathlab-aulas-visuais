@@ -37,16 +37,18 @@ Os perfis para fora da escola **sempre exigem rostos borrados**, mesmo que a con
 ## 1.2 Saídas
 
 ```bash
-node tools/portfolio.mjs diario.json portfolio.json --pacote saida/            # HTML, flipbook e PDF
+node tools/portfolio.mjs diario.json portfolio.json --pacote saida/            # HTML, flipbook, mural e PDF
 node tools/portfolio.mjs diario.json --perfil processo_seletivo --saida p.html
 node tools/portfolio.mjs diario.json portfolio.json --flipbook folhear.html    # só o flipbook
+node tools/portfolio.mjs diario.json portfolio.json --mural mural.html          # só o mural por turma
 node tools/portfolio.mjs diario.json portfolio.json --pdf p.pdf                # só o PDF acessível
 ```
 
 - **HTML em A4** (`portfolio.html`): o documento completo, com cabeçalhos de tabela marcados (`scope="col"`) e idioma `pt-BR`.
-- **Flipbook** (`portfolio-flipbook.html`): arquivo único, funciona offline, com a biblioteca StPageFlip (MIT, em `assets/vendor/page-flip`) embutida. Folheia com mouse, toque, botões, setas, PageUp/PageDown, Home e End. A mesma página traz a **versão em página corrida**, que aparece quando o JavaScript está desligado, quando a biblioteca falha ou quando a pessoa aperta "Ler em página corrida". Com "reduzir movimento" ligado no sistema, a animação some. O flipbook é apresentação: o documento de referência é o PDF e o HTML corrido.
+- **Flipbook** (`portfolio-flipbook.html`): arquivo único, funciona offline, com a biblioteca StPageFlip (MIT, em `assets/vendor/page-flip`) embutida. Cada seção (resumo, turma, reflexão) começa em página nova, como capítulo. Navegação: índice por seções com número de página, miniaturas das páginas, barra deslizante, ir direto à página, primeira e última página, barra de progresso e indicador com o nome da seção. O endereço aceita `#pagina=N` (começa naquela página, com ajuste ao intervalo válido) e acompanha a leitura sem empilhar histórico: voltar no navegador sai do livro. Ao girar a tela ou redimensionar, o livro repagina e volta para a mesma seção. Folheia com mouse, toque, botões, setas, PageUp/PageDown, Home e End; Esc fecha índice e miniaturas. A mesma página traz a **versão em página corrida**, que aparece quando o JavaScript está desligado, quando a biblioteca falha ou quando a pessoa aperta "Ler em página corrida". Com "reduzir movimento" ligado no sistema, a animação some. O flipbook é apresentação: o documento de referência é o PDF e o HTML corrido.
+- **Mural por turma** (`portfolio-mural.html`): arquivo único, funciona offline e sem JavaScript. Um registro, três vistas: o mesmo diário vira documento, livro e mural. No mural, cada turma tem colunas por bimestre e cada entrada vira um cartão com foto ou marcador da evidência, título curto, texto curto e selos de habilidade, data e destaque. Sem comentários, sem reações e sem link público: a ordem é editorial, por turma, bimestre e data. Foto embutida só entra se for imagem em dataurl; sem imagem, o cartão mostra a descrição da evidência.
 - **PDF acessível** (`portfolio.pdf`): gerado pelo Chromium com marcação, árvore de estrutura, idioma e marcadores; o comando confere e avisa se faltar algum. Precisa do pacote `playwright`. Os pedidos de rede são bloqueados.
-- No site (aba Diário e Portfólio): seletor de perfil, importação do `portfolio.json`, HTML e flipbook. O PDF acessível sai pelo comando, não pelo navegador.
+- No site (aba Diário e Portfólio): seletor de perfil, importação do `portfolio.json`, HTML, flipbook e mural por turma. O PDF acessível sai pelo comando, não pelo navegador.
 
 ## 2. O que o livro contém
 
@@ -121,7 +123,7 @@ Princípios: funcionar offline, salvar a cada campo, nunca perder o que foi digi
 
 - Os **códigos de habilidade do exemplo são ilustrativos** e não foram conferidos. O catálogo real deve ser montado a partir do documento oficial, com `verificado: true` só depois de conferido.
 - As **fotos** do exemplo são marcadores de lugar. A inserção da imagem real (campo `dataurl`) depende do aplicativo ler o IndexedDB.
-- O gerador gera HTML A4, flipbook e PDF acessível (este com Playwright). Imprimir pelo navegador continua possível, mas não garante a marcação para leitor de tela.
-- O flipbook divide o conteúdo em páginas do tamanho da janela, então a divisão muda quando a janela muda. Tabelas longas continuam na página seguinte com o cabeçalho repetido; blocos que não cabem numa página inteira rolam dentro dela.
-- O número de páginas e as quebras foram conferidos só no exemplo pequeno. Com um ano inteiro de entradas, será preciso testar a paginação (ver A-01 em `docs/01`).
+- O gerador gera HTML A4, flipbook, mural por turma e PDF acessível (este com Playwright). Imprimir pelo navegador continua possível, mas não garante a marcação para leitor de tela.
+- O flipbook divide o conteúdo em páginas do tamanho da janela, então a divisão e o total de páginas mudam quando a janela muda. O índice e o redimensionamento trabalham por seção, não só por número de página. Tabelas longas continuam na página seguinte com o cabeçalho repetido; blocos que não cabem numa página inteira rolam dentro dela, com sombra interna indicando que há mais conteúdo.
+- A paginação foi conferida com um ano fictício inteiro (4 turmas, 144 entradas) em janela de celular e de desktop. Toque em aparelho real e peso com fotos reais embutidas continuam dependendo da homologação do professor no aparelho dele.
 - Sem modelo da escola, este formato é uma proposta; ajuste as seções em `portfolio.secoes`.

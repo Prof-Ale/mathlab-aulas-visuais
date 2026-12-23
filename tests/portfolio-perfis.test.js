@@ -120,7 +120,7 @@ test('o UMD do site (js/portfolio.js) está em dia com tools/portfolio.mjs', () 
   }
   assert.equal(normEol(depoisRaw), normEol(antesRaw), 'rode node tools/build-v2-umd.js e envie js/portfolio.js');
   assert.equal(typeof P.PERFIS, 'object');
-  for (const k of ['montarFlipbook', 'montarCorpo', 'montarHtml', 'verificar']) assert.equal(typeof P[k], 'function', k);
+  for (const k of ['montarFlipbook', 'montarMural', 'montarCorpo', 'montarHtml', 'verificar']) assert.equal(typeof P[k], 'function', k);
 });
 
 test('StPageFlip embutida: licença MIT presente e hash conferido', () => {
@@ -145,10 +145,10 @@ test('flipbook: HTML único, versão corrida completa, sem rede e com acessibili
   assert.equal((h.match(/<script>/g) || []).length, 2);
 });
 
-test('CLI --pacote gera HTML, flipbook e PDF acessível lado a lado', { skip: !temPlaywright && 'playwright não instalado' }, () => {
+test('CLI --pacote gera HTML, flipbook, mural e PDF acessível lado a lado', { skip: !temPlaywright && 'playwright não instalado' }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-'));
   const r = execFileSync(process.execPath, ['tools/portfolio.mjs', 'schema/exemplos/exemplo-diario.json', 'schema/exemplos/exemplo-portfolio-pos-graduacao.json', '--pacote', out], { cwd: ROOT, encoding: 'utf8' });
-  for (const f of ['portfolio.html', 'portfolio-flipbook.html', 'portfolio.pdf']) assert.ok(fs.statSync(path.join(out, f)).size > 1000, f);
+  for (const f of ['portfolio.html', 'portfolio-flipbook.html', 'portfolio-mural.html', 'portfolio.pdf']) assert.ok(fs.statSync(path.join(out, f)).size > 1000, f);
   assert.match(r, /marcado: sim, estrutura: sim, idioma: pt-BR, marcadores: sim/);
   const pdf = fs.readFileSync(path.join(out, 'portfolio.pdf'));
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
@@ -190,6 +190,118 @@ test('flipbook no Chromium: folheia por teclado, mostra a versão corrida e não
 
 test('interface do diário: seletor de perfil, flipbook e importação da configuração', () => {
   const app = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
-  for (const trecho of ['data-a="portperfil"', 'data-a="dlflipbook"', 'data-a="importportcfg"', 'portCfg(S.diario)', "el.tagName === 'SELECT'", 'node tools/portfolio.mjs']) assert.ok(app.includes(trecho), trecho);
+  for (const trecho of ['data-a="portperfil"', 'data-a="dlflipbook"', 'data-a="dlmural"', 'data-a="importportcfg"', 'portCfg(S.diario)', "el.tagName === 'SELECT'", 'node tools/portfolio.mjs']) assert.ok(app.includes(trecho), trecho);
   assert.ok(!/P\.CFG_PADRAO\(S\.diario\)/.test(app), 'download e impressão usam a configuração escolhida');
+});
+
+test('mural por turma: colunas por bimestre, cartões com selos, sem rede e com escape', () => {
+  const d = diario(), cfg = ex('escolar');
+  const h = P.montarMural(d, cfg);
+  assert.match(h, /<html lang="pt-BR">/);
+  assert.match(h, /Mural por turma/);
+  for (const turma of d.turmas) assert.ok(h.includes(`id="turma-${turma.id}"`), turma.id);
+  assert.match(h, /1º bimestre · \d+ registro\(s\)/);
+  assert.match(h, /class="chip destaque">Destaque</);
+  assert.match(h, /Foto: Mural com barras de papel/);
+  assert.doesNotMatch(h, /<(link|script|img)[^>]+(src|href)="https?:/i, 'nada de recurso externo');
+  assert.doesNotMatch(h, /<script>/, 'mural não precisa de JavaScript');
+  const d2 = diario();
+  d2.entradas[0].tema = '<script>alert(1)</script>';
+  d2.entradas[0].resumo = 'Texto com <b>html</b> & aspas "x"';
+  d2.entradas[0].evidencias = [{ id: 'evx', tipo: 'foto', conteudo: 'quadro', descricao: 'Quadro <i>da turma</i>', contem_rosto: false, dataurl: 'javascript:alert(1)' }];
+  const h2 = P.montarMural(d2, cfg);
+  assert.doesNotMatch(h2, /<script>alert/);
+  assert.match(h2, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(h2, /javascript:alert/, 'dataurl que não é imagem não vira src');
+  const d3 = diario();
+  d3.entradas[0].evidencias = [{ id: 'evy', tipo: 'foto', conteudo: 'caderno', descricao: 'Caderno aberto', contem_rosto: false, dataurl: 'data:image/png;base64,iVBORw0KGgo=' }];
+  assert.match(P.montarMural(d3, cfg), /<img src="data:image\/png;base64,/);
+});
+
+test('mural não embute foto com rosto fora da regra do P01, mesmo sem destaque', () => {
+  const url = 'data:image/png;base64,ROSTO_SECRETO';
+  const comFoto = (ev) => {
+    const d = diario();
+    d.entradas[0].destaque = false;
+    d.entradas[0].evidencias = [{ id: 'ev-foto', tipo: 'foto', conteudo: 'pessoas', descricao: 'Roda de conversa', dataurl: url, ...ev }];
+    return d;
+  };
+  // Rosto sem borrão, sem destaque: P01 é só aviso, mas o mural não embute nem vaza o dataurl.
+  const dSem = comFoto({ contem_rosto: true, rostos_borrados: false });
+  assert.ok(P.verificar(dSem, ex('escolar')).some((a) => a.regra === 'P01' && a.nivel === 'aviso'), 'P01 continua aviso fora de destaque');
+  const hSem = P.montarMural(dSem, ex('escolar'));
+  assert.ok(!hSem.includes(url), 'dataurl da foto com rosto não aparece no mural');
+  assert.ok(!hSem.includes('ROSTO_SECRETO'), 'nenhum pedaço do dataurl vaza');
+  assert.match(hSem, /Foto: Roda de conversa/, 'vira marcador com a descrição');
+  // Rosto borrado embute; sem rosto embute.
+  assert.ok(P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: true }), ex('escolar')).includes(url), 'rosto borrado embute');
+  assert.ok(P.montarMural(comFoto({ contem_rosto: false }), ex('escolar')).includes(url), 'sem rosto embute');
+  // Perfil externo exige borrão mesmo com autorização registrada e configuração dizendo o contrário.
+  const cfgExt = ex('processo-seletivo'); cfgExt.privacidade = { exigir_rostos_borrados: false };
+  const hExt = P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false, autorizacao_imagem: 'registrada' }), cfgExt);
+  assert.ok(!hExt.includes(url), 'perfil externo não embute rosto sem borrão, mesmo com autorização');
+  // Escolar sem exigir borrão e com autorização registrada embute; sem autorização, não.
+  const cfgEsc = ex('escolar'); cfgEsc.privacidade = { exigir_rostos_borrados: false };
+  assert.ok(P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false, autorizacao_imagem: 'registrada' }), cfgEsc).includes(url), 'escolar sem exigir e com autorização embute');
+  assert.ok(!P.montarMural(comFoto({ contem_rosto: true, rostos_borrados: false }), cfgEsc).includes(url), 'escolar sem exigir e sem autorização não embute');
+});
+
+test('flipbook Fase 1: índice, miniaturas, deslize, ir à página e hash no arquivo gerado', () => {
+  const h = P.montarFlipbook(diario(), ex('escolar'), { lib: LIB });
+  for (const id of ['btn-indice', 'indice', 'btn-miniaturas', 'miniaturas', 'primeira', 'ultima', 'btn-ir', 'form-ir', 'campo-pagina', 'deslize', 'progresso-barra']) {
+    assert.ok(h.includes(`id="${id}"`), id);
+  }
+  assert.match(h, /#pagina=/);
+  assert.match(h, /replaceState/, 'hash acompanha sem empilhar histórico');
+  assert.match(h, /aria-controls="indice"/);
+  assert.match(h, /Escape/, 'Esc fecha os painéis');
+});
+
+test('CLI --mural sozinho gera só o mural e bloqueante não gera arquivo', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-'));
+  execFileSync(process.execPath, ['tools/portfolio.mjs', 'schema/exemplos/exemplo-diario.json', 'schema/exemplos/exemplo-portfolio-escolar.json', '--mural', path.join(out, 'mural.html')], { cwd: ROOT, encoding: 'utf8' });
+  assert.ok(fs.statSync(path.join(out, 'mural.html')).size > 1000);
+  assert.ok(!fs.existsSync(path.join(out, 'portfolio.html')), 'sem --saida nem --pacote, não gera o HTML corrido');
+  const cfgRuim = ex('processo-seletivo'); cfgRuim.competencias[0].entradas_ids = ['nao-existe'];
+  const arq = path.join(out, 'cfg.json'); fs.writeFileSync(arq, JSON.stringify(cfgRuim));
+  assert.throws(() => execFileSync(process.execPath, ['tools/portfolio.mjs', path.join(ROOT, 'schema/exemplos/exemplo-diario.json'), arq, '--mural', path.join(out, 'm2.html')], { cwd: ROOT, stdio: 'pipe' }));
+  assert.ok(!fs.existsSync(path.join(out, 'm2.html')), 'bloqueante barra também o mural');
+  fs.rmSync(out, { recursive: true, force: true });
+});
+
+test('flipbook no Chromium: hash com clamp, índice, miniaturas e ir à página', { skip: !temPlaywright && 'playwright não instalado' }, async () => {
+  const { chromium } = require('playwright');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-'));
+  const arq = path.join(out, 'f.html');
+  fs.writeFileSync(arq, P.montarFlipbook(diario(), ex('escolar'), { lib: LIB }));
+  const b = await chromium.launch();
+  try {
+    const pg = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const erros = []; pg.on('pageerror', (e) => erros.push(e.message)); pg.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+    await pg.goto('file://' + arq + '#pagina=999'); await pg.waitForTimeout(600);
+    const total = await pg.evaluate(() => window.__flipbook.total());
+    assert.ok(total >= 4, 'páginas: ' + total);
+    assert.equal(await pg.evaluate(() => window.__flipbook.pagina()), total, '#pagina=999 cai na última página');
+    assert.match(await pg.textContent('#indicador'), new RegExp('Página ' + total + ' de ' + total));
+    const secoes = await pg.evaluate(() => window.__flipbook.secoes());
+    assert.equal(secoes[0].nome, 'Capa'); assert.equal(secoes[0].pagina, 1);
+    assert.ok(secoes.length >= 4, 'seções: ' + JSON.stringify(secoes));
+    await pg.click('#btn-indice'); await pg.waitForTimeout(200);
+    assert.equal(await pg.evaluate(() => document.getElementById('indice').hidden), false);
+    const itens = await pg.locator('.indice-item').count();
+    assert.equal(itens, secoes.length);
+    await pg.locator('.indice-item').nth(1).click(); await pg.waitForTimeout(900);
+    assert.equal(await pg.evaluate(() => window.__flipbook.pagina()), secoes[1].pagina, 'índice leva à seção');
+    assert.match(await pg.evaluate(() => window.location.hash), new RegExp('#pagina=' + secoes[1].pagina));
+    await pg.click('#btn-miniaturas'); await pg.waitForTimeout(300);
+    assert.equal(await pg.locator('.mini').count(), total, 'uma miniatura por página');
+    await pg.keyboard.press('Escape');
+    assert.equal(await pg.evaluate(() => document.getElementById('miniaturas').hidden), true, 'Esc fecha');
+    await pg.click('#btn-ir'); await pg.fill('#campo-pagina', '999');
+    await pg.click('#form-ir button[type=submit]'); await pg.waitForTimeout(900);
+    assert.equal(await pg.evaluate(() => window.__flipbook.pagina()), total, 'ir à página com clamp');
+    await pg.click('#primeira'); await pg.waitForTimeout(900);
+    assert.equal(await pg.evaluate(() => window.__flipbook.pagina()), 1);
+    assert.deepEqual(erros, []);
+  } finally { await b.close(); fs.rmSync(out, { recursive: true, force: true }); }
 });
