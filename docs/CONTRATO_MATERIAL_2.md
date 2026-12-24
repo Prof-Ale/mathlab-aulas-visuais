@@ -16,7 +16,7 @@ O arquivo `schema/material.v2.schema.json` (`schema_versao 2.0`, chaves em portu
 
 1. **Aditivo.** Campo novo é sempre opcional. Quem não o envia segue válido.
 2. **Topo tolerante, blocos novos estritos.** Campos desconhecidos no topo passam. Dentro de `claims`, `calculations` e `provenance`, campo desconhecido é erro.
-3. **Nunca corrigir em silêncio.** Quando o importador corrigir, cortar ou ignorar algo, ele registra um aviso que o professor vê. (Implementação prevista na Fase 2, hoje o `normalize` ainda é silencioso.)
+3. **Nunca corrigir em silêncio na importação.** `importFromText` registra avisos quando a conversão normaliza, substitui, corta ou descarta conteúdo, tanto no formato `/2` quanto no formato legado `blocos`. O normalizador interno continua sendo uma função de estruturação; a camada de importação é responsável por apresentar os avisos ao professor.
 4. **Sem referência inventada.** `references` pode ser vazio. A falta de fonte se declara em `limitations` e, por afirmação, com `support.mode = "sem_fonte"`.
 5. **Validação humana é do site.** `revisao` só é escrita pelo site. Se o JSON importado trouxer `aprovado: true`, o importador ignora e avisa (já implementado).
 6. **Versão.** `contractVersion` sobe a versão menor (2.1, 2.2, 2.3, 2.4) quando se acrescenta campo opcional. Mudança que quebra o formato antigo exige `material/3` e um conversor `/2` para `/3`.
