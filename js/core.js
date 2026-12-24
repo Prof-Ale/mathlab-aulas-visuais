@@ -1482,16 +1482,23 @@
     if (v.kind === 'grafico-retas' && Array.isArray(p.linhas) && p.linhas.length) {
       const W = 720, H = 440, x0 = 80, y0 = 380, x1 = 680, y1 = 50;
       const xMax = p.xMax || 10;
-      const yMax = Math.max(10, ...p.linhas.map((l) => Math.max(l.fixo, l.fixo + l.taxa * xMax))) * 1.12;
+      /* Faixa plotada inclui o zero e o mínimo, que pode ser negativo:
+         fixo ou taxa negativos são permitidos no Editor e não podem
+         cair fora do desenho. */
+      const valoresY = p.linhas.flatMap((l) => [l.fixo, l.fixo + l.taxa * xMax]);
+      const yMinRaw = Math.min(0, ...valoresY);
+      const yMaxRaw = Math.max(10, ...valoresY);
+      const folga = (yMaxRaw - yMinRaw) * 0.08 || 1;
+      const yBot = yMinRaw - folga, yTop = yMaxRaw + folga;
       const X = (x) => x0 + (x / xMax) * (x1 - x0);
-      const Y = (y) => y0 - (y / yMax) * (y0 - y1);
+      const Y = (y) => y0 - ((y - yBot) / (yTop - yBot)) * (y0 - y1);
       const cores = ['#0D2B5B', '#C62828', '#2E7D32', '#6A1B9A'];
       let s = abre(W, H, 'Gráfico das duas opções');
       for (let i = 0; i <= 4; i++) {
-        const gy = y0 - (i / 4) * (y0 - y1), val = (yMax / 1.12) * i / 4;
+        const val = yBot + (yTop - yBot) * i / 4, gy = Y(val);
         s += '<line x1="' + x0 + '" y1="' + gy.toFixed(1) + '" x2="' + x1 + '" y2="' + gy.toFixed(1) + '" stroke="#dbe4f0" stroke-width="1"/><text x="' + (x0 - 8) + '" y="' + (gy + 5).toFixed(1) + '" font-size="16" text-anchor="end" fill="#334155">' + fmtNum(val) + '</text>';
       }
-      s += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x0 + '" y2="' + y0 + '" stroke="#0D2B5B" stroke-width="3"/><line x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y0 + '" stroke="#0D2B5B" stroke-width="3"/>';
+      s += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x0 + '" y2="' + y0 + '" stroke="#0D2B5B" stroke-width="3"/><line x1="' + x0 + '" y1="' + Y(0).toFixed(1) + '" x2="' + x1 + '" y2="' + Y(0).toFixed(1) + '" stroke="#0D2B5B" stroke-width="3"/>';
       s += '<text x="' + x1 + '" y="' + (y0 + 34) + '" font-size="17" text-anchor="end" fill="#0D2B5B">' + esc(p.rotuloX || 'x') + '</text>';
       s += '<text x="6" y="' + (y1 - 14) + '" font-size="17" text-anchor="start" fill="#0D2B5B">' + esc(p.rotuloY || 'y') + '</text>';
       p.linhas.forEach((l, i) => {
@@ -1508,8 +1515,8 @@
           if (xe > 0 && xe < xMax) {
             const ye = a.fixo + a.taxa * xe;
             s += '<circle cx="' + X(xe).toFixed(1) + '" cy="' + Y(ye).toFixed(1) + '" r="9" fill="#F7B500" stroke="#0D2B5B" stroke-width="3"/>';
-            s += '<text x="' + X(xe).toFixed(1) + '" y="' + (Y(ye) - 18).toFixed(1) + '" font-size="18" font-weight="bold" text-anchor="middle" fill="#0D2B5B">empate: ' + fmtNum(xe) + '</text>';
-            s += '<line x1="' + X(xe).toFixed(1) + '" y1="' + Y(ye).toFixed(1) + '" x2="' + X(xe).toFixed(1) + '" y2="' + y0 + '" stroke="#0D2B5B" stroke-width="2" stroke-dasharray="6 6"/>';
+            s += '<text x="' + X(xe).toFixed(1) + '" y="' + Math.max(24, Y(ye) - 18).toFixed(1) + '" font-size="18" font-weight="bold" text-anchor="middle" fill="#0D2B5B">empate: ' + fmtNum(xe) + '</text>';
+            s += '<line x1="' + X(xe).toFixed(1) + '" y1="' + Y(ye).toFixed(1) + '" x2="' + X(xe).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#0D2B5B" stroke-width="2" stroke-dasharray="6 6"/>';
           }
         }
       }
@@ -3517,6 +3524,7 @@
         const g = b.gancho;
         const conteudo = (o.docente ? String(b.content || '') : semSecoesDocentes(b.content)).trim();
         const visualRevelacao = (g.visual.kind === 'svg' && b.svg) ? b.svg : '';
+        const imagemRevelacao = g.visual.kind === 'imagem' ? normalizeBridgeImage(b.image) : null;
         slides.push({
           kind: 'bloco', tipo: b.type, icon: '🎣', label: 'Gancho de aula · ' + GANCHO_TIPOS[g.tipo], blockId: b.id,
           title: b.title,
@@ -3534,7 +3542,7 @@
         slides.push({
           kind: 'bloco', tipo: b.type, icon: '🔎', label: 'Gancho de aula · revelação', blockId: b.id,
           title: 'Revelação', content: revelacao, start: 0, callout: b.callout || null,
-          svg: ganchoVisualSvg(g) || visualRevelacao, words: wc(revelacao), modulos: [], ganchoMomento: 3,
+          svg: ganchoVisualSvg(g) || visualRevelacao, image: imagemRevelacao, words: wc(revelacao), modulos: [], ganchoMomento: 3,
         });
         return;
       }
@@ -3687,7 +3695,7 @@
         body = renderMarkdown(s.content);
         if (s.start > 1) body = body.replace('<ol>', '<ol start="' + s.start + '">');
       }
-      const fig = s.svg ? '<div class="fig">' + sanitizeSvg(s.svg) + '</div>' : '';
+      const fig = (s.svg ? '<div class="fig">' + sanitizeSvg(s.svg) + '</div>' : '') + (s.image ? renderBlockImageHtml(s.image) : '');
       const qr = s.modulos && s.modulos.length ? qrModulosHtml({ mathlab: { moduloId: s.modulos[0].id }, content: s.modulos.map((m) => m.url).join(' ') }, undefined, 168) : '';
       const co = s.callout ? '<div class="co ' + CALLOUTS[s.callout.kind][1] + '"><b>' + esc(CALLOUTS[s.callout.kind][0]) + '</b>' + inline(s.callout.text) + '</div>' : '';
       return head + '<span class="tag"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.label) + '</span><h2>' + esc(s.title) + '</h2>' + (body ? '<div class="body">' + body + '</div>' : '') + fig + qr + co + num + '</section>';

@@ -214,3 +214,39 @@ test('regressão P2: diff de revisão mostra os campos do gancho alterado', () =
   assert.match(diff.after, /linha Plano A: fixo 40, taxa 7/);
   assert.notEqual(diff.before, diff.after);
 });
+
+test('regressão P2: imagem de revelação entra nos slides e no PPTX só no terceiro momento', () => {
+  const P = require('../js/pptx.js');
+  const png1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+  const b = C.ganchosExemplo()[0];
+  b.image = { mime: 'image/png', data: png1x1, alt: 'IMAGEM-REVELACAO' };
+  b.gancho.visual = { kind: 'imagem', descricao: 'Foto da resposta', textoAlternativo: 'Foto da resposta', parametros: {} };
+  const m = materialCom([b]);
+  const momentos = C.slidePlan(m).slides.filter((s) => s.ganchoMomento);
+  assert.equal(momentos[0].image, undefined);
+  assert.equal(momentos[1].image, undefined);
+  assert.equal(momentos[2].image.alt, 'IMAGEM-REVELACAO');
+  const slides = C.toSlides(m);
+  assert.doesNotMatch(slides.split('Revelação')[0], /IMAGEM-REVELACAO/);
+  assert.match(slides, /data:image\/png;base64,iVBORw0KGgo/);
+  const pptx = Buffer.from(P.buildPptxBytes(m, {})).toString('latin1');
+  assert.match(pptx, /ppt\/media\/image\d+\.png/);
+  assert.match(pptx, /ContentType="image\/png"/);
+});
+
+test('regressão P2: gráfico de retas mantém valores negativos dentro do desenho', () => {
+  const g = C.ganchosExemplo()[0].gancho;
+  g.visual.parametros = {
+    rotuloX: 'meses', rotuloY: 'saldo', xMax: 12,
+    linhas: [
+      { rotulo: 'Plano A', fixo: -100, taxa: 10 },
+      { rotulo: 'Plano B', fixo: 20, taxa: -5 },
+    ],
+  };
+  const svg = C.ganchoVisualSvg(g);
+  assert.match(svg, /empate: 8/);
+  assert.match(svg, />-\d/);
+  const coords = Array.from(svg.matchAll(/\b(?:y1|y2|cy)="(-?[\d.]+)"/g)).map((x) => Number(x[1]));
+  assert.ok(coords.length > 0);
+  assert.ok(coords.every((y) => y >= 0 && y <= 440), 'todas as coordenadas y dentro do viewBox: ' + coords.join(','));
+});

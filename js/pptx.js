@@ -258,6 +258,69 @@
     return w > 0 && h > 0 ? { w, h } : null;
   }
 
+  /* Dimensões de JPEG (marcador SOF) e WebP (VP8X, VP8L ou VP8), para a
+     imagem anexada ao bloco entrar no PPTX sem distorção. */
+  function jpegSize(bytes) {
+    if (!bytes || bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+    let i = 2;
+    while (i + 9 < bytes.length) {
+      if (bytes[i] !== 0xff) { i++; continue; }
+      const marker = bytes[i + 1];
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        const h = (bytes[i + 5] << 8) | bytes[i + 6];
+        const w = (bytes[i + 7] << 8) | bytes[i + 8];
+        return w > 0 && h > 0 ? { w, h } : null;
+      }
+      const len = (bytes[i + 2] << 8) | bytes[i + 3];
+      if (len < 2) return null;
+      i += 2 + len;
+    }
+    return null;
+  }
+
+  function webpSize(bytes) {
+    if (!bytes || bytes.length < 30) return null;
+    const tag = (o, n) => String.fromCharCode.apply(null, Array.from(bytes.slice(o, o + n)));
+    if (tag(0, 4) !== 'RIFF' || tag(8, 4) !== 'WEBP') return null;
+    const kind = tag(12, 4);
+    if (kind === 'VP8X') {
+      const w = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+      const h = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+      return { w, h };
+    }
+    if (kind === 'VP8L' && bytes[20] === 0x2f) {
+      const bits = bytes[21] | (bytes[22] << 8) | (bytes[23] << 16) | (bytes[24] << 24);
+      return { w: 1 + (bits & 0x3fff), h: 1 + ((bits >> 14) & 0x3fff) };
+    }
+    if (kind === 'VP8 ' && bytes.length >= 30) {
+      const w = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
+      const h = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
+      return w > 0 && h > 0 ? { w, h } : null;
+    }
+    return null;
+  }
+
+  function imageSize(bytes, mime) {
+    if (mime === 'image/png') return pngSize(bytes);
+    if (mime === 'image/jpeg') return jpegSize(bytes);
+    if (mime === 'image/webp') return webpSize(bytes);
+    return pngSize(bytes) || jpegSize(bytes) || webpSize(bytes);
+  }
+
+  function base64Bytes(b64) {
+    const clean = String(b64 || '').replace(/\s+/g, '');
+    if (!clean) return null;
+    try {
+      if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(clean, 'base64'));
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    } catch (e) { return null; }
+  }
+
+  const IMG_EXT = { 'image/png': ['png', 'image/png'], 'image/jpeg': ['jpg', 'image/jpeg'], 'image/webp': ['webp', 'image/webp'] };
+
   function buildSlideXml(s, idx, total, imgSize) {
     const hasImg = !!imgSize;
     const shapes = [];
@@ -404,21 +467,30 @@
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>'
     ];
     const sldIdLst = [];
-    let hasAnyPng = false;
+    const imgExts = new Set();
 
     slides.forEach((s, i) => {
       const n = i + 1;
-      const imgBytes = preImages[i] instanceof Uint8Array ? preImages[i] : null;
+      /* Imagem pré-rasterizada do SVG ou imagem anexada ao bloco, como a
+         de revelação do gancho, que só chega aqui no terceiro momento. */
+      let imgBytes = preImages[i] instanceof Uint8Array ? preImages[i] : null;
+      let imgMime = 'image/png';
+      if (!imgBytes && s.image) {
+        const clean = C.normalizeBridgeImage ? C.normalizeBridgeImage(s.image) : null;
+        if (clean) { imgBytes = base64Bytes(clean.data); imgMime = clean.mime; }
+      }
       const hasImg = !!imgBytes;
-      if (hasImg) hasAnyPng = true;
+      const [ext, contentType] = IMG_EXT[imgMime] || IMG_EXT['image/png'];
+      if (hasImg) imgExts.add(ext + '|' + contentType);
+      const tamanho = hasImg ? (imageSize(imgBytes, imgMime) || (s.image && s.image.width && s.image.height ? { w: s.image.width, h: s.image.height } : { w: 16, h: 9 })) : null;
 
-      entries.push({ name: 'ppt/slides/slide' + n + '.xml', data: buildSlideXml(s, i, slides.length, hasImg ? (pngSize(imgBytes) || { w: 16, h: 9 }) : null) });
+      entries.push({ name: 'ppt/slides/slide' + n + '.xml', data: buildSlideXml(s, i, slides.length, tamanho) });
       const sRels = [
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
       ];
       if (hasImg) {
-        entries.push({ name: 'ppt/media/image' + n + '.png', data: imgBytes });
-        sRels.push('<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image' + n + '.png"/>');
+        entries.push({ name: 'ppt/media/image' + n + '.' + ext, data: imgBytes });
+        sRels.push('<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image' + n + '.' + ext + '"/>');
       }
       entries.push({
         name: 'ppt/slides/_rels/slide' + n + '.xml.rels',
@@ -435,7 +507,7 @@
       data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
-        (hasAnyPng ? '<Default Extension="png" ContentType="image/png"/>' : '') +
+        Array.from(imgExts).map((e) => { const [ext, ct] = e.split('|'); return '<Default Extension="' + ext + '" ContentType="' + ct + '"/>'; }).join('') +
         '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>' +
         '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>' +
         '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>' +
@@ -515,5 +587,5 @@
     return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   }
 
-  return { latexToText, autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip, pngSize };
+  return { latexToText, autoFontSize, mdToLines, buildPptxBytes, toPptxBlob, buildZip, pngSize, jpegSize, webpSize, imageSize };
 });
