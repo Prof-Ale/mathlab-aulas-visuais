@@ -264,3 +264,23 @@ test('regressão P2: trocar a imagem de revelação muda hash e aparece no diff'
   assert.match(diff.before, /Imagem de revelação do gancho/);
   assert.notEqual(diff.before, diff.after);
 });
+
+test('regressão P2: hash de material legado sem gancho não muda', () => {
+  const m = C.normalize({ title: 'Legado', blocks: [{ type: 'conceito', title: 'C', content: 'Texto.', svg: '', callout: null }] });
+  const base = JSON.stringify({
+    t: m.title, o: m.objectives, q: m.prerequisites, l: m.limitations, r: m.references,
+    b: m.blocks.map((b) => [b.type, b.title, b.content, b.svg, b.callout]),
+    p: (() => { const q = m.poster || {}; return [q.title, q.subtitle, q.mascot, q.sections, q.goldTip, q.didYouKnow, q.attention, q.summary]; })(),
+    c: undefined, k: undefined,
+  });
+  let h = 0x811c9dc5;
+  for (let i = 0; i < base.length; i++) { h ^= base.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  assert.equal(C.hashConteudo(m), h.toString(16).padStart(8, '0'));
+});
+
+test('regressão P2: schema só permite gancho no bloco problematizacao', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schema', 'mathlab.material.2.schema.json'), 'utf8'));
+  const regra = schema.$defs.block.allOf[0];
+  assert.equal(regra.if.properties.type.const, 'problematizacao');
+  assert.deepEqual(regra.else, { not: { required: ['gancho'] } });
+});

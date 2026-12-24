@@ -127,6 +127,13 @@
     "block": {
       "type": "object",
       "required": ["type", "title", "content"],
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "problematizacao" } }, "required": ["type"] },
+          "then": {},
+          "else": { "not": { "required": ["gancho"] } }
+        }
+      ],
       "properties": {
         "id": { "type": "string" },
         "type": { "type": "string" },

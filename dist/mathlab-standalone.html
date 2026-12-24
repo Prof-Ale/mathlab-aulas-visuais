@@ -5185,7 +5185,11 @@ function montarMural(d, cfg) {
     const p = m.poster || {};
     const base = JSON.stringify({
       t: m.title, o: m.objectives, q: m.prerequisites, l: m.limitations, r: m.references,
-      b: (m.blocks || []).map((b) => [b.type, b.title, b.content, b.svg, b.callout, b.gancho || null, identidadeImagemGancho(b)]),
+      /* Bloco sem gancho mantém a tupla antiga, para a validação salva de
+         material legado continuar valendo sem revalidação forçada. */
+      b: (m.blocks || []).map((b) => b.gancho
+        ? [b.type, b.title, b.content, b.svg, b.callout, b.gancho, identidadeImagemGancho(b)]
+        : [b.type, b.title, b.content, b.svg, b.callout]),
       p: [p.title, p.subtitle, p.mascot, p.sections, p.goldTip, p.didYouKnow, p.attention, p.summary],
       c: m.claims && m.claims.length ? m.claims : undefined,
       k: m.calculations && m.calculations.length ? m.calculations : undefined,
