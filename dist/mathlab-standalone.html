@@ -5185,7 +5185,7 @@ function montarMural(d, cfg) {
     const p = m.poster || {};
     const base = JSON.stringify({
       t: m.title, o: m.objectives, q: m.prerequisites, l: m.limitations, r: m.references,
-      b: (m.blocks || []).map((b) => [b.type, b.title, b.content, b.svg, b.callout, b.gancho || null]),
+      b: (m.blocks || []).map((b) => [b.type, b.title, b.content, b.svg, b.callout, b.gancho || null, identidadeImagemGancho(b)]),
       p: [p.title, p.subtitle, p.mascot, p.sections, p.goldTip, p.didYouKnow, p.attention, p.summary],
       c: m.claims && m.claims.length ? m.claims : undefined,
       k: m.calculations && m.calculations.length ? m.calculations : undefined,
@@ -5363,6 +5363,17 @@ function montarMural(d, cfg) {
     if (ativo === 'svg') return g.visual.kind === 'svg';
     if (ativo === 'imagem') return g.visual.kind === 'imagem';
     return GANCHO_VISUAIS_GERADOS.includes(g.visual.kind) || g.visual.kind === 'svg' || g.visual.kind === 'imagem';
+  }
+
+  /* Identidade estável da imagem de revelação ativa: trocar só a imagem
+     muda o hash de revisão e aparece no diff, exigindo revalidação. */
+  function identidadeImagemGancho(b) {
+    if (!ganchoAtivoRevelacao(b, 'imagem')) return null;
+    const img = normalizeBridgeImage(b.image);
+    if (!img) return null;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < img.data.length; i++) { h ^= img.data.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return [img.mime, img.data.length, h.toString(16).padStart(8, '0'), img.alt || '', img.caption || '', img.credit || '', img.width || 0, img.height || 0];
   }
 
   function normalizeGancho(g) {
@@ -7853,7 +7864,9 @@ function montarMural(d, cfg) {
   }
   function blocoDiffText(b) {
     if (!b) return '';
-    return [(b.title || ''), (b.content || ''), ganchoDiffText(b), b.svg ? '[Figura SVG do bloco]' : ''].filter(Boolean).join('\n');
+    const img = identidadeImagemGancho(b);
+    return [(b.title || ''), (b.content || ''), ganchoDiffText(b), b.svg ? '[Figura SVG do bloco]' : '',
+      img ? '[Imagem de revelação do gancho: ' + (img[3] || 'sem texto alternativo') + ', ' + img[0] + ', código ' + img[2] + ']' : ''].filter(Boolean).join('\n');
   }
   function diffMaterialBlocks(prevMat, curMat) {
     const oldList = (prevMat && Array.isArray(prevMat.blocks)) ? prevMat.blocks : [];
@@ -7874,7 +7887,7 @@ function montarMural(d, cfg) {
       const prev = oldById.get(k);
       if (!prev) {
         changes.push({ kind: 'added', label: b.title || ('Bloco ' + (i + 1)), before: '', after: blocoDiffText(b) });
-      } else if (prev.title !== b.title || prev.content !== b.content || prev.type !== b.type || (prev.svg || '') !== (b.svg || '') || JSON.stringify(prev.gancho || null) !== JSON.stringify(b.gancho || null)) {
+      } else if (prev.title !== b.title || prev.content !== b.content || prev.type !== b.type || (prev.svg || '') !== (b.svg || '') || JSON.stringify(prev.gancho || null) !== JSON.stringify(b.gancho || null) || JSON.stringify(identidadeImagemGancho(prev)) !== JSON.stringify(identidadeImagemGancho(b))) {
         changes.push({ kind: 'altered', label: b.title || prev.title || ('Bloco ' + (i + 1)), before: blocoDiffText(prev), after: blocoDiffText(b) });
       }
     });

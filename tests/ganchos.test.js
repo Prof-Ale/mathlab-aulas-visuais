@@ -250,3 +250,17 @@ test('regressão P2: gráfico de retas mantém valores negativos dentro do desen
   assert.ok(coords.length > 0);
   assert.ok(coords.every((y) => y >= 0 && y <= 440), 'todas as coordenadas y dentro do viewBox: ' + coords.join(','));
 });
+
+test('regressão P2: trocar a imagem de revelação muda hash e aparece no diff', () => {
+  const b = C.ganchosExemplo()[0];
+  b.image = { mime: 'image/png', data: 'aGVsbG8=', alt: 'Foto A' };
+  b.gancho.visual = { kind: 'imagem', descricao: 'Foto da resposta', textoAlternativo: 'Foto da resposta', parametros: {} };
+  const a = materialCom([b]);
+  const c = C.clone(a);
+  c.blocks[0].image = { mime: 'image/png', data: 'd29ybGQ=', alt: 'Foto A' };
+  assert.notEqual(C.hashConteudo(a), C.hashConteudo(c));
+  const diff = C.diffMaterialBlocks(a, c).find((d) => d.kind === 'altered');
+  assert.ok(diff);
+  assert.match(diff.before, /Imagem de revelação do gancho/);
+  assert.notEqual(diff.before, diff.after);
+});
