@@ -1759,8 +1759,8 @@
           + area(base + 'gamificacao.regras', 'Regras, em uma ou duas frases', 2)
         : '')
       + area(base + 'suporteDUA', 'Suporte DUA (leitura, cálculo, linguagem, participação)', 2)
-      + '<details open><summary>Prévia do gancho</summary><div class="gancho-preview"><p class="muted"><strong>Como o aluno vê na apostila:</strong></p>' + C.ganchoHtml(b, 'estudante')
-      + '<p class="muted"><strong>Como o professor vê, com revelação:</strong></p>' + C.ganchoHtml(b, 'docente') + '</div></details>'
+      + '<details open><summary>Prévia do gancho</summary><div class="gancho-preview"><p class="gancho-preview-rotulo">Como o aluno vê na apostila:</p>' + C.ganchoHtml(b, 'estudante')
+      + '<details class="gancho-docente"><summary>Como o professor vê, com revelação (toque para abrir)</summary>' + C.ganchoHtml(b, 'docente') + '</details></div></details>'
       + '<div class="btns"><button class="b danger sm" data-a="rmgancho" data-i="' + i + '">Remover o gancho deste bloco</button></div></div>';
   }
   function ganchosExemploHtml() {

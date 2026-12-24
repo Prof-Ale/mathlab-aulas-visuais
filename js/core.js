@@ -1605,7 +1605,7 @@
       return h + '</div>';
     }
     const svg = ganchoVisualSvg(g);
-    if (svg) h += '<div class="fig">' + sanitizeSvg(svg) + '</div>';
+    if (svg) h += '<div class="fig" tabindex="0" role="region" aria-label="Visual da revelação. Em tela estreita, role para ver o desenho inteiro.">' + sanitizeSvg(svg) + '</div>';
     if (g.visual.descricao) h += '<p><strong>Visual:</strong> ' + inline(g.visual.descricao) + '</p>';
     if (g.revelacao) h += '<p><strong>Revelação, só depois da aposta:</strong></p>' + renderMarkdown(g.revelacao);
     if (g.ponteConceito) h += '<p><strong>Ponte para o conceito:</strong> ' + inline(g.ponteConceito) + '</p>';
