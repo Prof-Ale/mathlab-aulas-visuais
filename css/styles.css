@@ -399,3 +399,20 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 .gancho-num-erro{color:#b91c1c;font-weight:700;margin:4px 0 0}
 .gancho-box input[aria-invalid="true"]{border:2px solid #b91c1c;outline:2px solid #fecaca}
 @media(max-width:700px){.gancho-box{padding:10px}.gancho-box .row{grid-template-columns:1fr}.gancho-params{padding:8px}}
+
+
+/* Identidade visual 2027: gancho coerente com os temas do ambiente. */
+:root[data-theme="dark"] .mlgancho {
+  background: #17243d;
+  color: #f1f5ff;
+  border-color: var(--gold);
+}
+:root[data-theme="dark"] .mlgancho-tag { color: var(--gold-soft); }
+:root[data-theme="dark"] .mlgancho-fonte { color: #c6d1ea; }
+.mlgancho .fig { max-width: 100%; overflow-x: auto; }
+.mlgancho .fig svg { display: block; margin-inline: auto; max-width: 100%; height: auto; }
+.gancho-preview:focus-within, .gancho-box:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .mlgancho { padding: 10px 12px; border-width: 2px; }
+  .mlgancho-pergunta { font-size: 1.04em; line-height: 1.5; }
+}
