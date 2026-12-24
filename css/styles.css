@@ -393,4 +393,9 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 .mlgancho .fig{text-align:center;margin:10px 0}
 .mlgancho .fig svg{max-width:100%;height:auto}
 .mlgancho .mlsynth-line{border-bottom:1.5px dashed #9fb0cf;height:22px;margin:4px 0 10px}
-@media(max-width:700px){.gancho-box{padding:10px}.gancho-box .row{grid-template-columns:1fr}}
+.gancho-params{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.gancho-params legend{font-weight:800;padding:0 6px}
+.gancho-param-item{border-top:1px dashed var(--line);padding:8px 0}
+.gancho-num-erro{color:#b91c1c;font-weight:700;margin:4px 0 0}
+.gancho-box input[aria-invalid="true"]{border:2px solid #b91c1c;outline:2px solid #fecaca}
+@media(max-width:700px){.gancho-box{padding:10px}.gancho-box .row{grid-template-columns:1fr}.gancho-params{padding:8px}}

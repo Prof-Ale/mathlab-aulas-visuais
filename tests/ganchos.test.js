@@ -150,3 +150,67 @@ test('PPTX: os três momentos do gancho entram pelo plano de slides', () => {
   assert.match(xml, /Revelação/);
   assert.match(xml, /Ponte para o conceito/);
 });
+
+test('regressão P2: SVG de revelação fora do aluno até o terceiro momento', () => {
+  const b = C.ganchosExemplo()[0];
+  b.svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><text x="5" y="25">REVELACAO-SECRETA</text></svg>';
+  b.gancho.visual = { kind: 'svg', descricao: 'Gráfico da resposta', textoAlternativo: 'Gráfico da resposta', parametros: {} };
+  const m = materialCom([b]);
+  const momentos = C.slidePlan(m).slides.filter((s) => s.ganchoMomento);
+  assert.doesNotMatch(momentos[0].svg + momentos[1].svg, /REVELACAO-SECRETA/);
+  assert.match(momentos[2].svg, /REVELACAO-SECRETA/);
+  assert.doesNotMatch(C.toSlides(m).split('Revelação')[0], /REVELACAO-SECRETA/);
+  assert.doesNotMatch(C.toApostila(m, { perfil: 'estudante' }), /REVELACAO-SECRETA/);
+  assert.match(C.toApostila(m, { perfil: 'docente' }), /REVELACAO-SECRETA/);
+  const livro = Livro.compileBook([m]);
+  assert.doesNotMatch(livro.html, /REVELACAO-SECRETA/);
+  const md = Livro.compileBookMarkdown([m], { inlineFigures: true });
+  assert.doesNotMatch(md.markdown, new RegExp(Buffer.from('REVELACAO-SECRETA').toString('base64').slice(0, 12)));
+  assert.equal(md.files.length, 0);
+});
+
+test('regressão P2: imagem de revelação fora da apostila e do livro do aluno', () => {
+  const b = C.ganchosExemplo()[0];
+  b.image = { mime: 'image/png', data: 'aGVsbG8=', alt: 'IMAGEM-SECRETA' };
+  b.gancho.visual = { kind: 'imagem', descricao: 'Foto da resposta', textoAlternativo: 'Foto da resposta', parametros: {} };
+  const m = materialCom([b]);
+  assert.doesNotMatch(C.toApostila(m, { perfil: 'estudante' }), /IMAGEM-SECRETA|aGVsbG8=/);
+  assert.match(C.toApostila(m, { perfil: 'docente' }), /IMAGEM-SECRETA/);
+  assert.doesNotMatch(Livro.compileBook([m]).html, /IMAGEM-SECRETA|aGVsbG8=/);
+});
+
+test('regressão P2: visual gerado novo ganha parâmetros editáveis e gera desenho', () => {
+  for (const kind of ['grafico-retas', 'barra-100', 'quadriculado']) {
+    const g = C.ganchoVazio();
+    g.visual.kind = kind;
+    g.visual.parametros = {};
+    const n = C.normalizeGancho(g);
+    assert.ok(Object.keys(n.visual.parametros).length > 0, kind + ' com parâmetros iniciais');
+    assert.match(C.ganchoVisualSvg(n), /<svg/, kind + ' gera visual sem edição prévia');
+  }
+  const editado = C.ganchosExemplo()[0].gancho;
+  editado.visual.parametros.linhas[0].fixo = 90;
+  editado.visual.parametros.linhas[0].taxa = 2;
+  const n2 = C.normalizeGancho(editado);
+  assert.equal(n2.visual.parametros.linhas[0].fixo, 90);
+  assert.match(C.ganchoVisualSvg(n2), /empate: 11,25/);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.match(app, /data-gancho-num/);
+  assert.match(app, /addganchovisual/);
+  assert.match(app, /Número inválido no visual do gancho/);
+  assert.match(app, /ganchoParametrosPadrao\(el\.value\)/);
+});
+
+test('regressão P2: diff de revisão mostra os campos do gancho alterado', () => {
+  const a = materialCom(C.ganchosExemplo().slice(0, 1));
+  const b = C.clone(a);
+  b.blocks[0].gancho.pergunta = 'Pergunta nova para a turma?';
+  b.blocks[0].gancho.visual.parametros.linhas[0].taxa = 7;
+  const diff = C.diffMaterialBlocks(a, b).find((d) => d.kind === 'altered');
+  assert.ok(diff);
+  assert.match(diff.before, /Qual plano compensa/);
+  assert.match(diff.after, /Pergunta nova para a turma/);
+  assert.match(diff.before, /linha Plano A: fixo 40, taxa 6/);
+  assert.match(diff.after, /linha Plano A: fixo 40, taxa 7/);
+  assert.notEqual(diff.before, diff.after);
+});

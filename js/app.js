@@ -1686,9 +1686,54 @@
     const g = b.gancho, base = 'blocks.' + i + '.gancho.';
     const sel = (path, label, opcoes, atual) => '<div><label for="' + fid(path) + '">' + label + '</label><select id="' + fid(path) + '" data-f="' + path + '">'
       + Object.keys(opcoes).map((k) => '<option value="' + k + '"' + (atual === k ? ' selected' : '') + '>' + esc(opcoes[k]) + '</option>').join('') + '</select></div>';
-    const visualParams = g.visual && g.visual.parametros && Object.keys(g.visual.parametros).length
-      ? '<p class="muted">Visual gerado dos dados: ' + esc(C.GANCHO_VISUAIS[g.visual.kind] || g.visual.kind) + '. Os parâmetros numéricos do desenho ficam guardados no material e sobrevivem a salvar, exportar e importar.</p>'
-      : '';
+    if (!g.visual) g.visual = { kind: 'nenhum', descricao: '', textoAlternativo: '', parametros: {} };
+    if (!g.visual.parametros || typeof g.visual.parametros !== 'object') g.visual.parametros = {};
+    if (C.ganchoParametrosPadrao) {
+      const padrao = C.ganchoParametrosPadrao(g.visual.kind);
+      Object.keys(padrao).forEach((k) => { if (g.visual.parametros[k] == null) g.visual.parametros[k] = padrao[k]; });
+    }
+    const par = g.visual.parametros, pbase = base + 'visual.parametros.';
+    const numInp = (path, label, min, max, step) => '<div><label for="' + fid(path) + '">' + label + '</label>'
+      + '<input id="' + fid(path) + '" type="number" inputmode="decimal" data-f="' + path + '" data-gancho-num="1" data-min="' + min + '" data-max="' + max + '" min="' + min + '" max="' + max + '" step="' + (step || 'any') + '" value="' + esc(get(path)) + '" aria-describedby="' + fid(path) + '_erro">'
+      + '<p class="gancho-num-erro" id="' + fid(path) + '_erro" role="alert" hidden></p></div>';
+    const itemBtns = (lista, k, max) => '<div class="btns">'
+      + ((par[lista] || []).length < max ? '<button class="b ghost sm" data-a="addganchovisual" data-i="' + i + '" data-lista="' + lista + '">+ Adicionar</button>' : '')
+      + ((par[lista] || []).length > 1 ? '<button class="b danger sm" data-a="rmganchovisual" data-i="' + i + '" data-lista="' + lista + '" data-k="' + k + '">Remover este</button>' : '')
+      + '</div>';
+    let visualParams = '';
+    if (g.visual.kind === 'grafico-retas') {
+      visualParams = '<fieldset class="gancho-params"><legend>Números do gráfico de retas</legend>'
+        + '<p class="muted">Cada opção é uma reta: valor fixo mais taxa vezes a quantidade. A prévia abaixo atualiza ao sair do campo.</p>'
+        + '<div class="row"><div>' + inp(pbase + 'rotuloX', 'Rótulo do eixo horizontal') + '</div><div>' + inp(pbase + 'rotuloY', 'Rótulo do eixo vertical') + '</div>'
+        + numInp(pbase + 'xMax', 'Quantidade máxima no gráfico', 1, 10000, 1) + '</div>'
+        + (par.linhas || []).map((l, k) => '<div class="gancho-param-item"><strong>Opção ' + (k + 1) + '</strong><div class="row"><div>'
+          + inp(pbase + 'linhas.' + k + '.rotulo', 'Nome da opção') + '</div>'
+          + numInp(pbase + 'linhas.' + k + '.fixo', 'Valor fixo inicial', -1000000, 1000000)
+          + numInp(pbase + 'linhas.' + k + '.taxa', 'Taxa por unidade', -1000000, 1000000)
+          + '</div>' + itemBtns('linhas', k, 4) + '</div>').join('')
+        + '</fieldset>';
+    } else if (g.visual.kind === 'barra-100') {
+      visualParams = '<fieldset class="gancho-params"><legend>Números da barra de 100 blocos</legend>'
+        + '<p class="muted">Cada etapa pinta de 0 a 100 blocos. A prévia abaixo atualiza ao sair do campo.</p>'
+        + (par.etapas || []).map((e, k) => '<div class="gancho-param-item"><strong>Etapa ' + (k + 1) + '</strong><div class="row"><div>'
+          + inp(pbase + 'etapas.' + k + '.rotulo', 'Nome da etapa') + '</div>'
+          + numInp(pbase + 'etapas.' + k + '.valor', 'Blocos pintados, de 0 a 100', 0, 100)
+          + '</div>' + itemBtns('etapas', k, 6) + '</div>').join('')
+        + '</fieldset>';
+    } else if (g.visual.kind === 'quadriculado') {
+      visualParams = '<fieldset class="gancho-params"><legend>Números do desenho quadriculado</legend>'
+        + '<p class="muted">Largura e altura em quadradinhos, de 1 a 60. A prévia abaixo atualiza ao sair do campo.</p>'
+        + (par.retangulos || []).map((r, k) => '<div class="gancho-param-item"><strong>Figura ' + (k + 1) + '</strong><div class="row"><div>'
+          + inp(pbase + 'retangulos.' + k + '.rotulo', 'Nome da figura') + '</div>'
+          + numInp(pbase + 'retangulos.' + k + '.largura', 'Largura', 1, 60, 1)
+          + numInp(pbase + 'retangulos.' + k + '.altura', 'Altura', 1, 60, 1)
+          + '</div>' + itemBtns('retangulos', k, 4) + '</div>').join('')
+        + '</fieldset>';
+    } else if (g.visual.kind === 'svg') {
+      visualParams = '<p class="muted">O SVG deste bloco é o visual da revelação: ele só aparece no terceiro slide e nas saídas do professor, nunca na apostila ou no livro do aluno. Cole ou edite o SVG no campo Figura SVG deste bloco.</p>';
+    } else if (g.visual.kind === 'imagem') {
+      visualParams = '<p class="muted">A imagem anexada a este bloco é o visual da revelação: ela não entra na apostila nem no livro do aluno. Anexe ou troque a imagem nos botões de figura deste bloco.</p>';
+    }
     return '<div class="gancho-box"><h4>🎣 Gancho de aula <span class="pill ' + (g.status === 'aprovado' ? 'ok' : 'warn') + '">' + esc(C.GANCHO_STATUS[g.status] || g.status) + '</span></h4>'
       + '<div class="row">' + sel(base + 'tipo', 'Tipo de gancho', C.GANCHO_TIPOS, g.tipo)
       + sel(base + 'publico', 'Público e faixa etária', C.GANCHO_PUBLICOS, g.publico)
@@ -2907,6 +2952,22 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
     addgancho: (el) => { const b = S.draft.blocks[+el.dataset.i]; if (!b || b.type !== 'problematizacao') return; b.gancho = C.ganchoVazio(); S.dirty = true; scheduleAutosave(); render(); toast('Gancho criado em rascunho. Edite a cena, a pergunta e os dados.'); },
+    addganchovisual: (el) => {
+      const b = S.draft.blocks[+el.dataset.i], lista = el.dataset.lista;
+      if (!b || !b.gancho || !b.gancho.visual || !Array.isArray(b.gancho.visual.parametros[lista])) return;
+      const novos = { linhas: { rotulo: 'Nova opção', fixo: 0, taxa: 5 }, etapas: { rotulo: 'Nova etapa', valor: 50 }, retangulos: { rotulo: 'Nova figura', largura: 5, altura: 4 } };
+      const max = { linhas: 4, etapas: 6, retangulos: 4 }[lista];
+      if (!novos[lista] || b.gancho.visual.parametros[lista].length >= max) return;
+      b.gancho.visual.parametros[lista].push(novos[lista]);
+      S.dirty = true; scheduleAutosave(); render();
+    },
+    rmganchovisual: (el) => {
+      const b = S.draft.blocks[+el.dataset.i], lista = el.dataset.lista, k = +el.dataset.k;
+      if (!b || !b.gancho || !b.gancho.visual || !Array.isArray(b.gancho.visual.parametros[lista])) return;
+      if (b.gancho.visual.parametros[lista].length <= 1) return;
+      b.gancho.visual.parametros[lista].splice(k, 1);
+      S.dirty = true; scheduleAutosave(); render();
+    },
     rmgancho: (el) => { const b = S.draft.blocks[+el.dataset.i]; if (!b) return; if (confirm('Remover o gancho deste bloco? O texto do bloco continua.')) { delete b.gancho; S.dirty = true; scheduleAutosave(); render(); } },
     addganchoexemplo: (el) => { const ex = C.ganchosExemplo()[+el.dataset.i]; if (!ex) return; const i = S.draft.blocks.findIndex((b) => b.type === 'conceito'); if (i >= 0) S.draft.blocks.splice(i, 0, ex); else S.draft.blocks.unshift(ex); S.dirty = true; scheduleAutosave(); render(); toast('Exemplo de gancho inserido em rascunho, antes do conceito. Edite à vontade.'); },
     addvis: () => {
@@ -3305,6 +3366,21 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       saveFormDraft();
       render(); return;
     }
+    if (el.dataset.ganchoNum && el.dataset.f) {
+      const bruto = String(el.value || '').trim().replace(',', '.');
+      const valor = Number(bruto), min = Number(el.dataset.min), max = Number(el.dataset.max);
+      const erro = document.getElementById(el.id + '_erro');
+      if (!bruto || !Number.isFinite(valor) || valor < min || valor > max) {
+        el.setAttribute('aria-invalid', 'true');
+        if (erro) { erro.hidden = false; erro.textContent = 'Número inválido: use um valor entre ' + min + ' e ' + max + '. O desenho continua com o valor anterior.'; }
+        toast('Número inválido no visual do gancho. Confira o campo destacado.', true);
+        return;
+      }
+      el.removeAttribute('aria-invalid');
+      if (erro) { erro.hidden = true; erro.textContent = ''; }
+      setPath(el.dataset.f, valor);
+      S.dirty = true; scheduleAutosave(); render(); return;
+    }
     if (el.dataset.f === 'poster.showCharacter' || el.dataset.f === 'poster.characterPose' || el.dataset.f === 'poster.profAleDiscipline') {
       setPath(el.dataset.f, el.type === 'checkbox' ? el.checked : el.value);
       S.dirty = true; scheduleAutosave(); render(); return;
@@ -3403,7 +3479,17 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     }
     if (el.dataset.vis) { if (el.dataset.vis !== 'kind') S.vis[el.dataset.vis] = el.value; return; }
     if (el.dataset.f) {
+      if (el.dataset.ganchoNum) return;
       setPath(el.dataset.f, el.type === 'checkbox' ? el.checked : el.dataset.lines ? el.value.split('\n').map((x) => x.trim()).filter(Boolean) : el.value);
+      const kindMatch = /^blocks\.(\d+)\.gancho\.visual\.kind$/.exec(el.dataset.f);
+      if (kindMatch && C.ganchoParametrosPadrao) {
+        const b = S.draft.blocks[+kindMatch[1]];
+        if (b && b.gancho && b.gancho.visual) {
+          if (!b.gancho.visual.parametros || typeof b.gancho.visual.parametros !== 'object') b.gancho.visual.parametros = {};
+          const padrao = C.ganchoParametrosPadrao(el.value);
+          Object.keys(padrao).forEach((k) => { if (b.gancho.visual.parametros[k] == null) b.gancho.visual.parametros[k] = padrao[k]; });
+        }
+      }
       if (el.dataset.f === 'revisao.aprovado') {
         if (el.checked) { S.draft.revisao.data = S.draft.revisao.data || new Date().toISOString().slice(0, 10); S.draft.revisao.hash = C.hashConteudo(S.draft); }
         else { S.draft.revisao.hash = ''; S.draft.revisao.data = ''; }

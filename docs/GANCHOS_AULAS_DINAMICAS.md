@@ -19,7 +19,8 @@ Status possíveis: rascunho, sugerido e aprovado. Exemplo e gancho importado nas
 - Slides e PPTX: três momentos. Pergunta e cena, dados e aposta, revelação com visual e ponte para o conceito.
 - Apostila do aluno e livro: cena, pergunta, dados, opções, espaço para aposta e justificativa. Revelação, erro alvo e condução não entram.
 - Apostila do professor e HTML do material: gancho completo, com revelação e condução.
-- Visual gerado localmente em SVG a partir dos parâmetros: gráfico de retas, barra de 100 blocos e desenho quadriculado. Funciona offline, sem API paga.
+- Visual gerado localmente em SVG a partir dos parâmetros: gráfico de retas, barra de 100 blocos e desenho quadriculado. Funciona offline, sem API paga. Os números de cada visual são editáveis no Editor, com valores iniciais ao escolher o tipo de visual e validação de número inválido.
+- O visual escolhido para o gancho é o ativo da revelação, seja desenho gerado, SVG do bloco ou imagem anexada. Ele só aparece no terceiro momento dos slides e nas saídas do professor, nunca na apostila, no livro ou no Markdown do aluno.
 
 ## Como homologar
 

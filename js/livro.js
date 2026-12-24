@@ -107,8 +107,10 @@
       let s = '<div class="pg quebra" id="cap-' + (i + 1) + '"><h1 class="cap">Capítulo ' + (i + 1) + '. ' + esc(m.title) + '</h1><div class="meta">' + [m.discipline, m.level, m.duration].filter(Boolean).map(esc).join(' · ') + '</div>';
       if (m.objectives.length) s += '<div class="sec b-conceito"><h3>🎯 Objetivos de aprendizagem</h3><ul>' + m.objectives.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
       m.blocks.filter((b) => !(usaRespostas && b.type === 'gabarito')).forEach((b) => {
-        const imgHtml = typeof C.renderBlockImageHtml === 'function' ? C.renderBlockImageHtml(b.image) : '';
-        s += '<section class="sec b-' + b.type + '"><h3>' + esc(C.BLOCK_TYPES[b.type][1]) + ' ' + esc(b.title) + '</h3>' + C.renderMarkdown(b.content) + (typeof C.ganchoHtml === 'function' ? C.ganchoHtml(b, 'estudante') : '') + (b.svg ? '<div class="fig">' + C.sanitizeSvg(b.svg) + '</div>' : '') + imgHtml + '</section>';
+        const svgRevelacao = typeof C.ganchoAtivoRevelacao === 'function' && C.ganchoAtivoRevelacao(b, 'svg');
+        const imagemRevelacao = typeof C.ganchoAtivoRevelacao === 'function' && C.ganchoAtivoRevelacao(b, 'imagem');
+        const imgHtml = !imagemRevelacao && typeof C.renderBlockImageHtml === 'function' ? C.renderBlockImageHtml(b.image) : '';
+        s += '<section class="sec b-' + b.type + '"><h3>' + esc(C.BLOCK_TYPES[b.type][1]) + ' ' + esc(b.title) + '</h3>' + C.renderMarkdown(b.content) + (typeof C.ganchoHtml === 'function' ? C.ganchoHtml(b, 'estudante') : '') + (b.svg && !svgRevelacao ? '<div class="fig">' + C.sanitizeSvg(b.svg) + '</div>' : '') + imgHtml + '</section>';
       });
       if (m.limitations.length) s += '<div class="sec"><h3>Limitações declaradas</h3><ul>' + m.limitations.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
       h.push(s + '</div>');
@@ -208,7 +210,7 @@
             g.dadosFicticios ? '_Dados fictícios, criados para esta aula._' : (g.fonteDados ? '_Fonte dos dados: ' + paraPandoc(g.fonteDados) + '_' : ''),
             '**Minha aposta e por que eu acho isso:**', '', '________________________________________'].filter(Boolean).join('\n\n'));
         }
-        if (b.svg) { const f = figura(b, ci, bi); if (f) partes.push(f); }
+        if (b.svg && !(typeof C.ganchoAtivoRevelacao === 'function' && C.ganchoAtivoRevelacao(b, 'svg'))) { const f = figura(b, ci, bi); if (f) partes.push(f); }
         o.push(caixa(b.type, b.title, partes.filter(Boolean).join('\n\n')));
         if (b.callout && b.callout.text) o.push(caixa('destaque', (C.CALLOUTS[b.callout.kind] || ['Destaque'])[0].replace(/^[^\wÀ-ÿ]+/u, ''), paraPandoc(b.callout.text), ' kind="' + mdAttr(b.callout.kind) + '"'));
       });

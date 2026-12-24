@@ -1343,6 +1343,34 @@
     imagem: 'Imagem anexada ao bloco',
   };
   const GANCHO_STATUS = { rascunho: 'Rascunho', sugerido: 'Sugerido', aprovado: 'Aprovado pelo professor' };
+  const GANCHO_VISUAIS_GERADOS = ['grafico-retas', 'barra-100', 'quadriculado'];
+
+  /* Valores iniciais sensatos para o professor criar um gancho e já ver o
+     desenho na prévia. São editáveis no Editor e não fingem dado real. */
+  function ganchoParametrosPadrao(kind) {
+    if (kind === 'grafico-retas') return {
+      rotuloX: 'quantidade', rotuloY: 'custo (R$)', xMax: 20,
+      linhas: [{ rotulo: 'Opção A', fixo: 40, taxa: 6 }, { rotulo: 'Opção B', fixo: 0, taxa: 10 }],
+    };
+    if (kind === 'barra-100') return {
+      etapas: [{ rotulo: 'Começo', valor: 100 }, { rotulo: 'Depois da 1ª etapa', valor: 50 }, { rotulo: 'Depois da 2ª etapa', valor: 25 }],
+    };
+    if (kind === 'quadriculado') return {
+      retangulos: [{ rotulo: 'Figura comprida', largura: 9, altura: 3 }, { rotulo: 'Figura quadrada', largura: 6, altura: 6 }],
+    };
+    return {};
+  }
+
+  /* O visual escolhido para o gancho é o ativo da revelação: desenho gerado,
+     SVG do bloco ou imagem anexada só aparecem no terceiro momento e nas
+     saídas do professor. Nunca na apostila, livro ou Markdown do aluno. */
+  function ganchoAtivoRevelacao(b, ativo) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return false;
+    if (ativo === 'svg') return g.visual.kind === 'svg';
+    if (ativo === 'imagem') return g.visual.kind === 'imagem';
+    return GANCHO_VISUAIS_GERADOS.includes(g.visual.kind) || g.visual.kind === 'svg' || g.visual.kind === 'imagem';
+  }
 
   function normalizeGancho(g) {
     if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
@@ -1378,6 +1406,11 @@
       return { rotulo: txt(r.rotulo, 60) || 'Figura', largura, altura };
     }).filter(Boolean);
     if (retangulos.length) parametros.retangulos = retangulos;
+    const kindVisual = GANCHO_VISUAIS[vis.kind] ? vis.kind : 'nenhum';
+    if (GANCHO_VISUAIS_GERADOS.includes(kindVisual)) {
+      const padrao = ganchoParametrosPadrao(kindVisual);
+      Object.keys(padrao).forEach((k) => { if (parametros[k] == null) parametros[k] = padrao[k]; });
+    }
     const gam = g.gamificacao && typeof g.gamificacao === 'object' && !Array.isArray(g.gamificacao) ? g.gamificacao : {};
     const tempo = num(g.tempoMinutos, 1, 60);
     const out = {
@@ -1390,7 +1423,7 @@
       opcoes: (Array.isArray(g.opcoes) ? g.opcoes : String(g.opcoes || '').split(/\n+/))
         .map((x) => txt(x, 240)).filter(Boolean).slice(0, 6),
       visual: {
-        kind: GANCHO_VISUAIS[vis.kind] ? vis.kind : 'nenhum',
+        kind: kindVisual,
         descricao: txt(vis.descricao, 600),
         textoAlternativo: txt(vis.textoAlternativo, 600),
         parametros,
@@ -3319,7 +3352,9 @@
       : m.blocks;
     visibleBlocks.forEach((b) => {
       const blockContent = perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content;
-      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && ILLUSTRATED_ENGINE;
+      const svgRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'svg');
+      const imagemRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'imagem');
+      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && !svgRevelacaoAluno && !imagemRevelacaoAluno && ILLUSTRATED_ENGINE;
       const illustrationSpec = canAutoIllustrate
         ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
         : null;
@@ -3334,12 +3369,12 @@
         ? ILLUSTRATED_ENGINE.planComposition({ content: blockContent, kind: illustrationSpec.kind }).layout
         : 'stacked';
       const illustrationLayout = b.illustration.layout === 'auto' ? inferredLayout : b.illustration.layout;
-      const illustrationHtml = b.svg
+      const illustrationHtml = b.svg && !svgRevelacaoAluno
         ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>'
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
       const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + ganchoHtml(b, perfil) + renderBlockImageHtml(b.image) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + ganchoHtml(b, perfil) + (imagemRevelacaoAluno ? '' : renderBlockImageHtml(b.image)) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -3481,12 +3516,12 @@
       if (b.gancho) {
         const g = b.gancho;
         const conteudo = (o.docente ? String(b.content || '') : semSecoesDocentes(b.content)).trim();
-        const visualAbertura = (g.visual.kind === 'svg' && b.svg) ? b.svg : '';
+        const visualRevelacao = (g.visual.kind === 'svg' && b.svg) ? b.svg : '';
         slides.push({
           kind: 'bloco', tipo: b.type, icon: '🎣', label: 'Gancho de aula · ' + GANCHO_TIPOS[g.tipo], blockId: b.id,
           title: b.title,
           content: [conteudo, g.cena, g.pergunta ? '**' + g.pergunta + '**' : ''].filter(Boolean).join('\n\n'),
-          start: 0, callout: null, svg: visualAbertura, words: wc(g.cena + ' ' + g.pergunta), modulos: [], ganchoMomento: 1,
+          start: 0, callout: null, svg: '', words: wc(g.cena + ' ' + g.pergunta), modulos: [], ganchoMomento: 1,
         });
         const aposta = [g.dados, g.opcoes.length ? g.opcoes.map((x) => '- ☐ ' + x).join('\n') : '',
           g.gamificacao.ativa ? '**' + (g.gamificacao.modo || 'Desafio') + '.** ' + g.gamificacao.regras + (g.gamificacao.criterio ? ' ' + g.gamificacao.criterio : '') : '',
@@ -3499,7 +3534,7 @@
         slides.push({
           kind: 'bloco', tipo: b.type, icon: '🔎', label: 'Gancho de aula · revelação', blockId: b.id,
           title: 'Revelação', content: revelacao, start: 0, callout: b.callout || null,
-          svg: ganchoVisualSvg(g) || visualAbertura, words: wc(revelacao), modulos: [], ganchoMomento: 3,
+          svg: ganchoVisualSvg(g) || visualRevelacao, words: wc(revelacao), modulos: [], ganchoMomento: 3,
         });
         return;
       }
@@ -3788,6 +3823,37 @@
   }
 
   /* ---------- Diff de blocos desde a última versão validada (F-09) ---------- */
+  function ganchoDiffText(b) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return '';
+    const p = g.visual.parametros || {};
+    const params = [];
+    if (p.rotuloX || p.rotuloY || p.xMax != null) params.push('eixos: ' + [p.rotuloX, p.rotuloY].filter(Boolean).join(' / ') + (p.xMax != null ? ', x até ' + p.xMax : ''));
+    (p.linhas || []).forEach((l) => params.push('linha ' + l.rotulo + ': fixo ' + l.fixo + ', taxa ' + l.taxa));
+    (p.etapas || []).forEach((e) => params.push('etapa ' + e.rotulo + ': ' + e.valor + ' de 100'));
+    (p.retangulos || []).forEach((r) => params.push('retângulo ' + r.rotulo + ': ' + r.largura + ' por ' + r.altura));
+    const linhas = [
+      'Gancho de aula: ' + GANCHO_TIPOS[g.tipo] + ' · ' + GANCHO_PUBLICOS[g.publico] + ' · ' + GANCHO_STATUS[g.status] + ' · ' + g.tempoMinutos + ' min',
+      g.cena ? 'Cena: ' + g.cena : '',
+      g.pergunta ? 'Pergunta: ' + g.pergunta : '',
+      g.dados ? 'Dados: ' + g.dados : '',
+      g.opcoes.length ? 'Opções de aposta: ' + g.opcoes.join(' | ') : '',
+      'Visual da revelação: ' + GANCHO_VISUAIS[g.visual.kind] + (g.visual.descricao ? ' · ' + g.visual.descricao : '') + (params.length ? ' · ' + params.join('; ') : ''),
+      g.visual.textoAlternativo ? 'Texto alternativo: ' + g.visual.textoAlternativo : '',
+      g.dadosFicticios ? 'Fonte: dados fictícios' : (g.fonteDados ? 'Fonte: ' + g.fonteDados : ''),
+      g.revelacao ? 'Revelação: ' + g.revelacao : '',
+      g.ponteConceito ? 'Ponte para o conceito: ' + g.ponteConceito : '',
+      g.erroAlvo ? 'Erro alvo: ' + g.erroAlvo : '',
+      g.conducao ? 'Condução: ' + g.conducao : '',
+      g.gamificacao.ativa ? 'Gamificação: ' + [g.gamificacao.modo, g.gamificacao.regras, g.gamificacao.criterio].filter(Boolean).join(' · ') : 'Gamificação: desligada',
+      g.suporteDUA ? 'Suporte DUA: ' + g.suporteDUA : '',
+    ].filter(Boolean);
+    return linhas.join('\n');
+  }
+  function blocoDiffText(b) {
+    if (!b) return '';
+    return [(b.title || ''), (b.content || ''), ganchoDiffText(b), b.svg ? '[Figura SVG do bloco]' : ''].filter(Boolean).join('\n');
+  }
   function diffMaterialBlocks(prevMat, curMat) {
     const oldList = (prevMat && Array.isArray(prevMat.blocks)) ? prevMat.blocks : [];
     const newList = (curMat && Array.isArray(curMat.blocks)) ? curMat.blocks : [];
@@ -3806,19 +3872,19 @@
       const k = b.id || ('idx_' + i);
       const prev = oldById.get(k);
       if (!prev) {
-        changes.push({ kind: 'added', label: b.title || ('Bloco ' + (i + 1)), before: '', after: b.content || '' });
+        changes.push({ kind: 'added', label: b.title || ('Bloco ' + (i + 1)), before: '', after: blocoDiffText(b) });
       } else if (prev.title !== b.title || prev.content !== b.content || prev.type !== b.type || (prev.svg || '') !== (b.svg || '') || JSON.stringify(prev.gancho || null) !== JSON.stringify(b.gancho || null)) {
-        changes.push({ kind: 'altered', label: b.title || prev.title || ('Bloco ' + (i + 1)), before: (prev.title ? prev.title + '\n' : '') + (prev.content || ''), after: (b.title ? b.title + '\n' : '') + (b.content || '') });
+        changes.push({ kind: 'altered', label: b.title || prev.title || ('Bloco ' + (i + 1)), before: blocoDiffText(prev), after: blocoDiffText(b) });
       }
     });
     oldList.forEach((b, i) => {
       const k = b.id || ('idx_' + i);
       if (!newById.has(k)) {
-        changes.push({ kind: 'removed', label: b.title || ('Bloco ' + (i + 1)), before: b.content || '', after: '' });
+        changes.push({ kind: 'removed', label: b.title || ('Bloco ' + (i + 1)), before: blocoDiffText(b), after: '' });
       }
     });
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo, GANCHO_TIPOS, GANCHO_PUBLICOS, GANCHO_VISUAIS, GANCHO_STATUS, normalizeGancho, ganchoVazio, ganchoVisualSvg, ganchoHtml, ganchoMarkdown, ganchosExemplo };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo, GANCHO_TIPOS, GANCHO_PUBLICOS, GANCHO_VISUAIS, GANCHO_STATUS, normalizeGancho, ganchoVazio, ganchoParametrosPadrao, ganchoAtivoRevelacao, ganchoVisualSvg, ganchoHtml, ganchoMarkdown, ganchosExemplo };
 });
