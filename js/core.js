@@ -1580,11 +1580,34 @@
     return w;
   }
 
+  /* O conversor legado também precisa informar perdas e substituições ao professor. */
+  function avisosDeImportacaoV2(d) {
+    const w = [];
+    const blocos = Array.isArray(d.blocos) ? d.blocos : [];
+    const funcoes = new Set(['abertura', 'historia', 'desenvolvimento', 'intuicao', 'formalizacao', 'exemplo', 'atividade', 'exercicio', 'sintese', 'referencia_rapida']);
+    const invalidos = blocos.filter((b) => !b || typeof b !== 'object' || Array.isArray(b)).length;
+    if (invalidos) w.push('Descartei ' + invalidos + ' bloco(s) legado(s) que não eram objetos.');
+    const desconhecidos = blocos.filter((b) => b && typeof b === 'object' && !funcoes.has(b.funcao));
+    if (desconhecidos.length) w.push(' ' + desconhecidos.length + ' bloco(s) legado(s) tinham função ausente ou desconhecida e foram convertidos para "Desenvolvimento conceitual".');
+    const figuras = new Set((Array.isArray(d.figuras) ? d.figuras : []).filter((x) => x && typeof x === 'object').map((x) => x.id));
+    const semFigura = blocos.filter((b) => b && typeof b === 'object' && b.figura_id && !figuras.has(b.figura_id)).length;
+    if (semFigura) w.push(semFigura + ' bloco(s) apontavam para figura inexistente; a figura não foi importada.');
+    const refs = Array.isArray(d.referencias) ? d.referencias : [];
+    const refsInvalidas = refs.filter((r) => !r || typeof r !== 'object' || Array.isArray(r)).length;
+    if (refsInvalidas) w.push('Descartei ' + refsInvalidas + ' referência(s) legada(s) inválida(s).');
+    const questoes = Array.isArray(d.questoes) ? d.questoes : [];
+    const questoesInvalidas = questoes.filter((q) => !q || typeof q !== 'object' || Array.isArray(q) || !String(q.enunciado || '').trim()).length;
+    if (questoesInvalidas) w.push('Descartei ' + questoesInvalidas + ' questão(ões) legada(s) sem enunciado válido.');
+    if (d.blocos !== undefined && !Array.isArray(d.blocos)) w.push('O campo "blocos" não era uma lista; nenhum bloco legado foi importado.');
+    if (d.referencias !== undefined && !Array.isArray(d.referencias)) w.push('O campo "referencias" não era uma lista; nenhuma referência legada foi importada.');
+    return w;
+  }
+
   function importFromText(text) {
     const r = parseModelJson(text); if (!r.ok) return r;
     const isV2 = Array.isArray(r.data.blocos);
     const m = isV2 ? fromV2(r.data) : normalize(r.data);
-    const warnings = isV2 ? [] : avisosDeImportacao(r.data);
+    const warnings = isV2 ? avisosDeImportacaoV2(r.data) : avisosDeImportacao(r.data);
     if (!m.blocks.length && !m.poster) return { ok: false, error: 'O JSON não tem "blocks"/"blocos" nem "poster".' };
     const trouxe = (r.data.revisao && r.data.revisao.aprovado === true) || (r.data.revisao_humana && r.data.revisao_humana.aprovado === true);
     m.revisao = REVISAO_VAZIA();
