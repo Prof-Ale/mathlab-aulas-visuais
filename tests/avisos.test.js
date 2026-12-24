@@ -83,3 +83,36 @@ test('o aviso de revisão aprovada importada continua funcionando', () => {
   const o = base(); o.revisao = { aprovado: true, revisadoPor: 'X', data: '2026-11-21', hash: 'abc' };
   const r = imp(o); tem(r, /revisão marcada como aprovada/); assert.strictEqual(r.material.revisao.aprovado, false);
 });
+
+
+test('importação do formato legado avisa sobre blocos inválidos e funções desconhecidas', () => {
+  const legado = {
+    meta: { titulo: 'Material legado', area: 'Matemática' },
+    blocos: [
+      { id: 'b1', funcao: 'desenvolvimento', titulo: 'Conceito', corpo: 'Texto preservado' },
+      { id: 'b2', funcao: 'funcao-nova', titulo: 'Bloco novo', corpo: 'Conteúdo convertido' },
+      null
+    ],
+    figuras: [],
+    questoes: [],
+    referencias: []
+  };
+  const r = C.importFromText(JSON.stringify(legado));
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.material.blocks.length, 2);
+  assert.ok(r.warnings.some((w) => /Descartei 1 bloco/.test(w)));
+  assert.ok(r.warnings.some((w) => /função ausente ou desconhecida/.test(w)));
+});
+
+test('importação legada avisa quando uma figura referenciada não existe', () => {
+  const legado = {
+    meta: { titulo: 'Material legado' },
+    blocos: [{ id: 'b1', funcao: 'desenvolvimento', figura_id: 'figura-ausente', corpo: 'Texto' }],
+    figuras: [],
+    questoes: [],
+    referencias: []
+  };
+  const r = C.importFromText(JSON.stringify(legado));
+  assert.strictEqual(r.ok, true);
+  assert.ok(r.warnings.some((w) => /figura inexistente/.test(w)));
+});
