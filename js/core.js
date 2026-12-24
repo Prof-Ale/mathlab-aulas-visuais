@@ -1493,7 +1493,7 @@
     const pub = raw.publico || {};
     const figs = new Map((raw.figuras || []).map((f) => [f.id, f]));
     const fnMap = { abertura: 'problematizacao', historia: 'contexto', desenvolvimento: 'conceito', intuicao: 'conceito', formalizacao: 'conceito', exemplo: 'exemplo', atividade: 'atividade', exercicio: 'exercicios', sintese: 'nota', referencia_rapida: 'nota' };
-    const blocks = (raw.blocos || []).map((b) => {
+    const blocks = (raw.blocos || []).filter((b) => b && typeof b === 'object' && !Array.isArray(b)).map((b) => {
       const type = fnMap[b.funcao] || 'conceito';
       const fig = b.figura_id ? figs.get(b.figura_id) : null;
       return {
@@ -1588,7 +1588,7 @@
     const invalidos = blocos.filter((b) => !b || typeof b !== 'object' || Array.isArray(b)).length;
     if (invalidos) w.push('Descartei ' + invalidos + ' bloco(s) legado(s) que não eram objetos.');
     const desconhecidos = blocos.filter((b) => b && typeof b === 'object' && !funcoes.has(b.funcao));
-    if (desconhecidos.length) w.push(' ' + desconhecidos.length + ' bloco(s) legado(s) tinham função ausente ou desconhecida e foram convertidos para "Desenvolvimento conceitual".');
+    if (desconhecidos.length) w.push(desconhecidos.length + ' bloco(s) legado(s) tinham função ausente ou desconhecida e foram convertidos para "Desenvolvimento conceitual".');
     const figuras = new Set((Array.isArray(d.figuras) ? d.figuras : []).filter((x) => x && typeof x === 'object').map((x) => x.id));
     const semFigura = blocos.filter((b) => b && typeof b === 'object' && b.figura_id && !figuras.has(b.figura_id)).length;
     if (semFigura) w.push(semFigura + ' bloco(s) apontavam para figura inexistente; a figura não foi importada.');
