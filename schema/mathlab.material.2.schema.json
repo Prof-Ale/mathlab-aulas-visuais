@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mathlab:material:2",
-  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.4)",
-  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis.",
+  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.5)",
+  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis. Contrato 2.5: adiciona blocks[].gancho, o Gancho de aula estruturado no bloco problematizacao, opcional e retrocompatível. Gancho importado com status aprovado volta para rascunho: quem aprova é o professor, no site.",
   "type": "object",
   "required": ["schema", "title", "blocks"],
   "additionalProperties": true,
@@ -127,6 +127,13 @@
     "block": {
       "type": "object",
       "required": ["type", "title", "content"],
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "problematizacao" } }, "required": ["type"] },
+          "then": {},
+          "else": { "not": { "required": ["gancho"] } }
+        }
+      ],
       "properties": {
         "id": { "type": "string" },
         "type": { "type": "string" },
@@ -146,6 +153,7 @@
           },
           "additionalProperties": false
         },
+        "gancho": { "$ref": "#/$defs/gancho" },
         "callout": {
           "type": ["object", "null"],
           "properties": {
@@ -153,6 +161,50 @@
             "text": { "type": "string" }
           }
         }
+      }
+    },
+
+"gancho": {
+      "description": "Gancho de aula estruturado (2.5), só no bloco problematizacao. Revelação, erro alvo e condução são do professor e não entram na apostila do aluno. Dados reais exigem fonteDados; dado inventado declara dadosFicticios true.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "versao": { "const": 1 },
+        "tipo": { "enum": ["duelo-decisao", "previsao", "erro-comum", "dado-surpreendente", "imagem-para-ler", "caca-ao-padrao", "desafio-relampago", "mini-historia"] },
+        "publico": { "enum": ["anos-finais", "ensino-medio", "eja", "geral"] },
+        "pergunta": { "type": "string" },
+        "cena": { "type": "string" },
+        "dados": { "type": "string" },
+        "opcoes": { "type": "array", "items": { "type": "string" }, "maxItems": 6 },
+        "visual": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["nenhum", "grafico-retas", "barra-100", "quadriculado", "svg", "imagem"] },
+            "descricao": { "type": "string" },
+            "textoAlternativo": { "type": "string" },
+            "parametros": { "type": "object" }
+          }
+        },
+        "fonteDados": { "type": "string" },
+        "dadosFicticios": { "type": "boolean" },
+        "revelacao": { "type": "string" },
+        "ponteConceito": { "type": "string" },
+        "erroAlvo": { "type": "string" },
+        "conducao": { "type": "string" },
+        "tempoMinutos": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "gamificacao": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ativa": { "type": "boolean" },
+            "modo": { "type": "string" },
+            "regras": { "type": "string" },
+            "criterio": { "type": "string" }
+          }
+        },
+        "suporteDUA": { "type": "string" },
+        "status": { "enum": ["rascunho", "sugerido", "aprovado"] }
       }
     },
 

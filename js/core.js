@@ -1192,7 +1192,11 @@
     const p = m.poster || {};
     const base = JSON.stringify({
       t: m.title, o: m.objectives, q: m.prerequisites, l: m.limitations, r: m.references,
-      b: (m.blocks || []).map((b) => [b.type, b.title, b.content, b.svg, b.callout]),
+      /* Bloco sem gancho mantém a tupla antiga, para a validação salva de
+         material legado continuar valendo sem revalidação forçada. */
+      b: (m.blocks || []).map((b) => b.gancho
+        ? [b.type, b.title, b.content, b.svg, b.callout, b.gancho, identidadeImagemGancho(b)]
+        : [b.type, b.title, b.content, b.svg, b.callout]),
       p: [p.title, p.subtitle, p.mascot, p.sections, p.goldTip, p.didYouKnow, p.attention, p.summary],
       c: m.claims && m.claims.length ? m.claims : undefined,
       k: m.calculations && m.calculations.length ? m.calculations : undefined,
@@ -1312,6 +1316,408 @@
     return Object.keys(out).length ? out : null;
   }
 
+  /* ---------- Gancho de aula (Fase 1): problematização estruturada ----------
+     O gancho mora no bloco problematizacao que já existe, sem novo tipo de
+     bloco. Whitelist explícita: campo não previsto é descartado na
+     normalização, e a importação avisa. Revelação, erro alvo e condução são
+     do professor: nunca entram na apostila do aluno nem nos dois primeiros
+     slides. Exemplos nascem rascunho; aprovado só pela mão do professor. */
+  const GANCHO_TIPOS = {
+    'duelo-decisao': 'Duelo de decisão',
+    previsao: 'Previsão antes da conta',
+    'erro-comum': 'Erro que todo mundo comete',
+    'dado-surpreendente': 'Dado surpreendente',
+    'imagem-para-ler': 'Imagem para ler',
+    'caca-ao-padrao': 'Caça ao padrão',
+    'desafio-relampago': 'Desafio relâmpago',
+    'mini-historia': 'Mini-história',
+  };
+  const GANCHO_PUBLICOS = {
+    'anos-finais': 'Anos finais do fundamental',
+    'ensino-medio': 'Ensino médio',
+    eja: 'EJA',
+    geral: 'Geral',
+  };
+  const GANCHO_VISUAIS = {
+    nenhum: 'Sem visual gerado',
+    'grafico-retas': 'Gráfico de retas (gerado dos dados)',
+    'barra-100': 'Barra de 100 blocos (gerada dos dados)',
+    quadriculado: 'Desenho quadriculado (gerado dos dados)',
+    svg: 'SVG do bloco',
+    imagem: 'Imagem anexada ao bloco',
+  };
+  const GANCHO_STATUS = { rascunho: 'Rascunho', sugerido: 'Sugerido', aprovado: 'Aprovado pelo professor' };
+  const GANCHO_VISUAIS_GERADOS = ['grafico-retas', 'barra-100', 'quadriculado'];
+
+  /* Valores iniciais sensatos para o professor criar um gancho e já ver o
+     desenho na prévia. São editáveis no Editor e não fingem dado real. */
+  function ganchoParametrosPadrao(kind) {
+    if (kind === 'grafico-retas') return {
+      rotuloX: 'quantidade', rotuloY: 'custo (R$)', xMax: 20,
+      linhas: [{ rotulo: 'Opção A', fixo: 40, taxa: 6 }, { rotulo: 'Opção B', fixo: 0, taxa: 10 }],
+    };
+    if (kind === 'barra-100') return {
+      etapas: [{ rotulo: 'Começo', valor: 100 }, { rotulo: 'Depois da 1ª etapa', valor: 50 }, { rotulo: 'Depois da 2ª etapa', valor: 25 }],
+    };
+    if (kind === 'quadriculado') return {
+      retangulos: [{ rotulo: 'Figura comprida', largura: 9, altura: 3 }, { rotulo: 'Figura quadrada', largura: 6, altura: 6 }],
+    };
+    return {};
+  }
+
+  /* O visual escolhido para o gancho é o ativo da revelação: desenho gerado,
+     SVG do bloco ou imagem anexada só aparecem no terceiro momento e nas
+     saídas do professor. Nunca na apostila, livro ou Markdown do aluno. */
+  function ganchoAtivoRevelacao(b, ativo) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return false;
+    if (ativo === 'svg') return g.visual.kind === 'svg';
+    if (ativo === 'imagem') return g.visual.kind === 'imagem';
+    return GANCHO_VISUAIS_GERADOS.includes(g.visual.kind) || g.visual.kind === 'svg' || g.visual.kind === 'imagem';
+  }
+
+  /* Identidade estável da imagem de revelação ativa: trocar só a imagem
+     muda o hash de revisão e aparece no diff, exigindo revalidação. */
+  function identidadeImagemGancho(b) {
+    if (!ganchoAtivoRevelacao(b, 'imagem')) return null;
+    const img = normalizeBridgeImage(b.image);
+    if (!img) return null;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < img.data.length; i++) { h ^= img.data.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return [img.mime, img.data.length, h.toString(16).padStart(8, '0'), img.alt || '', img.caption || '', img.credit || '', img.width || 0, img.height || 0];
+  }
+
+  function normalizeGancho(g) {
+    if (!g || typeof g !== 'object' || Array.isArray(g)) return null;
+    const txt = (v, max) => String(v == null ? '' : v).trim().slice(0, max || 2000);
+    const num = (v, min, max) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+    };
+    const vis = g.visual && typeof g.visual === 'object' && !Array.isArray(g.visual) ? g.visual : {};
+    const par = vis.parametros && typeof vis.parametros === 'object' && !Array.isArray(vis.parametros) ? vis.parametros : {};
+    const parametros = {};
+    if (txt(par.rotuloX, 60)) parametros.rotuloX = txt(par.rotuloX, 60);
+    if (txt(par.rotuloY, 60)) parametros.rotuloY = txt(par.rotuloY, 60);
+    const xMax = num(par.xMax, 1, 10000); if (xMax != null) parametros.xMax = xMax;
+    const linhas = (Array.isArray(par.linhas) ? par.linhas : []).slice(0, 4).map((l) => {
+      if (!l || typeof l !== 'object') return null;
+      const fixo = num(l.fixo, -1000000, 1000000), taxa = num(l.taxa, -1000000, 1000000);
+      if (fixo == null || taxa == null) return null;
+      return { rotulo: txt(l.rotulo, 60) || 'Plano', fixo, taxa };
+    }).filter(Boolean);
+    if (linhas.length) parametros.linhas = linhas;
+    const etapas = (Array.isArray(par.etapas) ? par.etapas : []).slice(0, 6).map((e) => {
+      if (!e || typeof e !== 'object') return null;
+      const valor = num(e.valor, 0, 100);
+      if (valor == null) return null;
+      return { rotulo: txt(e.rotulo, 80) || 'Etapa', valor };
+    }).filter(Boolean);
+    if (etapas.length) parametros.etapas = etapas;
+    const retangulos = (Array.isArray(par.retangulos) ? par.retangulos : []).slice(0, 4).map((r) => {
+      if (!r || typeof r !== 'object') return null;
+      const largura = num(r.largura, 1, 60), altura = num(r.altura, 1, 60);
+      if (largura == null || altura == null) return null;
+      return { rotulo: txt(r.rotulo, 60) || 'Figura', largura, altura };
+    }).filter(Boolean);
+    if (retangulos.length) parametros.retangulos = retangulos;
+    const kindVisual = GANCHO_VISUAIS[vis.kind] ? vis.kind : 'nenhum';
+    if (GANCHO_VISUAIS_GERADOS.includes(kindVisual)) {
+      const padrao = ganchoParametrosPadrao(kindVisual);
+      Object.keys(padrao).forEach((k) => { if (parametros[k] == null) parametros[k] = padrao[k]; });
+    }
+    const gam = g.gamificacao && typeof g.gamificacao === 'object' && !Array.isArray(g.gamificacao) ? g.gamificacao : {};
+    const tempo = num(g.tempoMinutos, 1, 60);
+    const out = {
+      versao: 1,
+      tipo: GANCHO_TIPOS[g.tipo] ? g.tipo : 'previsao',
+      publico: GANCHO_PUBLICOS[g.publico] ? g.publico : 'geral',
+      pergunta: txt(g.pergunta, 600),
+      cena: txt(g.cena, 1500),
+      dados: txt(g.dados, 1500),
+      opcoes: (Array.isArray(g.opcoes) ? g.opcoes : String(g.opcoes || '').split(/\n+/))
+        .map((x) => txt(x, 240)).filter(Boolean).slice(0, 6),
+      visual: {
+        kind: kindVisual,
+        descricao: txt(vis.descricao, 600),
+        textoAlternativo: txt(vis.textoAlternativo, 600),
+        parametros,
+      },
+      fonteDados: txt(g.fonteDados, 400),
+      dadosFicticios: g.dadosFicticios === true,
+      revelacao: txt(g.revelacao, 2000),
+      ponteConceito: txt(g.ponteConceito, 1000),
+      erroAlvo: txt(g.erroAlvo, 1000),
+      conducao: txt(g.conducao, 1500),
+      tempoMinutos: tempo == null ? 5 : Math.round(tempo),
+      gamificacao: {
+        ativa: gam.ativa === true,
+        modo: txt(gam.modo, 240),
+        regras: txt(gam.regras, 800),
+        criterio: txt(gam.criterio, 400),
+      },
+      suporteDUA: txt(g.suporteDUA, 1200),
+      status: GANCHO_STATUS[g.status] ? g.status : 'rascunho',
+    };
+    if (!out.pergunta && !out.cena && !out.dados) return null;
+    return out;
+  }
+
+  function ganchoVazio() {
+    return normalizeGancho({
+      tipo: 'duelo-decisao', publico: 'anos-finais',
+      pergunta: 'Qual opção compensa mais? Para quem?',
+      cena: 'Descreva a situação em duas ou três frases, com uma decisão real para a turma.',
+      dados: 'Escreva aqui os números concretos, com unidades.',
+      opcoes: ['Opção A', 'Opção B', 'Depende'],
+      visual: { kind: 'nenhum', descricao: '', textoAlternativo: '', parametros: {} },
+      fonteDados: '', dadosFicticios: true,
+      revelacao: 'O que aparece só depois da aposta da turma.',
+      ponteConceito: 'A frase que liga a descoberta ao nome do conceito.',
+      erroAlvo: '', conducao: 'Peça a aposta, ouça duas justificativas e só então revele.',
+      tempoMinutos: 5,
+      gamificacao: { ativa: false, modo: 'Aposta em dupla', regras: 'Cada dupla aposta e justifica em uma frase.', criterio: 'Ponto para a justificativa, não só para o acerto.' },
+      suporteDUA: '', status: 'rascunho',
+    });
+  }
+
+  const fmtNum = (n) => {
+    const v = Math.round(Number(n) * 100) / 100;
+    return String(v).replace('.', ',');
+  };
+
+  /* Visual gerado localmente, em SVG, a partir dos parâmetros do gancho.
+     Determinístico e offline: mesmos dados, mesmo desenho. */
+  function ganchoVisualSvg(gancho) {
+    const g = normalizeGancho(gancho);
+    if (!g) return '';
+    const v = g.visual, p = v.parametros || {};
+    const alt = v.textoAlternativo || v.descricao || 'Visual do gancho de aula';
+    const abre = (w, h, titulo) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(alt) + '"><title>' + esc(titulo) + '</title><desc>' + esc(alt) + '</desc><rect x="0" y="0" width="' + w + '" height="' + h + '" fill="#ffffff"/>';
+    if (v.kind === 'grafico-retas' && Array.isArray(p.linhas) && p.linhas.length) {
+      const W = 720, H = 440, x0 = 80, y0 = 380, x1 = 680, y1 = 50;
+      const xMax = p.xMax || 10;
+      /* Faixa plotada inclui o zero e o mínimo, que pode ser negativo:
+         fixo ou taxa negativos são permitidos no Editor e não podem
+         cair fora do desenho. */
+      const valoresY = p.linhas.flatMap((l) => [l.fixo, l.fixo + l.taxa * xMax]);
+      const yMinRaw = Math.min(0, ...valoresY);
+      const yMaxRaw = Math.max(10, ...valoresY);
+      const folga = (yMaxRaw - yMinRaw) * 0.08 || 1;
+      const yBot = yMinRaw - folga, yTop = yMaxRaw + folga;
+      const X = (x) => x0 + (x / xMax) * (x1 - x0);
+      const Y = (y) => y0 - ((y - yBot) / (yTop - yBot)) * (y0 - y1);
+      const cores = ['#0D2B5B', '#C62828', '#2E7D32', '#6A1B9A'];
+      let s = abre(W, H, 'Gráfico das duas opções');
+      for (let i = 0; i <= 4; i++) {
+        const val = yBot + (yTop - yBot) * i / 4, gy = Y(val);
+        s += '<line x1="' + x0 + '" y1="' + gy.toFixed(1) + '" x2="' + x1 + '" y2="' + gy.toFixed(1) + '" stroke="#dbe4f0" stroke-width="1"/><text x="' + (x0 - 8) + '" y="' + (gy + 5).toFixed(1) + '" font-size="16" text-anchor="end" fill="#334155">' + fmtNum(val) + '</text>';
+      }
+      s += '<line x1="' + x0 + '" y1="' + y1 + '" x2="' + x0 + '" y2="' + y0 + '" stroke="#0D2B5B" stroke-width="3"/><line x1="' + x0 + '" y1="' + Y(0).toFixed(1) + '" x2="' + x1 + '" y2="' + Y(0).toFixed(1) + '" stroke="#0D2B5B" stroke-width="3"/>';
+      s += '<text x="' + x1 + '" y="' + (y0 + 34) + '" font-size="17" text-anchor="end" fill="#0D2B5B">' + esc(p.rotuloX || 'x') + '</text>';
+      s += '<text x="6" y="' + (y1 - 14) + '" font-size="17" text-anchor="start" fill="#0D2B5B">' + esc(p.rotuloY || 'y') + '</text>';
+      p.linhas.forEach((l, i) => {
+        const c = cores[i % cores.length];
+        s += '<line x1="' + X(0).toFixed(1) + '" y1="' + Y(l.fixo).toFixed(1) + '" x2="' + X(xMax).toFixed(1) + '" y2="' + Y(l.fixo + l.taxa * xMax).toFixed(1) + '" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>';
+        s += '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(l.fixo).toFixed(1) + '" r="7" fill="' + c + '"/>';
+        const ly = Math.max(28, Math.min(H - 16, Y(l.fixo + l.taxa * xMax) - 12));
+        s += '<text x="' + (X(xMax) - 6) + '" y="' + ly.toFixed(1) + '" font-size="19" font-weight="bold" text-anchor="end" fill="' + c + '">' + esc(l.rotulo) + '</text>';
+      });
+      if (p.linhas.length === 2) {
+        const [a, b] = p.linhas;
+        if (a.taxa !== b.taxa) {
+          const xe = (b.fixo - a.fixo) / (a.taxa - b.taxa);
+          if (xe > 0 && xe < xMax) {
+            const ye = a.fixo + a.taxa * xe;
+            s += '<circle cx="' + X(xe).toFixed(1) + '" cy="' + Y(ye).toFixed(1) + '" r="9" fill="#F7B500" stroke="#0D2B5B" stroke-width="3"/>';
+            s += '<text x="' + X(xe).toFixed(1) + '" y="' + Math.max(24, Y(ye) - 18).toFixed(1) + '" font-size="18" font-weight="bold" text-anchor="middle" fill="#0D2B5B">empate: ' + fmtNum(xe) + '</text>';
+            s += '<line x1="' + X(xe).toFixed(1) + '" y1="' + Y(ye).toFixed(1) + '" x2="' + X(xe).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#0D2B5B" stroke-width="2" stroke-dasharray="6 6"/>';
+          }
+        }
+      }
+      return s + '</svg>';
+    }
+    if (v.kind === 'barra-100' && Array.isArray(p.etapas) && p.etapas.length) {
+      const W = 720, rowH = 92, H = 40 + p.etapas.length * rowH;
+      const cores = ['#0D2B5B', '#1E88E5', '#F57C00', '#2E7D32', '#6A1B9A', '#C62828'];
+      let s = abre(W, H, 'Barra de 100 blocos por etapa');
+      p.etapas.forEach((e, i) => {
+        const y = 30 + i * rowH, c = cores[i % cores.length];
+        const cheios = Math.round(e.valor);
+        s += '<text x="20" y="' + (y + 18) + '" font-size="18" font-weight="bold" fill="#0D2B5B">' + esc(e.rotulo) + ': ' + fmtNum(e.valor) + ' de 100</text>';
+        for (let k = 0; k < 100; k++) {
+          const cx = 20 + (k % 50) * 13.4, cy = y + 28 + Math.floor(k / 50) * 16;
+          s += '<rect x="' + cx.toFixed(1) + '" y="' + cy + '" width="11" height="13" rx="2" fill="' + (k < cheios ? c : '#e2e8f0') + '"/>';
+        }
+      });
+      return s + '</svg>';
+    }
+    if (v.kind === 'quadriculado' && Array.isArray(p.retangulos) && p.retangulos.length) {
+      const escala = 34;
+      const larguras = p.retangulos.map((r) => r.largura * escala);
+      const W = Math.max(480, larguras.reduce((a, b) => a + b, 0) + 60 * p.retangulos.length);
+      const H = Math.max(...p.retangulos.map((r) => r.altura)) * escala + 120;
+      const cores = ['#dff3ff', '#fff3b8', '#e6f4ea', '#f3e8ff'];
+      const bordas = ['#0D2B5B', '#9A4600', '#2E7D32', '#6A1B9A'];
+      let s = abre(W, H, 'Quintais desenhados na malha quadriculada');
+      let ox = 30;
+      p.retangulos.forEach((r, i) => {
+        const w = r.largura * escala, h = r.altura * escala, oy = 50;
+        s += '<rect x="' + ox + '" y="' + oy + '" width="' + w + '" height="' + h + '" fill="' + cores[i % cores.length] + '" stroke="' + bordas[i % bordas.length] + '" stroke-width="4"/>';
+        for (let k = 1; k < r.largura; k++) s += '<line x1="' + (ox + k * escala) + '" y1="' + oy + '" x2="' + (ox + k * escala) + '" y2="' + (oy + h) + '" stroke="#94a3b8" stroke-width="1"/>';
+        for (let k = 1; k < r.altura; k++) s += '<line x1="' + ox + '" y1="' + (oy + k * escala) + '" x2="' + (ox + w) + '" y2="' + (oy + k * escala) + '" stroke="#94a3b8" stroke-width="1"/>';
+        s += '<text x="' + (ox + w / 2) + '" y="34" font-size="19" font-weight="bold" text-anchor="middle" fill="#0D2B5B">' + esc(r.rotulo) + '</text>';
+        s += '<text x="' + (ox + w / 2) + '" y="' + (oy + h + 32) + '" font-size="17" text-anchor="middle" fill="#334155">' + fmtNum(r.largura) + ' m por ' + fmtNum(r.altura) + ' m</text>';
+        ox += w + 60;
+      });
+      return s + '</svg>';
+    }
+    return '';
+  }
+
+  /* Caixa do gancho para apostila, livro e HTML. No perfil estudante só
+     entram pergunta, cena, dados, opções, aposta e fonte. Revelação, erro
+     alvo, condução e ponte ficam no perfil docente. */
+  function ganchoHtml(b, perfil) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return '';
+    const docente = perfil !== 'estudante';
+    const fonte = g.dadosFicticios
+      ? '<p class="mlgancho-fonte">Dados fictícios, criados para esta aula.</p>'
+      : (g.fonteDados ? '<p class="mlgancho-fonte">Fonte dos dados: ' + inline(g.fonteDados) + '</p>' : '');
+    const opcoes = g.opcoes.length
+      ? '<p><strong>Faça sua aposta:</strong></p><ul>' + g.opcoes.map((o) => '<li>☐ ' + inline(o) + '</li>').join('') + '</ul>'
+      : '';
+    const jogo = g.gamificacao.ativa
+      ? '<p><strong>' + esc(g.gamificacao.modo || 'Desafio') + '.</strong> ' + inline(g.gamificacao.regras) + (g.gamificacao.criterio ? ' ' + inline(g.gamificacao.criterio) : '') + '</p>'
+      : '';
+    let h = '<div class="mlgancho" data-gancho-tipo="' + esc(g.tipo) + '" data-gancho-status="' + esc(g.status) + '">'
+      + '<p class="mlgancho-tag">🎣 Gancho de aula · ' + esc(GANCHO_TIPOS[g.tipo]) + (docente ? ' · ' + esc(GANCHO_STATUS[g.status]) + ' · cerca de ' + g.tempoMinutos + ' min' : '') + '</p>'
+      + (g.cena ? renderMarkdown(g.cena) : '')
+      + (g.pergunta ? '<p class="mlgancho-pergunta"><strong>' + inline(g.pergunta) + '</strong></p>' : '')
+      + (g.dados ? renderMarkdown(g.dados) : '')
+      + opcoes + jogo + fonte;
+    if (!docente) {
+      h += '<p><strong>Minha aposta:</strong></p><div class="mlsynth-line"></div>'
+        + '<p><strong>Por que eu acho isso:</strong></p><div class="mlsynth-line"></div><div class="mlsynth-line"></div>'
+        + '<p><strong>Depois da discussão, o que mudou na minha ideia:</strong></p><div class="mlsynth-line"></div><div class="mlsynth-line"></div>';
+      if (g.suporteDUA) h += '<p><strong>Apoio para participar:</strong> ' + inline(g.suporteDUA) + '</p>';
+      return h + '</div>';
+    }
+    const svg = ganchoVisualSvg(g);
+    if (svg) h += '<div class="fig">' + sanitizeSvg(svg) + '</div>';
+    if (g.visual.descricao) h += '<p><strong>Visual:</strong> ' + inline(g.visual.descricao) + '</p>';
+    if (g.revelacao) h += '<p><strong>Revelação, só depois da aposta:</strong></p>' + renderMarkdown(g.revelacao);
+    if (g.ponteConceito) h += '<p><strong>Ponte para o conceito:</strong> ' + inline(g.ponteConceito) + '</p>';
+    if (g.erroAlvo) h += '<p><strong>Erro alvo:</strong> ' + inline(g.erroAlvo) + '</p>';
+    if (g.conducao) h += '<p><strong>Condução do professor:</strong> ' + inline(g.conducao) + '</p>';
+    if (g.suporteDUA) h += '<p><strong>Suporte DUA:</strong> ' + inline(g.suporteDUA) + '</p>';
+    return h + '</div>';
+  }
+
+  function ganchoMarkdown(b) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return '';
+    const linhas = ['> **Gancho de aula (' + GANCHO_TIPOS[g.tipo] + ', ' + GANCHO_STATUS[g.status] + ', cerca de ' + g.tempoMinutos + ' min)**'];
+    if (g.cena) linhas.push('', g.cena);
+    if (g.pergunta) linhas.push('', '**Pergunta:** ' + g.pergunta);
+    if (g.dados) linhas.push('', g.dados);
+    if (g.opcoes.length) linhas.push('', 'Aposta da turma:', ...g.opcoes.map((o) => '- [ ] ' + o));
+    linhas.push('', g.dadosFicticios ? '_Dados fictícios, criados para esta aula._' : (g.fonteDados ? '_Fonte dos dados: ' + g.fonteDados + '_' : ''));
+    if (g.revelacao) linhas.push('', '**Revelação (só depois da aposta):** ' + g.revelacao);
+    if (g.ponteConceito) linhas.push('', '**Ponte para o conceito:** ' + g.ponteConceito);
+    if (g.erroAlvo) linhas.push('', '**Erro alvo:** ' + g.erroAlvo);
+    if (g.conducao) linhas.push('', '**Condução do professor:** ' + g.conducao);
+    if (g.gamificacao.ativa) linhas.push('', '**Gamificação:** ' + [g.gamificacao.modo, g.gamificacao.regras, g.gamificacao.criterio].filter(Boolean).join(' '));
+    if (g.suporteDUA) linhas.push('', '**Suporte DUA:** ' + g.suporteDUA);
+    return linhas.filter((x, i) => x !== '' || linhas[i - 1] !== '').join('\n');
+  }
+
+  /* Três exemplos originais da Fase 1. Nascem rascunho, com dados fictícios,
+     prontos para o professor editar. São a prova do motor, não o teto da
+     biblioteca: a Fase 2 traz muitos modelos por faixa etária e público. */
+  function ganchosExemplo() {
+    const base = { type: 'problematizacao', content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } };
+    return [
+      Object.assign({}, base, {
+        id: uid('b'), title: 'Gancho: qual plano de entregas compensa?',
+        gancho: {
+          tipo: 'duelo-decisao', publico: 'anos-finais',
+          pergunta: 'Qual plano compensa mais: o A, o B, ou depende de quantas entregas a loja faz no mês?',
+          cena: 'Uma papelaria do bairro vai começar a entregar compras em casa e precisa escolher um plano de entregas. A turma é a equipe que vai aconselhar a dona da loja.',
+          dados: '- **Plano A:** R$ 40 de taxa de cadastro, uma única vez, mais R$ 6 por entrega.\n- **Plano B:** sem taxa de cadastro, R$ 10 por entrega.',
+          opcoes: ['Plano A sempre compensa', 'Plano B sempre compensa', 'Depende da quantidade de entregas'],
+          visual: {
+            kind: 'grafico-retas',
+            descricao: 'Duas retas: o Plano A começa em 40 e sobe 6 por entrega; o Plano B começa em 0 e sobe 10 por entrega. Elas se cruzam em 10 entregas.',
+            textoAlternativo: 'Gráfico com entregas no eixo horizontal e custo total em reais no eixo vertical. A reta do Plano A começa em 40 reais e sobe devagar. A reta do Plano B começa em zero e sobe mais rápido. As duas se cruzam em 10 entregas, com custo de 100 reais.',
+            parametros: { rotuloX: 'entregas no mês', rotuloY: 'custo (R$)', xMax: 20, linhas: [{ rotulo: 'Plano A', fixo: 40, taxa: 6 }, { rotulo: 'Plano B', fixo: 0, taxa: 10 }] },
+          },
+          fonteDados: '', dadosFicticios: true,
+          revelacao: 'Testando casos: com 5 entregas, A custa R$ 70 e B custa R$ 50. Com 10 entregas, os dois custam R$ 100. Com 20 entregas, A custa R$ 160 e B custa R$ 200. O Plano B cobra R$ 4 a mais por entrega, e é essa diferença que paga a taxa de R$ 40 depois de 10 entregas.',
+          ponteConceito: 'Cada plano é uma função afim: custo = valor fixo + taxa vezes a quantidade. O ponto de empate é onde as duas funções têm o mesmo valor.',
+          erroAlvo: 'Comparar só a taxa por entrega ou só a taxa de cadastro, sem testar quantidades diferentes.',
+          conducao: 'Aposta em dupla por 1 minuto. Ouça uma justificativa de cada opção. Teste 5, 10 e 20 entregas no quadro antes de mostrar o gráfico.',
+          tempoMinutos: 6,
+          gamificacao: { ativa: true, modo: 'Aposta em dupla', regras: 'Cada dupla registra a aposta e uma frase de justificativa antes da revelação.', criterio: 'Ponto para quem justificar com um caso testado, mesmo se a aposta inicial estava errada.' },
+          suporteDUA: 'Tabela pronta para preencher com 0, 5, 10 e 20 entregas; calculadora liberada depois da aposta; leitura da pergunta em voz alta.',
+          status: 'rascunho',
+        },
+      }),
+      Object.assign({}, base, {
+        id: uid('b'), title: 'Gancho: 50% mais 50% é de graça?',
+        gancho: {
+          tipo: 'erro-comum', publico: 'anos-finais',
+          pergunta: 'Uma camiseta de R$ 100 tem 50% de desconto hoje e, amanhã, mais 50% sobre o preço já descontado. Quanto ela custa no fim: R$ 0, R$ 25 ou R$ 50?',
+          cena: 'A vitrine da loja anunciou desconto sobre desconto. Um cliente da turma garante que a camiseta sai de graça. A turma precisa decidir se ele está certo.',
+          dados: '- Preço da etiqueta: **R$ 100**.\n- Primeiro desconto: **50%**.\n- Segundo desconto: **50% sobre o preço que ficou**.',
+          opcoes: ['R$ 0, sai de graça', 'R$ 25', 'R$ 50'],
+          visual: {
+            kind: 'barra-100',
+            descricao: 'Barra de 100 blocos em três etapas: 100, depois 50, depois 25 blocos pintados.',
+            textoAlternativo: 'Três barras de 100 blocos. Na primeira, os 100 blocos estão pintados. Na segunda, 50 blocos. Na terceira, 25 blocos. Cada desconto corta pela metade o que restou, nunca zera.',
+            parametros: { etapas: [{ rotulo: 'Etiqueta', valor: 100 }, { rotulo: 'Depois do 1º desconto', valor: 50 }, { rotulo: 'Depois do 2º desconto', valor: 25 }] },
+          },
+          fonteDados: '', dadosFicticios: true,
+          revelacao: 'O primeiro desconto tira R$ 50 e sobram R$ 50. O segundo desconto é 50% de R$ 50, ou seja, tira R$ 25. Preço final: R$ 25. Somar 50% com 50% erra porque cada percentual tem uma base diferente.',
+          ponteConceito: 'Porcentagem sempre é de alguma coisa: a base muda a cada etapa. Descontos sucessivos se multiplicam, não se somam.',
+          erroAlvo: 'Somar percentuais de bases diferentes: 50% mais 50% igual a 100%.',
+          conducao: 'Aposta individual rápida, sem conta. Depois peça para uma dupla defender o R$ 0 e outra defender o R$ 25, e revele com a barra de 100 blocos.',
+          tempoMinutos: 5,
+          gamificacao: { ativa: true, modo: 'Aposta da turma', regras: 'A turma vota nas três opções levantando a mão ou com cartões A, B e C.', criterio: 'Vale rever a aposta depois de ouvir um colega: quem mudar justificando ganha o ponto da revisão.' },
+          suporteDUA: 'Barra de 100 blocos impressa para pintar; valores redondos; opção de responder apontando para a barra em vez de escrever.',
+          status: 'rascunho',
+        },
+      }),
+      Object.assign({}, base, {
+        id: uid('b'), title: 'Gancho: a mesma cerca, dois quintais',
+        gancho: {
+          tipo: 'previsao', publico: 'anos-finais',
+          pergunta: 'Os dois quintais usam exatamente a mesma quantidade de cerca. Em qual deles cabe mais grama: no comprido, no quadrado, ou é igual?',
+          cena: 'Dois vizinhos compraram o mesmo rolo de cerca para fechar o quintal dos cachorros. Um fez um quintal comprido e estreito. O outro fez um quintal quadrado. Agora querem saber onde cabe mais grama.',
+          dados: '- **Quintal comprido:** 9 m por 3 m. Cerca: 24 m.\n- **Quintal quadrado:** 6 m por 6 m. Cerca: 24 m.',
+          opcoes: ['Cabe mais grama no comprido', 'Cabe mais grama no quadrado', 'Cabe a mesma quantidade nos dois'],
+          visual: {
+            kind: 'quadriculado',
+            descricao: 'Dois retângulos na malha: 9 por 3 com 27 quadradinhos e 6 por 6 com 36 quadradinhos.',
+            textoAlternativo: 'Desenho em malha quadriculada. O quintal comprido tem 9 quadradinhos de largura por 3 de altura, total de 27. O quintal quadrado tem 6 por 6, total de 36. A cerca dos dois mede 24 metros.',
+            parametros: { retangulos: [{ rotulo: 'Quintal comprido', largura: 9, altura: 3 }, { rotulo: 'Quintal quadrado', largura: 6, altura: 6 }] },
+          },
+          fonteDados: '', dadosFicticios: true,
+          revelacao: 'Contando os quadradinhos: o comprido tem 9 vezes 3, ou seja, 27 metros quadrados. O quadrado tem 6 vezes 6, ou seja, 36 metros quadrados. A cerca é a mesma, 24 metros, mas a grama não é.',
+          ponteConceito: 'Perímetro mede o contorno e área mede a superfície. Figuras com o mesmo perímetro podem ter áreas bem diferentes.',
+          erroAlvo: 'Achar que mesmo perímetro significa mesma área, ou somar os lados para achar a área.',
+          conducao: 'Aposta em dupla. Entregue a malha quadriculada e deixe a turma contar antes de revelar a multiplicação.',
+          tempoMinutos: 6,
+          gamificacao: { ativa: false, modo: '', regras: '', criterio: '' },
+          suporteDUA: 'Malha quadriculada ampliada para contar um a um; barbante de 24 cm para montar os dois formatos na carteira; unidades m e m² sempre escritas.',
+          status: 'rascunho',
+        },
+      }),
+    ];
+  }
+
+
   function normalize(o) {
     o = o && typeof o === 'object' ? o : {};
     const arr = (x) => (Array.isArray(x) ? x.map(String).filter((s) => s.trim()) : typeof x === 'string' && x.trim() ? x.split(/\n+/).map((s) => s.trim()).filter(Boolean) : []);
@@ -1367,6 +1773,7 @@
         alternativaEscola: String(b.atividadePratica.alternativaEscola || ''), custoEstimado: String(b.atividadePratica.custoEstimado || ''),
       };
       if (bImg) blkObj.image = bImg;
+      if (type === 'problematizacao' && b.gancho) { const gn = normalizeGancho(b.gancho); if (gn) blkObj.gancho = gn; }
       m.blocks.push(blkObj);
     });
     const perguntas = Array.isArray(o.questions) ? o.questions : (Array.isArray(o.questoes) ? o.questoes : []);
@@ -1442,6 +1849,7 @@
     const contractIn = String(o.contractVersion || '');
     const contractMinor = /^2\.(\d+)/.exec(contractIn);
     m.contractVersion = contractMinor && Number(contractMinor[1]) >= 4 ? contractIn : '2.4';
+    if (m.blocks.some((b) => b.gancho) && !(contractMinor && Number(contractMinor[1]) >= 5)) m.contractVersion = '2.5';
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
@@ -1557,6 +1965,12 @@
       if (tipos.length) w.push(plural(tipos.length, 'bloco tinha', 'blocos tinham') + ' tipo desconhecido (' + [...new Set(tipos.map((b) => '"' + b.type + '"'))].join(', ') + ') e virou "nota".');
       const cx = d.blocks.filter((b) => b && b.callout && typeof b.callout === 'object' && b.callout.kind && !CALLOUTS[b.callout.kind]).length;
       if (cx) w.push(plural(cx, 'caixa de destaque tinha', 'caixas de destaque tinham') + ' tipo desconhecido e virou "dica".');
+      const gnFora = d.blocks.filter((b) => b && b.gancho && b.type !== 'problematizacao').length;
+      if (gnFora) w.push(plural(gnFora, 'gancho estava fora de um bloco de problematização e foi ignorado', 'ganchos estavam fora de blocos de problematização e foram ignorados') + '.');
+      const gnAprov = d.blocks.filter((b) => b && b.gancho && b.gancho.status === 'aprovado').length;
+      if (gnAprov) w.push(plural(gnAprov, 'gancho veio marcado como aprovado e voltou para rascunho', 'ganchos vieram marcados como aprovados e voltaram para rascunho') + ': quem aprova gancho é o professor, aqui no site.');
+      const gnSemFonte = d.blocks.filter((b) => b && b.gancho && b.gancho.dadosFicticios !== true && !String(b.gancho.fonteDados || '').trim()).length;
+      if (gnSemFonte) w.push(plural(gnSemFonte, 'gancho traz dados sem fonte declarada e sem marca de dado fictício', 'ganchos trazem dados sem fonte declarada e sem marca de dado fictício') + '. Confira antes de usar em sala.');
     }
     if (Array.isArray(d.references)) {
       const ruins = d.references.filter((r) => !r || typeof r !== 'object').length;
@@ -1586,6 +2000,7 @@
     const m = isV2 ? fromV2(r.data) : normalize(r.data);
     const warnings = isV2 ? [] : avisosDeImportacao(r.data);
     if (!m.blocks.length && !m.poster) return { ok: false, error: 'O JSON não tem "blocks"/"blocos" nem "poster".' };
+    m.blocks.forEach((b) => { if (b.gancho && b.gancho.status === 'aprovado') b.gancho.status = 'rascunho'; });
     const trouxe = (r.data.revisao && r.data.revisao.aprovado === true) || (r.data.revisao_humana && r.data.revisao_humana.aprovado === true);
     m.revisao = REVISAO_VAZIA();
     if (trouxe) warnings.push('O JSON trazia uma revisão marcada como aprovada. Ignorei: só o professor valida, aqui no site, depois de revisar.');
@@ -1848,6 +2263,8 @@
       const nb = normalize({ blocks: [Object.assign({}, ant, b)] }).blocks[0];
       nb.id = ant.id;
       if (!b.svg) nb.svg = ant.svg;
+      if (!b.gancho && ant.gancho) nb.gancho = ant.gancho;
+      if (nb.gancho && nb.gancho.status === 'aprovado' && !(ant.gancho && ant.gancho.status === 'aprovado')) nb.gancho.status = 'rascunho';
       novo.blocks[i] = nb; trocados.push(ant.id);
     });
     if (!trocados.length) return { ok: false, error: 'Nenhum bloco do reparo pôde ser aplicado.', warnings };
@@ -2292,7 +2709,7 @@
     const o = ['# ' + m.title, '', '**Disciplina:** ' + m.discipline + '  ', '**Etapa:** ' + m.level + '  ', '**Duração:** ' + m.duration, ''];
     if (m.objectives.length) o.push('## Objetivos de aprendizagem', '', ...m.objectives.map((x) => '- ' + x), '');
     if (m.prerequisites.length) o.push('## Conhecimentos prévios', '', ...m.prerequisites.map((x) => '- ' + x), '');
-    m.blocks.forEach((b) => { o.push('## ' + b.title, '', b.content, ''); if (b.callout) o.push('> **' + CALLOUTS[b.callout.kind][0] + '** ' + b.callout.text, ''); if (b.svg) o.push('*[Figura SVG: exporte o arquivo .svg deste recurso]*', ''); });
+    m.blocks.forEach((b) => { o.push('## ' + b.title, '', b.content, ''); const gm = ganchoMarkdown(b); if (gm) o.push(gm, ''); if (b.callout) o.push('> **' + CALLOUTS[b.callout.kind][0] + '** ' + b.callout.text, ''); if (b.svg) o.push('*[Figura SVG: exporte o arquivo .svg deste recurso]*', ''); });
     if (m.poster) {
       o.push('## Apostila visual', '', '**' + m.poster.title + '**: ' + m.poster.subtitle, '');
       m.poster.sections.forEach((s, i) => o.push((i + 1) + '. **' + s.label + '**: ' + s.text));
@@ -2320,6 +2737,7 @@
     'table{border-collapse:collapse;margin:8px 0}th,td{border:1px solid #b9c3d9;padding:4px 10px}th{background:#e8edf8}',
     'blockquote{border-left:4px solid #f2b705;margin:8px 0;padding:2px 12px;color:#44506b}',
     '.refs li,.lims li{margin:3px 0}',
+    '.mlgancho{border:3px solid #f2b705;background:#fffbea;border-radius:12px;padding:12px 16px;margin:12px 0}.mlgancho-tag{font-weight:800;color:#7a5b00;margin:0 0 8px}.mlgancho-pergunta{font-size:1.12em}.mlgancho-fonte{font-size:.88em;color:#55607a}',
     '@page{size:A4;margin:14mm}',
     '@media print{body{background:#fff}.doc{max-width:none;padding:0}.pgbreak{page-break-after:always}}',
   ].join('\n');
@@ -2333,7 +2751,7 @@
       if (m.objectives.length) body.push('<div class="sec b-conceito"><h2>🎯 Objetivos de aprendizagem</h2><ul>' + m.objectives.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul></div>');
       if (m.prerequisites.length) body.push('<div class="sec"><h2>🔑 Conhecimentos prévios</h2><ul>' + m.prerequisites.map((x) => '<li>' + inline(x) + '</li>').join('') + '</ul></div>');
       m.blocks.forEach((b) => {
-        body.push('<section class="sec b-' + b.type + '"><h2>' + BLOCK_TYPES[b.type][1] + ' ' + esc(b.title) + '</h2>' + renderMarkdown(b.content) +
+        body.push('<section class="sec b-' + b.type + '"><h2>' + BLOCK_TYPES[b.type][1] + ' ' + esc(b.title) + '</h2>' + renderMarkdown(b.content) + ganchoHtml(b, 'docente') +
           (b.svg ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>' : '') + renderBlockImageHtml(b.image) + '</section>');
       });
       if (m.references.length) body.push('<div class="sec"><h2>📚 Referências</h2><ul class="refs">' + m.references.map((r) => '<li>' + esc(r.authors) + ' (' + esc(r.year) + '). <em>' + esc(r.title) + '</em>. ' + esc(r.venue) + (r.doi ? ' DOI: ' + esc(r.doi) : '') + ' <small>[acesso: ' + esc(r.accessLevel) + ']</small></li>').join('') + '</ul></div>');
@@ -2387,6 +2805,7 @@
     '.mlsynth-q{margin:8px 0 4px;font-size:13.5px;font-weight:700;color:#2c4a8f}.mlsynth-line{border-bottom:1.5px dashed #9fb0cf;height:20px;margin-bottom:6px}',
     '.mlrefs{font-size:12.5px;line-height:1.4}.mlrefs li{margin:3px 0}',
     '.mlnote{font-size:12px;color:#55607a;border:2px dashed #b9c3d9;border-radius:10px;padding:6px 10px;margin-top:10px}',
+    '.mlgancho{border:3px solid #f2b705;background:#fffbea;border-radius:12px;padding:12px 16px;margin:12px 0;break-inside:avoid}.mlgancho-tag{font-weight:800;color:#7a5b00;margin:0 0 8px}.mlgancho-pergunta{font-size:1.12em}.mlgancho-fonte{font-size:.88em;color:#55607a}.mlgancho .fig svg{max-width:100%;height:auto}',
     '.mlbook.ml-ed .mlpage:not(.mlcover){background:#ffffff;padding:45px 45px 68px}',
     '.mlbook.ml-ed .mlph{border-bottom:3px solid var(--c2);padding-bottom:6px;margin-bottom:18px}',
     '.mlph-pg{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 10px;border-radius:6px;background:var(--c2);color:#fff;font-family:"Fredoka",sans-serif;font-weight:700;font-size:14px}',
@@ -2573,7 +2992,7 @@
   }
 
   function blockWeight(b, conteudo) {
-    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + modulosDoBloco(b, conteudo).length * 130;
+    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + (b.gancho ? 220 : 0) + modulosDoBloco(b, conteudo).length * 130;
   }
 
   const BOOK_SCRIPT = "<script>(function(){\nvar LIMIT=1030,done=false;\nfunction E(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\nfunction pages(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));}\nfunction mk(src,kind){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind',kind||'content');d.setAttribute('data-moved','1');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction cbot(p){var pr=p.getBoundingClientRect(),mb=0,ch=p.children;for(var j=0;j<ch.length;j++){if(ch[j].classList.contains('mlpf'))continue;var r=ch[j].getBoundingClientRect(),m=parseFloat(getComputedStyle(ch[j]).marginBottom)||0;if(r.bottom-pr.top+m>mb)mb=r.bottom-pr.top+m;}return mb;}\nfunction over(p){return cbot(p)>LIMIT;}\nfunction isHead(el){return el&&/^H[2-6]$/.test(el.tagName);}\nfunction bodyKids(sec){return Array.prototype.filter.call(sec.children,function(c){return !c.classList.contains('mlc-tag')&&!c.classList.contains('mlc-ped');});}\nfunction mkCont(sec){var s=document.createElement('section');s.className='mlc mlmove mlc-cont';s.setAttribute('style',sec.getAttribute('style')||'');var ttl=sec.getAttribute('data-t')||(sec.querySelector('.mlc-tag')?sec.querySelector('.mlc-tag').textContent.replace(/^\\d+\\s*/,''):'');var t=document.createElement('div');t.className='mlc-tag mlc-tag-cont';t.innerHTML='<span class=\"mlc-num\">↪</span>'+E(ttl)+' (continuação)';s.appendChild(t);return s;}\nfunction splitList(p,sec,cont,listEl){var items=Array.prototype.slice.call(listEl.children);if(items.length<2)return false;var cl=document.createElement(listEl.tagName.toLowerCase());if(listEl.className)cl.className=listEl.className;var moved=[];while(over(p)&&items.length>1){var it=items.pop();moved.unshift(it);cl.insertBefore(it,cl.firstChild);}if(!moved.length)return false;if(listEl.tagName==='OL'){var base=parseInt(listEl.getAttribute('start')||'1',10);cl.setAttribute('start',String(base+items.length));}var ref=cont.children[1]||null;cont.insertBefore(cl,ref);return true;}\nfunction splitSec(p,sec,list,idx){var bk=bodyKids(sec);if(bk.length<1)return false;var nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(idx+1,0,nx);var cont=mkCont(sec);nx.insertBefore(cont,nx.querySelector('.mlpf'));var guard=0;while(over(p)&&bodyKids(sec).length>1&&guard++<80){var cur=bodyKids(sec),last=cur[cur.length-1];cont.insertBefore(last,cont.children[1]||null);}if(over(p)&&bodyKids(sec).length===1){var only=bodyKids(sec)[0];if(only&&(only.tagName==='UL'||only.tagName==='OL'))splitList(p,sec,cont,only);}var rem=bodyKids(sec);while(rem.length>1&&isHead(rem[rem.length-1])){var hd=rem.pop();cont.insertBefore(hd,cont.children[1]||null);}function contH(){var t=0;bodyKids(cont).forEach(function(e){t+=e.getBoundingClientRect().height;});return t;}var g2=0;while(contH()<200&&rem.length>2&&g2++<4){rem.pop();var pv=bodyKids(sec).pop();if(!pv)break;cont.insertBefore(pv,cont.children[1]||null);rem=bodyKids(sec);while(rem.length>2&&isHead(rem[rem.length-1])){cont.insertBefore(rem.pop(),cont.children[1]||null);}}return bodyKids(cont).length>0;}\nfunction run(){\n if(done)return;done=true;\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i],guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1],nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')!==p.getAttribute('data-kind')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n  if(over(p)&&kids(p).length===1){\n   var onlySec=kids(p)[0];\n   if(onlySec&&onlySec.classList.contains('mlc'))splitSec(p,onlySec,list,i);\n  }\n }\n var all1=pages();\n for(var j=0;j<all1.length-1;j++){\n  var curP=all1[j],nxtP=all1[j+1];\n  if(!curP.parentNode||!nxtP.parentNode)continue;\n  var ck=curP.getAttribute('data-kind'),nk=nxtP.getAttribute('data-kind');\n  if((ck==='intro'||ck==='final')&&nk===ck&&nxtP.getAttribute('data-moved')==='1'){\n   var nkids=kids(nxtP);\n   while(nkids.length){\n    var mv=nkids[0],fp=curP.querySelector('.mlpf');\n    curP.insertBefore(mv,fp);\n    if(over(curP)){nxtP.insertBefore(mv,nxtP.querySelector('.mlmove')||nxtP.querySelector('.mlpf'));break;}\n    nkids.shift();\n   }\n   if(!kids(nxtP).length){nxtP.parentNode.removeChild(nxtP);}\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off,toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+E(c.getAttribute('data-n'))+'.</b> '+E(c.getAttribute('data-t'))+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nfunction start(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(run,0);});}else{run();}}\nif(document.readyState==='complete')start();else window.addEventListener('load',start);\nwindow.addEventListener('beforeprint',function(){done=false;run();});\n})();<\/script>";
@@ -2955,7 +3374,9 @@
       : m.blocks;
     visibleBlocks.forEach((b) => {
       const blockContent = perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content;
-      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && ILLUSTRATED_ENGINE;
+      const svgRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'svg');
+      const imagemRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'imagem');
+      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && !svgRevelacaoAluno && !imagemRevelacaoAluno && ILLUSTRATED_ENGINE;
       const illustrationSpec = canAutoIllustrate
         ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
         : null;
@@ -2970,12 +3391,12 @@
         ? ILLUSTRATED_ENGINE.planComposition({ content: blockContent, kind: illustrationSpec.kind }).layout
         : 'stacked';
       const illustrationLayout = b.illustration.layout === 'auto' ? inferredLayout : b.illustration.layout;
-      const illustrationHtml = b.svg
+      const illustrationHtml = b.svg && !svgRevelacaoAluno
         ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>'
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
       const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + renderBlockImageHtml(b.image) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + ganchoHtml(b, perfil) + (imagemRevelacaoAluno ? '' : renderBlockImageHtml(b.image)) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -3114,6 +3535,32 @@
     };
     m.blocks.forEach((b) => {
       if (b.type === 'gabarito' && !o.gabarito) { rep.gabaritoOmitido++; return; }
+      if (b.gancho) {
+        const g = b.gancho;
+        const conteudo = (o.docente ? String(b.content || '') : semSecoesDocentes(b.content)).trim();
+        const visualRevelacao = (g.visual.kind === 'svg' && b.svg) ? b.svg : '';
+        const imagemRevelacao = g.visual.kind === 'imagem' ? normalizeBridgeImage(b.image) : null;
+        slides.push({
+          kind: 'bloco', tipo: b.type, icon: '🎣', label: 'Gancho de aula · ' + GANCHO_TIPOS[g.tipo], blockId: b.id,
+          title: b.title,
+          content: [conteudo, g.cena, g.pergunta ? '**' + g.pergunta + '**' : ''].filter(Boolean).join('\n\n'),
+          start: 0, callout: null, svg: '', words: wc(g.cena + ' ' + g.pergunta), modulos: [], ganchoMomento: 1,
+        });
+        const aposta = [g.dados, g.opcoes.length ? g.opcoes.map((x) => '- ☐ ' + x).join('\n') : '',
+          g.gamificacao.ativa ? '**' + (g.gamificacao.modo || 'Desafio') + '.** ' + g.gamificacao.regras + (g.gamificacao.criterio ? ' ' + g.gamificacao.criterio : '') : '',
+          g.dadosFicticios ? '_Dados fictícios, criados para esta aula._' : (g.fonteDados ? '_Fonte dos dados: ' + g.fonteDados + '_' : '')].filter(Boolean).join('\n\n');
+        if (aposta) slides.push({
+          kind: 'bloco', tipo: b.type, icon: '🗳️', label: 'Gancho de aula · aposta da turma', blockId: b.id,
+          title: 'Faça sua aposta', content: aposta, start: 0, callout: null, svg: '', words: wc(aposta), modulos: [], ganchoMomento: 2,
+        });
+        const revelacao = [g.revelacao, g.ponteConceito ? '**Ponte para o conceito:** ' + g.ponteConceito : ''].filter(Boolean).join('\n\n');
+        slides.push({
+          kind: 'bloco', tipo: b.type, icon: '🔎', label: 'Gancho de aula · revelação', blockId: b.id,
+          title: 'Revelação', content: revelacao, start: 0, callout: b.callout || null,
+          svg: ganchoVisualSvg(g) || visualRevelacao, image: imagemRevelacao, words: wc(revelacao), modulos: [], ganchoMomento: 3,
+        });
+        return;
+      }
       const motionScene = b.type === 'visual' && motionSceneList.length ? motionSceneList[motionSceneIndex++] : null;
       const [label, icon] = motionScene ? ['Cena Motion Lab', '🎞️'] : (BLOCK_TYPES[b.type] || BLOCK_TYPES.nota);
       const base = String(b.content || '').replace(/\r\n?/g, '\n');
@@ -3263,7 +3710,7 @@
         body = renderMarkdown(s.content);
         if (s.start > 1) body = body.replace('<ol>', '<ol start="' + s.start + '">');
       }
-      const fig = s.svg ? '<div class="fig">' + sanitizeSvg(s.svg) + '</div>' : '';
+      const fig = (s.svg ? '<div class="fig">' + sanitizeSvg(s.svg) + '</div>' : '') + (s.image ? renderBlockImageHtml(s.image) : '');
       const qr = s.modulos && s.modulos.length ? qrModulosHtml({ mathlab: { moduloId: s.modulos[0].id }, content: s.modulos.map((m) => m.url).join(' ') }, undefined, 168) : '';
       const co = s.callout ? '<div class="co ' + CALLOUTS[s.callout.kind][1] + '"><b>' + esc(CALLOUTS[s.callout.kind][0]) + '</b>' + inline(s.callout.text) + '</div>' : '';
       return head + '<span class="tag"><span aria-hidden="true">' + s.icon + '</span> ' + esc(s.label) + '</span><h2>' + esc(s.title) + '</h2>' + (body ? '<div class="body">' + body + '</div>' : '') + fig + qr + co + num + '</section>';
@@ -3399,6 +3846,39 @@
   }
 
   /* ---------- Diff de blocos desde a última versão validada (F-09) ---------- */
+  function ganchoDiffText(b) {
+    const g = b && normalizeGancho(b.gancho);
+    if (!g) return '';
+    const p = g.visual.parametros || {};
+    const params = [];
+    if (p.rotuloX || p.rotuloY || p.xMax != null) params.push('eixos: ' + [p.rotuloX, p.rotuloY].filter(Boolean).join(' / ') + (p.xMax != null ? ', x até ' + p.xMax : ''));
+    (p.linhas || []).forEach((l) => params.push('linha ' + l.rotulo + ': fixo ' + l.fixo + ', taxa ' + l.taxa));
+    (p.etapas || []).forEach((e) => params.push('etapa ' + e.rotulo + ': ' + e.valor + ' de 100'));
+    (p.retangulos || []).forEach((r) => params.push('retângulo ' + r.rotulo + ': ' + r.largura + ' por ' + r.altura));
+    const linhas = [
+      'Gancho de aula: ' + GANCHO_TIPOS[g.tipo] + ' · ' + GANCHO_PUBLICOS[g.publico] + ' · ' + GANCHO_STATUS[g.status] + ' · ' + g.tempoMinutos + ' min',
+      g.cena ? 'Cena: ' + g.cena : '',
+      g.pergunta ? 'Pergunta: ' + g.pergunta : '',
+      g.dados ? 'Dados: ' + g.dados : '',
+      g.opcoes.length ? 'Opções de aposta: ' + g.opcoes.join(' | ') : '',
+      'Visual da revelação: ' + GANCHO_VISUAIS[g.visual.kind] + (g.visual.descricao ? ' · ' + g.visual.descricao : '') + (params.length ? ' · ' + params.join('; ') : ''),
+      g.visual.textoAlternativo ? 'Texto alternativo: ' + g.visual.textoAlternativo : '',
+      g.dadosFicticios ? 'Fonte: dados fictícios' : (g.fonteDados ? 'Fonte: ' + g.fonteDados : ''),
+      g.revelacao ? 'Revelação: ' + g.revelacao : '',
+      g.ponteConceito ? 'Ponte para o conceito: ' + g.ponteConceito : '',
+      g.erroAlvo ? 'Erro alvo: ' + g.erroAlvo : '',
+      g.conducao ? 'Condução: ' + g.conducao : '',
+      g.gamificacao.ativa ? 'Gamificação: ' + [g.gamificacao.modo, g.gamificacao.regras, g.gamificacao.criterio].filter(Boolean).join(' · ') : 'Gamificação: desligada',
+      g.suporteDUA ? 'Suporte DUA: ' + g.suporteDUA : '',
+    ].filter(Boolean);
+    return linhas.join('\n');
+  }
+  function blocoDiffText(b) {
+    if (!b) return '';
+    const img = identidadeImagemGancho(b);
+    return [(b.title || ''), (b.content || ''), ganchoDiffText(b), b.svg ? '[Figura SVG do bloco]' : '',
+      img ? '[Imagem de revelação do gancho: ' + (img[3] || 'sem texto alternativo') + ', ' + img[0] + ', código ' + img[2] + ']' : ''].filter(Boolean).join('\n');
+  }
   function diffMaterialBlocks(prevMat, curMat) {
     const oldList = (prevMat && Array.isArray(prevMat.blocks)) ? prevMat.blocks : [];
     const newList = (curMat && Array.isArray(curMat.blocks)) ? curMat.blocks : [];
@@ -3417,19 +3897,19 @@
       const k = b.id || ('idx_' + i);
       const prev = oldById.get(k);
       if (!prev) {
-        changes.push({ kind: 'added', label: b.title || ('Bloco ' + (i + 1)), before: '', after: b.content || '' });
-      } else if (prev.title !== b.title || prev.content !== b.content || prev.type !== b.type || (prev.svg || '') !== (b.svg || '')) {
-        changes.push({ kind: 'altered', label: b.title || prev.title || ('Bloco ' + (i + 1)), before: (prev.title ? prev.title + '\n' : '') + (prev.content || ''), after: (b.title ? b.title + '\n' : '') + (b.content || '') });
+        changes.push({ kind: 'added', label: b.title || ('Bloco ' + (i + 1)), before: '', after: blocoDiffText(b) });
+      } else if (prev.title !== b.title || prev.content !== b.content || prev.type !== b.type || (prev.svg || '') !== (b.svg || '') || JSON.stringify(prev.gancho || null) !== JSON.stringify(b.gancho || null) || JSON.stringify(identidadeImagemGancho(prev)) !== JSON.stringify(identidadeImagemGancho(b))) {
+        changes.push({ kind: 'altered', label: b.title || prev.title || ('Bloco ' + (i + 1)), before: blocoDiffText(prev), after: blocoDiffText(b) });
       }
     });
     oldList.forEach((b, i) => {
       const k = b.id || ('idx_' + i);
       if (!newById.has(k)) {
-        changes.push({ kind: 'removed', label: b.title || ('Bloco ' + (i + 1)), before: b.content || '', after: '' });
+        changes.push({ kind: 'removed', label: b.title || ('Bloco ' + (i + 1)), before: blocoDiffText(b), after: '' });
       }
     });
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo, GANCHO_TIPOS, GANCHO_PUBLICOS, GANCHO_VISUAIS, GANCHO_STATUS, normalizeGancho, ganchoVazio, ganchoParametrosPadrao, ganchoAtivoRevelacao, ganchoVisualSvg, ganchoHtml, ganchoMarkdown, ganchosExemplo };
 });
