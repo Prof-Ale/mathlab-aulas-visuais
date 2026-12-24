@@ -1676,6 +1676,55 @@
       '<div><label><input type="checkbox" id="f_revisao_aprovado" data-f="revisao.aprovado"' + (d.revisao.aprovado ? ' checked' : '') + '> Revisei e valido este material</label>' + (d.revisao.data ? '<p class="muted">Data da validação: ' + esc(d.revisao.data) + '</p>' : '') + '</div></div></div>';
   }
 
+  /* ---------- Gancho de aula no Editor (Fase 1) ---------- */
+  function ganchoEditorHtml(b, i) {
+    if (b.type !== 'problematizacao') return '';
+    if (!b.gancho) {
+      return '<div class="gancho-box"><h4>🎣 Gancho de aula</h4><p class="muted">Transforme esta problematização em abertura dinâmica: cena, aposta da turma, dados concretos, revelação separada e ponte para o conceito. Nos slides viram três momentos. Na apostila do aluno entra só a aposta, sem a resposta.</p>'
+        + '<div class="btns"><button class="b gold sm" data-a="addgancho" data-i="' + i + '">+ Criar gancho neste bloco</button></div></div>';
+    }
+    const g = b.gancho, base = 'blocks.' + i + '.gancho.';
+    const sel = (path, label, opcoes, atual) => '<div><label for="' + fid(path) + '">' + label + '</label><select id="' + fid(path) + '" data-f="' + path + '">'
+      + Object.keys(opcoes).map((k) => '<option value="' + k + '"' + (atual === k ? ' selected' : '') + '>' + esc(opcoes[k]) + '</option>').join('') + '</select></div>';
+    const visualParams = g.visual && g.visual.parametros && Object.keys(g.visual.parametros).length
+      ? '<p class="muted">Visual gerado dos dados: ' + esc(C.GANCHO_VISUAIS[g.visual.kind] || g.visual.kind) + '. Os parâmetros numéricos do desenho ficam guardados no material e sobrevivem a salvar, exportar e importar.</p>'
+      : '';
+    return '<div class="gancho-box"><h4>🎣 Gancho de aula <span class="pill ' + (g.status === 'aprovado' ? 'ok' : 'warn') + '">' + esc(C.GANCHO_STATUS[g.status] || g.status) + '</span></h4>'
+      + '<div class="row">' + sel(base + 'tipo', 'Tipo de gancho', C.GANCHO_TIPOS, g.tipo)
+      + sel(base + 'publico', 'Público e faixa etária', C.GANCHO_PUBLICOS, g.publico)
+      + sel(base + 'status', 'Status editorial', C.GANCHO_STATUS, g.status)
+      + '<div>' + inp(base + 'tempoMinutos', 'Tempo de condução (minutos)') + '</div></div>'
+      + area(base + 'cena', 'Cena ou contexto (curto, reconhecível)', 3)
+      + area(base + 'pergunta', 'Pergunta que a turma precisa responder', 2)
+      + area(base + 'dados', 'Dados concretos, com unidades (Markdown simples)', 3)
+      + area(base + 'opcoes', 'Opções de aposta (uma por linha)', 3, true)
+      + '<div class="row">' + sel(base + 'visual.kind', 'Visual da revelação', C.GANCHO_VISUAIS, g.visual.kind)
+      + '<div>' + inp(base + 'visual.descricao', 'Descrição do visual') + '</div></div>'
+      + inp(base + 'visual.textoAlternativo', 'Texto alternativo do visual (acessibilidade)')
+      + visualParams
+      + '<div class="row"><div>' + inp(base + 'fonteDados', 'Fonte dos dados, com data se forem reais') + '</div>'
+      + '<div><label><input type="checkbox" style="width:auto" data-f="' + base + 'dadosFicticios"' + (g.dadosFicticios ? ' checked' : '') + '> Dados fictícios, criados para esta aula</label></div></div>'
+      + area(base + 'revelacao', 'Revelação (só depois da aposta; não vai para a apostila do aluno)', 3)
+      + area(base + 'ponteConceito', 'Ponte para o conceito', 2)
+      + area(base + 'erroAlvo', 'Erro alvo que o gancho expõe', 2)
+      + area(base + 'conducao', 'Condução do professor', 2)
+      + '<label><input type="checkbox" style="width:auto" data-f="' + base + 'gamificacao.ativa"' + (g.gamificacao.ativa ? ' checked' : '') + '> Gamificação ligada neste gancho</label>'
+      + (g.gamificacao.ativa
+        ? '<div class="row"><div>' + inp(base + 'gamificacao.modo', 'Modo de jogo') + '</div><div>' + inp(base + 'gamificacao.criterio', 'Critério de pontuação') + '</div></div>'
+          + area(base + 'gamificacao.regras', 'Regras, em uma ou duas frases', 2)
+        : '')
+      + area(base + 'suporteDUA', 'Suporte DUA (leitura, cálculo, linguagem, participação)', 2)
+      + '<details open><summary>Prévia do gancho</summary><div class="gancho-preview"><p class="muted"><strong>Como o aluno vê na apostila:</strong></p>' + C.ganchoHtml(b, 'estudante')
+      + '<p class="muted"><strong>Como o professor vê, com revelação:</strong></p>' + C.ganchoHtml(b, 'docente') + '</div></details>'
+      + '<div class="btns"><button class="b danger sm" data-a="rmgancho" data-i="' + i + '">Remover o gancho deste bloco</button></div></div>';
+  }
+  function ganchosExemploHtml() {
+    if (!C.ganchosExemplo) return '';
+    const nomes = ['Função afim: dois planos de entregas', 'Porcentagem: 50% mais 50%', 'Área e perímetro: a mesma cerca'];
+    return '<div class="gancho-box"><h4>🎣 Exemplos de gancho da Fase 1</h4><p class="muted">Três ganchos originais, editáveis e em rascunho, com dados fictícios. São a prova do motor: a biblioteca vai crescer com muitos modelos por faixa etária e público. Inserir um exemplo não apaga nada do seu material.</p><div class="btns">'
+      + nomes.map((n, k) => '<button class="b ghost sm" data-a="addganchoexemplo" data-i="' + k + '">+ ' + esc(n) + '</button>').join('') + '</div></div>';
+  }
+
   /* ---------- Editor ---------- */
   function vEditor() {
     const d = S.draft, rec = mat();
@@ -1710,13 +1759,13 @@
       return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
       ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p>' + (b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado' ? '<p class="muted">Vínculo aprovado pelo professor (' + esc(b.mathlab.sugestao.criterio) + (b.mathlab.sugestao.aprovadoEm ? ', ' + esc(b.mathlab.sugestao.aprovadoEm) : '') + '): ' + esc(b.mathlab.sugestao.explicacao) + '</p>' : '') + '</div>' : '') +
-      area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) +
+      area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) + ganchoEditorHtml(b, i) +
       '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
       '<details' + (b.svg ? ' open' : '') + '><summary>Figura SVG ' + (b.svg ? '(com figura)' : '(sem figura)') + '</summary><textarea rows="4" data-f="blocks.' + i + '.svg" aria-label="Código SVG do bloco ' + (i + 1) + '" placeholder="Cole aqui um SVG ou use “Inserir figura” abaixo">' + esc(b.svg) + '</textarea>' + (b.svg ? '<div class="preview">' + C.sanitizeSvg(b.svg) + '</div>' : '') + '</details>' +
       visualActions + imagePreview + (b.image ? inp('blocks.' + i + '.image.alt', 'Texto alternativo da imagem') : '') + reviewControls + '</div>';
     }).join('') +
-      '<div class="btns"><select id="newtype" aria-label="Tipo do novo bloco" style="width:auto">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '">' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select><button class="b" data-a="addblock">+ Adicionar bloco</button></div>' + fixacaoHtml(d) + '</div>';
+      '<div class="btns"><select id="newtype" aria-label="Tipo do novo bloco" style="width:auto">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '">' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select><button class="b" data-a="addblock">+ Adicionar bloco</button></div>' + ganchosExemploHtml() + fixacaoHtml(d) + '</div>';
     h += '<div class="card"><h3>Inserir figura (gerada offline)</h3><div class="row"><div><label for="vis-kind">Tipo de figura</label><select id="vis-kind" data-vis="kind">' + [['numberLine', 'Reta numérica'], ['timeline', 'Linha do tempo'], ['flow', 'Fluxograma'], ['conceptMap', 'Mapa conceitual']].map((x) => '<option value="' + x[0] + '"' + (S.vis.kind === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></div><div><label for="vis-title">Título da figura</label><input id="vis-title" data-vis="title" value="' + esc(S.vis.title) + '"></div></div>' +
       '<label for="vis-text">Dados</label><textarea id="vis-text" data-vis="text" rows="4">' + esc(S.vis.text) + '</textarea><p class="muted" id="vishelp">' + visHelp(S.vis.kind) + '</p><div class="btns"><button class="b" data-a="addvis">+ Inserir como bloco visual</button></div></div>';
     h += '<div class="card"><h3>Referências</h3><p class="muted">Nunca invente referências. Marque o nível de acesso real: só "integral" se leu a obra inteira.</p>' + d.references.map((r, i) =>
@@ -2857,6 +2906,9 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       if (C.trocarModuloBloco(b, el.value, { aprovadoPor: S.draft.author || '', aprovadoEm: new Date().toISOString().slice(0, 10) })) { S.dirty = true; toast('Módulo do bloco atualizado.'); render(); }
     },
     addblock: () => { const t = $('#newtype').value; S.draft.blocks.push({ id: C.uid('b'), type: t, title: C.BLOCK_TYPES[t][0], content: '', svg: '', illustration: { enabled: true, layout: 'auto', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' } }); S.dirty = true; render(); },
+    addgancho: (el) => { const b = S.draft.blocks[+el.dataset.i]; if (!b || b.type !== 'problematizacao') return; b.gancho = C.ganchoVazio(); S.dirty = true; scheduleAutosave(); render(); toast('Gancho criado em rascunho. Edite a cena, a pergunta e os dados.'); },
+    rmgancho: (el) => { const b = S.draft.blocks[+el.dataset.i]; if (!b) return; if (confirm('Remover o gancho deste bloco? O texto do bloco continua.')) { delete b.gancho; S.dirty = true; scheduleAutosave(); render(); } },
+    addganchoexemplo: (el) => { const ex = C.ganchosExemplo()[+el.dataset.i]; if (!ex) return; const i = S.draft.blocks.findIndex((b) => b.type === 'conceito'); if (i >= 0) S.draft.blocks.splice(i, 0, ex); else S.draft.blocks.unshift(ex); S.dirty = true; scheduleAutosave(); render(); toast('Exemplo de gancho inserido em rascunho, antes do conceito. Edite à vontade.'); },
     addvis: () => {
       const svg = buildVis(); if (!svg) { toast('Dados insuficientes para esta figura. Veja o formato abaixo do campo.', true); return; }
       const desc = (svg.match(/<desc[^>]*>([^<]*)<\/desc>/) || [])[1] || '';
@@ -3361,7 +3413,7 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       else scheduleAutosave();
       const rs = $('#revisao-estado'); if (rs) { const e = C.estadoRevisao(S.draft); rs.textContent = e.texto; rs.className = 'pill ' + (e.validado ? 'ok' : 'warn'); }
       if (S.tab === 'poster' && S.draft.poster) { const pv = $('#posterPreview'); if (pv) pv.innerHTML = (S.draft.poster.coverClean !== false ? '<div style="margin-bottom:16px">' + C.renderCleanCover(S.draft) + '</div>' : '') + C.renderPoster(S.draft.poster, S.draft.author, S.draft.epistemicType); }
-      if (/^blocks\.\d+\.(?:type|title|content|svg|image\.alt|illustration\.)/.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled' || el.dataset.f === 'qrPlataforma') render();
+      if (/^blocks\.\d+\.(?:type|title|content|svg|image\.alt|illustration\.|gancho\.)/.test(el.dataset.f) || el.dataset.f === 'poster.illustrationsEnabled' || el.dataset.f === 'qrPlataforma') render();
     }
   });
   /* ---------- navegação por teclado WAI-ARIA em tablists (#groups e #tabs) e radiogroups ---------- */

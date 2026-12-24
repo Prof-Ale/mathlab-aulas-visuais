@@ -58,6 +58,7 @@
     '.sec{border-left:6px solid #14264f;background:#f7f9fd;border-radius:0 10px 10px 0;padding:6px 18px 10px;margin:16px 0;break-inside:avoid}.sec>h3{margin:.5em 0 .3em;font-size:1.15em;color:#14264f}',
     '.b-exemplo{border-color:#22a559;background:#f1faf4}.b-atividade{border-color:#f28a1f;background:#fff7ee}.b-exercicios{border-color:#7a4bd1;background:#f7f3ff}',
     '.b-nota{border-color:#d6453d;background:#fff3f2}.b-acessibilidade{border-color:#0e8f8f;background:#effafa}.b-problematizacao{border-color:#f2b705;background:#fffbe6}',
+    '.mlgancho{border:3px solid #f2b705;background:#fffbea;border-radius:12px;padding:12px 16px;margin:12px 0}.mlgancho-tag{font-weight:800;color:#7a5b00}.mlgancho-pergunta{font-size:1.1em}.mlgancho-fonte{font-size:.88em;color:#55607a}.mlsynth-line{border-bottom:1.5px dashed #9fb0cf;height:22px;margin:4px 0 10px}',
     '.fig{text-align:center;margin:10px 0}.fig svg{max-width:100%;height:auto}',
     'table{border-collapse:collapse;margin:8px 0}th,td{border:1px solid #b9c3d9;padding:4px 10px}th{background:#e8edf8}',
     'blockquote{border-left:4px solid #f2b705;margin:8px 0;padding:2px 12px;color:#44506b}',
@@ -107,7 +108,7 @@
       if (m.objectives.length) s += '<div class="sec b-conceito"><h3>🎯 Objetivos de aprendizagem</h3><ul>' + m.objectives.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
       m.blocks.filter((b) => !(usaRespostas && b.type === 'gabarito')).forEach((b) => {
         const imgHtml = typeof C.renderBlockImageHtml === 'function' ? C.renderBlockImageHtml(b.image) : '';
-        s += '<section class="sec b-' + b.type + '"><h3>' + esc(C.BLOCK_TYPES[b.type][1]) + ' ' + esc(b.title) + '</h3>' + C.renderMarkdown(b.content) + (b.svg ? '<div class="fig">' + C.sanitizeSvg(b.svg) + '</div>' : '') + imgHtml + '</section>';
+        s += '<section class="sec b-' + b.type + '"><h3>' + esc(C.BLOCK_TYPES[b.type][1]) + ' ' + esc(b.title) + '</h3>' + C.renderMarkdown(b.content) + (typeof C.ganchoHtml === 'function' ? C.ganchoHtml(b, 'estudante') : '') + (b.svg ? '<div class="fig">' + C.sanitizeSvg(b.svg) + '</div>' : '') + imgHtml + '</section>';
       });
       if (m.limitations.length) s += '<div class="sec"><h3>Limitações declaradas</h3><ul>' + m.limitations.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
       h.push(s + '</div>');
@@ -200,6 +201,13 @@
       m.blocks.forEach((b, bi) => {
         if (usaRespostas && b.type === 'gabarito') return;
         const partes = [paraPandoc(b.content)];
+        if (b.gancho) {
+          const g = b.gancho;
+          partes.push(['**Gancho de aula.** ' + paraPandoc(g.cena), '**' + paraPandoc(g.pergunta) + '**', paraPandoc(g.dados),
+            g.opcoes && g.opcoes.length ? g.opcoes.map((x) => '- [ ] ' + paraPandoc(x)).join('\n') : '',
+            g.dadosFicticios ? '_Dados fictícios, criados para esta aula._' : (g.fonteDados ? '_Fonte dos dados: ' + paraPandoc(g.fonteDados) + '_' : ''),
+            '**Minha aposta e por que eu acho isso:**', '', '________________________________________'].filter(Boolean).join('\n\n'));
+        }
         if (b.svg) { const f = figura(b, ci, bi); if (f) partes.push(f); }
         o.push(caixa(b.type, b.title, partes.filter(Boolean).join('\n\n')));
         if (b.callout && b.callout.text) o.push(caixa('destaque', (C.CALLOUTS[b.callout.kind] || ['Destaque'])[0].replace(/^[^\wÀ-ÿ]+/u, ''), paraPandoc(b.callout.text), ' kind="' + mdAttr(b.callout.kind) + '"'));

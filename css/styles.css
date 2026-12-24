@@ -381,3 +381,16 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
 .esc-batch.on{background:var(--gold);border-color:var(--gold);color:var(--navy)}
 .esc-check{display:flex;gap:9px;align-items:flex-start;font-weight:600;color:var(--ink2);margin:9px 0;cursor:pointer}
 .esc-check input{margin-top:3px;flex:none}
+
+/* Gancho de aula (Fase 1): editor e prévia */
+.gancho-box{border:2px solid var(--gold);background:var(--surface2);border-radius:12px;padding:12px 14px;margin:12px 0}
+.gancho-box h4{margin:0 0 8px}
+.gancho-preview{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;overflow-x:auto}
+.mlgancho{border:3px solid #f2b705;background:#fffbea;color:#1d2433;border-radius:12px;padding:12px 16px;margin:12px 0}
+.mlgancho-tag{font-weight:800;color:#7a5b00;margin:0 0 8px}
+.mlgancho-pergunta{font-size:1.12em}
+.mlgancho-fonte{font-size:.88em;color:#55607a}
+.mlgancho .fig{text-align:center;margin:10px 0}
+.mlgancho .fig svg{max-width:100%;height:auto}
+.mlgancho .mlsynth-line{border-bottom:1.5px dashed #9fb0cf;height:22px;margin:4px 0 10px}
+@media(max-width:700px){.gancho-box{padding:10px}.gancho-box .row{grid-template-columns:1fr}}
