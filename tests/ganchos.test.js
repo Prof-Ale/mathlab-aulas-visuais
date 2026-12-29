@@ -284,3 +284,19 @@ test('regressão P2: schema só permite gancho no bloco problematizacao', () => 
   assert.equal(regra.if.properties.type.const, 'problematizacao');
   assert.deepEqual(regra.else, { not: { required: ['gancho'] } });
 });
+
+test('regressão visual: tokens do gancho cobrem escuro do sistema e prévia docente nasce recolhida', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'styles.css'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  // Claro, escuro do sistema, claro manual e escuro manual: 4 conjuntos.
+  assert.equal((css.match(/--gancho-bg:/g) || []).length, 4, 'token do gancho nos quatro temas');
+  assert.match(css, /@media \(prefers-color-scheme: dark\)\{[^}]*--gancho-bg:#17243d/s, 'escuro do sistema pinta o gancho');
+  assert.match(css, /\.mlgancho\{[^}]*background:var\(--gancho-bg\)/, 'caixa usa o token, sem regra só para data-theme');
+  assert.doesNotMatch(css, /\.gancho-preview:focus-within/, 'sem contorno duplo de foco na caixa inteira');
+  assert.match(css, /\.mlgancho-pergunta\{font-family:"Fredoka"/, 'pergunta é a protagonista tipográfica');
+  assert.match(css, /\.mlgancho \.fig svg \{ min-width: 560px; \}/, 'SVG rola no celular em vez de encolher ilegível');
+  assert.match(app, /<details class="gancho-docente">/, 'revelação recolhida por padrão na prévia');
+  assert.doesNotMatch(app, /gancho-docente" open/, 'prévia docente nunca nasce aberta');
+  const html = C.ganchoHtml(C.ganchosExemplo()[0], 'docente');
+  assert.match(html, /class="fig" tabindex="0" role="region"/, 'figura rolável alcançável pelo teclado');
+});
