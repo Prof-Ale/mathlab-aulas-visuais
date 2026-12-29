@@ -1067,6 +1067,18 @@
           }).join('')
         : '') +
       '</div>';
+    /* Fiscal de Homologação, Fase I1: painel somente leitura ao fim da
+       tela, com o contexto que bimContexto já produz. Nenhum botão novo,
+       nenhuma decisão gravada, nada aplicado. Sem objetivos ou sem
+       referência selecionada não há o que revisar e o painel não entra. */
+    if (x.objetivos.length && x.mrdReferencias.length && window.MathLabFiscalPainel) {
+      try {
+        h += window.MathLabFiscalPainel.html(window.MathLabFiscalPainel.revisar(x));
+      } catch (e) {
+        h += '<section class="card" aria-label="Fiscal de Homologação, revisão somente leitura"><h2>Fiscal de Homologação</h2>' +
+          '<div class="find warn" role="alert"><b>Sem recomendação.</b> O painel não conseguiu revisar este contexto: ' + esc(e && e.message ? e.message : 'erro desconhecido') + '</div></section>';
+      }
+    }
     return h + '</div>';
   }
 
