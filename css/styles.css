@@ -78,6 +78,12 @@ section,[id],.card{scroll-margin-top:calc(var(--header-h) + 86px)}
 
 /* Navegação em 3 grupos + subabas */
 .navzone{padding-top:10px;padding-bottom:6px}
+.busca-funcao{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.busca-funcao input{flex:1 1 220px;min-width:0;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;padding:9px 13px}
+.busca-funcao .b{min-height:44px;flex:0 1 auto}
+.busca-funcao-resultados{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.busca-funcao-item{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:12px;color:var(--ink2);font:inherit;padding:10px 13px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+.busca-funcao-item:hover,.busca-funcao-item:focus-visible{border-color:var(--gold)}
 .groups{display:inline-flex;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:var(--shadow);max-width:100%}
 .group-btn{border:0;background:transparent;color:var(--mut);padding:8px 14px;min-height:42px;border-radius:9px;font:inherit;font-size:.9rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .group-btn .gcount{font-size:.74rem;background:var(--bg2);color:var(--ink2);border-radius:999px;padding:1px 7px;font-weight:800}

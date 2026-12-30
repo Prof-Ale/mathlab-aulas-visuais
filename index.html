@@ -45,6 +45,12 @@
 </section>
 
 <div class="navzone wrap" id="navzone">
+  <div class="busca-funcao">
+    <label class="sr-only" for="buscaFuncao">Buscar função</label>
+    <input id="buscaFuncao" type="search" autocomplete="off" placeholder="🔎 Buscar função: bimestre, fiscal, capa, exportar…" aria-describedby="buscaFuncaoResultados">
+    <button class="b gold" type="button" data-a="tab" data-t="bimestre">📅 Planejar bimestre</button>
+  </div>
+  <div id="buscaFuncaoResultados" class="busca-funcao-resultados" role="listbox" aria-label="Funções encontradas" hidden></div>
   <div id="groups" class="groups" role="tablist" aria-label="Grupos de ferramentas"></div>
   <p id="groupDesc" class="group-desc"></p>
   <div class="subtabs-wrap">
@@ -97,6 +103,7 @@
 <script src="js/editorial-prompt.js"></script>
 <script src="js/editorial-audit-ext.js"></script>
 <script src="js/escritor-livro.js"></script>
+<script src="js/busca-funcao.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
