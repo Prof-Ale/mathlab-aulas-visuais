@@ -6,7 +6,7 @@
    Somente leitura, sem rede, sem API paga. Recomenda e para para
    homologação do professor. */
 (function (global) {
-  var FISCAL_SOURCE_HASH = '241c96fb4da017f75ff3fde82949e577bd9c50d18e5539ab3590bb22ad8e41d1';
+  var FISCAL_SOURCE_HASH = '6e1917b79e43d47b75095c12186b8305b4694de329bb8c13d4d2de240d4601e2';
   var modulos = {};
   var cache = {};
 
@@ -1447,23 +1447,29 @@ function montarRetratoFiscal(contexto, opcoes = {}) {
   const ano = Number(atual.ano ?? (contexto && contexto.ano));
   const bimestre = Number(atual.bimestre ?? (contexto && contexto.bimestre));
   const objetivos = (contexto && contexto.objetivos) || atual.objetivos || [];
-  const referencias = (contexto && contexto.mrdReferencias) || atual.mrdReferencias || [];
+  // Fiscal atuante: a nave-mãe entrega as referências já expandidas por
+  // seção (obra selecionada inteira vira suas seções, livro da SEDUC do
+  // bimestre entra junto) e o cruzamento dessas referências. Sem isso,
+  // vale o caminho antigo das referências selecionadas.
+  const referencias = (contexto && contexto.fiscalReferencias) ||
+    (contexto && contexto.mrdReferencias) || atual.mrdReferencias || [];
   const validacoes = atual.validacoesDocentes || (contexto && contexto.validacoesDocentes) || [];
-  const cruzamento = (contexto && contexto.cruzamentoMrd) || null;
+  const cruzamento = (contexto && contexto.cruzamentoFiscal) ||
+    (contexto && contexto.cruzamentoMrd) || null;
 
   if (!Number.isFinite(ano) || !Number.isFinite(bimestre)) {
-    erros.push('contexto: ano e bimestre do escopo são obrigatórios');
+    erros.push('Escolha o ano e o bimestre para o Fiscal montar a proposta.');
   }
   if (!cruzamento || !Array.isArray(cruzamento.porObjetivo)) {
-    erros.push('contexto: cruzamentoMrd.porObjetivo é obrigatório');
+    erros.push('Falta o cruzamento dos objetivos com as referências para o Fiscal revisar.');
   }
 
   // Só o pacote consumido é varrido: o resto do contexto da nave-mãe,
   // estado, funções e base curricular, não entra no retrato.
   scanForbidden(objetivos, 'objetivos', erros);
-  scanForbidden(referencias, 'mrdReferencias', erros);
+  scanForbidden(referencias, 'referencias', erros);
   scanForbidden(validacoes, 'validacoesDocentes', erros);
-  if (cruzamento) scanForbidden(cruzamento.porObjetivo, 'cruzamentoMrd.porObjetivo', erros);
+  if (cruzamento) scanForbidden(cruzamento.porObjetivo, 'cruzamento.porObjetivo', erros);
   if (erros.length) return { ok: false, retrato: null, hash: null, divergencias, erros };
 
   const objetivoPorId = new Map(objetivos.map((o) => [o.id, o]));
@@ -1478,14 +1484,14 @@ function montarRetratoFiscal(contexto, opcoes = {}) {
   }
 
   const obras = [...new Set(referencias.map((r) => r.workId).filter(Boolean))];
-  if (obras.length === 0) erros.push('escopo: nenhuma obra selecionada com workId');
+  if (obras.length === 0) erros.push('Nenhuma obra selecionada ainda. Clique em Gerenciar biblioteca e depois em Selecionar obra.');
   if (obras.length > 3) {
     diverge(
       'escopo_acima_do_teto_piloto',
       `${obras.length} obras selecionadas e o retrato-v2 aceita até 3. ` +
         'Nenhuma obra foi cortada em silêncio: selecione até 3 ou aguarde o retrato-v3 da Fase I3.'
     );
-    erros.push('escopo: mais de 3 obras, teto do retrato-v2');
+    erros.push('O Fiscal revisa até 3 obras por vez, contando o livro da SEDUC. Desmarque uma obra na biblioteca e tente de novo.');
   }
   if (erros.length) return { ok: false, retrato: null, hash: null, divergencias, erros };
 
@@ -1591,10 +1597,10 @@ function montarRetratoFiscal(contexto, opcoes = {}) {
       if (!volume) {
         diverge(
           'volume_ausente_sem_declaracao',
-          `${objetivo.id} em "${cor.obra}", seção "${cor.secao}": volume ausente ` +
-            'e sem declaração explícita de obra anual. A tarefa ficou fora do ' +
-            'retrato em vez de receber volume inventado ou o ano escolar no ' +
-            'lugar do volume.'
+          `"${cor.obra}" ainda não tem volume declarado, então o Fiscal não ` +
+            'usou essa obra. Se ela é anual, clique em Gerenciar biblioteca, ' +
+            'ache a obra e escolha "Obra anual sem volume" na confirmação de ' +
+            'volume. O Fiscal não inventa volume.'
         );
         continue;
       }
@@ -1713,7 +1719,13 @@ function montarRetratoFiscal(contexto, opcoes = {}) {
   }
 
   if (!tasks.length) {
-    erros.push('retrato: nenhuma tarefa montável a partir do cruzamento');
+    const semVolume = divergencias.some((d) => d.codigo === 'volume_ausente_sem_declaracao');
+    erros.push(semVolume
+      ? 'O Fiscal ainda não conseguiu montar a proposta: a obra selecionada está sem volume declarado. ' +
+        'Clique em Gerenciar biblioteca, ache a obra e escolha "Obra anual sem volume" ' +
+        'na confirmação de volume, se ela for anual. Depois volte aqui.'
+      : 'O Fiscal não achou seção da obra nem do livro da SEDUC com evidência para ' +
+        'os objetivos deste bimestre. Confira se a obra selecionada é a do ano escolhido.');
     return { ok: false, retrato: null, hash: null, divergencias, erros };
   }
 

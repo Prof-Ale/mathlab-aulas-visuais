@@ -58,6 +58,7 @@
 
   const ESTADOS_VOLUME = Object.freeze({
     confirmado_professor: 'Volume confirmado pelo professor',
+    anual_sem_volume: 'Obra anual sem volume, declarado pelo professor',
     declarado_metadados: 'Volume declarado nos metadados',
     inferido_conteudo: 'Volume inferido por conteúdo (requer confirmação)',
     sem_evidencia_suficiente: 'Volume sem evidência suficiente',
@@ -276,7 +277,8 @@
     }
 
     const confMap = confirmacoesProfessor && typeof confirmacoesProfessor === 'object' ? confirmacoesProfessor : {};
-    const confNum = parseVolumeLabel(confMap[obra.id]);
+    const confAnual = /obra anual/i.test(String(confMap[obra.id] || ''));
+    const confNum = confAnual ? null : parseVolumeLabel(confMap[obra.id]);
 
     const hayMeta = [obra.titulo, obra.subtitulo, obra.colecao].filter(Boolean).join(' ');
     const mMeta = /\bvol(?:ume)?\.?\s*([1-4])\b/i.exec(hayMeta);
@@ -290,6 +292,22 @@
           candidatosSecao.push(esp.volume);
         }
       }
+    }
+
+    if (confAnual) {
+      return {
+        volume: 'Obra anual (sem volume)',
+        volumeNumero: null,
+        estado: 'anual_sem_volume',
+        estadoRotulo: ESTADOS_VOLUME.anual_sem_volume,
+        confirmadoProfessor: true,
+        anualSemVolume: true,
+        ordemInferida: false,
+        requerConfirmacaoProfessor: false,
+        conflitoMetadados: false,
+        volumesCandidatos: [],
+        motivo: 'Declarado pelo professor como obra anual, sem volume. O ano escolar nunca entra no lugar do volume.'
+      };
     }
 
     if (confNum) {
@@ -606,7 +624,7 @@
   function bimestreDaReferencia(obra, sec, cls) {
     const proprio = sec ? parseBimestre(sec.bimestre) : null;
     if (proprio != null) return proprio;
-    if (isObra6Ano(obra) && volumeOficial(cls) && /secretaria/i.test(String(obra.editora || ''))) return cls.volumeNumero;
+    if (volumeOficial(cls) && /secretaria/i.test(String(obra.editora || ''))) return cls.volumeNumero;
     return null;
   }
 
@@ -726,8 +744,10 @@
       const ids = new Set(catalog.obras.map((o) => o.id));
       const out = {};
       for (const [k, v] of Object.entries(confs)) {
+        if (!ids.has(k)) continue;
+        if (/obra anual/i.test(String(v || ''))) { out[k] = 'Obra anual sem volume'; continue; }
         const num = parseVolumeLabel(v);
-        if (ids.has(k) && num) out[k] = 'Volume ' + num;
+        if (num) out[k] = 'Volume ' + num;
       }
       return out;
     }
@@ -1376,9 +1396,11 @@
       const nextConfs = clone(state.volumeConfirmations || {});
       if (!volumeLabelOrNull) {
         delete nextConfs[workId];
+      } else if (/obra anual/i.test(String(volumeLabelOrNull))) {
+        nextConfs[workId] = 'Obra anual sem volume';
       } else {
         const num = parseVolumeLabel(volumeLabelOrNull);
-        if (!num) return fail('Informe um volume válido (Volume 1 a Volume 4).');
+        if (!num) return fail('Informe um volume válido (Volume 1 a Volume 4) ou declare Obra anual sem volume.');
         nextConfs[workId] = 'Volume ' + num;
       }
       const pRes = await persistCurrentState(state.selections, nextConfs);
@@ -1477,6 +1499,53 @@
         refs.push(toPublicReference(found.obra, found.sec, state.volumeConfirmations));
       }
       return refs;
+    }
+
+    /* Todas as seções de uma obra como referências públicas. É assim que
+       selecionar a obra inteira deixa o Fiscal procurar a seção certa
+       dentro dela, em vez de enxergar só "Obra completa". */
+    function getWorkReferences(workId) {
+      if (!state.catalog) return [];
+      const obra = state.catalog.obras.find((x) => x.id === workId);
+      if (!obra) return [];
+      const secoes = Array.isArray(obra.secoes) && obra.secoes.length ? obra.secoes : [null];
+      return secoes.map((sec) => toPublicReference(obra, sec, state.volumeConfirmations));
+    }
+
+    /* Livro oficial da SEDUC do ano e do bimestre, procurado só no acervo
+       já importado no aparelho: editora Secretaria, ano escolar do recorte
+       e volume oficial igual ao bimestre (Volume N é o N-ésimo bimestre).
+       Zero candidato ou mais de um é declarado, nunca escolhido em silêncio. */
+    function buscarLivroSeduc(ano, bimestre) {
+      const anoNum = Number(ano);
+      const bimNum = Number(bimestre);
+      if (!state.catalog || !Number.isFinite(anoNum) || !Number.isFinite(bimNum)) {
+        return { status: 'nao_encontrado', candidatos: [], referencias: [] };
+      }
+      const candidatos = [];
+      for (const obra of state.catalog.obras) {
+        if (!/secretaria/i.test(String(obra.editora || ''))) continue;
+        const anos = extrairAnosEscolares(
+          [obra.anoEscolar, ...(Array.isArray(obra.secoes) ? obra.secoes.map((sec) => sec.anoEscolar) : [])]
+            .filter(Boolean).join(' ')
+        ).anos;
+        if (!anos.has(String(anoNum))) continue;
+        const cls = classificarVolumeObra(obra, state.volumeConfirmations);
+        if (!volumeOficial(cls) || cls.volumeNumero !== bimNum) continue;
+        candidatos.push({
+          workId: obra.id,
+          title: obra.titulo,
+          volume: cls.volume,
+          secoes: (obra.secoes || []).length
+        });
+      }
+      if (!candidatos.length) return { status: 'nao_encontrado', candidatos: [], referencias: [] };
+      if (candidatos.length > 1) return { status: 'ambiguo', candidatos, referencias: [] };
+      return {
+        status: 'encontrado',
+        candidatos,
+        referencias: getWorkReferences(candidatos[0].workId)
+      };
     }
 
     async function clearLibrary() {
@@ -1654,6 +1723,8 @@
       getSelections,
       getVolumeReferences,
       getSelectedReferences,
+      getWorkReferences,
+      buscarLivroSeduc,
       clearLibrary
     });
   }

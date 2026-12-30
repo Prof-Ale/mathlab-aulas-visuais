@@ -584,6 +584,7 @@
             '<div><b>' + esc(o.titulo) + '</b> <span class="pill">' + esc(o.id) + '</span> <span class="pill ' + (vc.confirmadoProfessor ? 'ok' : vc.conflitoMetadados || vc.ordemInferida ? 'warn' : '') + '">' + esc((vc.volume || 'Sem volume') + ' · ' + vc.estadoRotulo) + '</span></div>' +
             '<div class="btns" style="margin:0"><select aria-label="Confirmar volume de ' + esc(o.titulo) + '" data-a="mrdconfirmvol" data-id="' + esc(o.id) + '"><option value="">Classificação automática</option>' +
               [1, 2, 3, 4].map((n) => '<option value="Volume ' + n + '"' + (vc.confirmadoProfessor && vc.volumeNumero === n ? ' selected' : '') + '>Confirmar Volume ' + n + '</option>').join('') +
+              '<option value="Obra anual sem volume"' + (vc.anualSemVolume ? ' selected' : '') + '>Obra anual sem volume</option>' +
             '</select><button class="b ghost sm" type="button" data-a="mrdselwork" data-id="' + esc(o.id) + '">' + (workSel ? 'Remover obra selecionada' : 'Selecionar obra') + '</button></div>' +
           '</div>' +
           '<p class="muted" style="margin:4px 0">Editora: ' + esc(o.editora || 'Não informado') + ' · Ano escolar: ' + esc(o.anoEscolar || 'Não informado') + ' · Tipo: ' + esc(o.tipoMaterial || 'Não informado') + ' · Nível de análise: ' + esc(o.nivelAnalise || 'Não informado') + '</p>' +
@@ -903,6 +904,33 @@
     const st = svc ? svc.getStatus() : { disponivel: false, version: null, hash: null, hashAlgorithm: null, isCryptographicHash: false };
     const mrdReferencias = svc ? svc.getSelectedReferences() : [];
     const cruzamentoMrd = P ? P.cruzarObjetivosComMrd(objetivos, mrdReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre), validacoesDocentes: b.validacoesDocentes || [] }) : null;
+    /* Fiscal atuante: obra selecionada inteira vira suas seções para ele
+       procurar dentro dela, e o livro da SEDUC do ano e do volume do
+       bimestre é achado no acervo importado e entra junto, com a
+       procedência declarada no cartão. Ambiguidade não escolhe em silêncio. */
+    let fiscalReferencias = [];
+    let fiscalSeduc = null;
+    let cruzamentoFiscal = null;
+    try {
+      if (svc && svc.getWorkReferences) {
+        const vistas = new Set();
+        const empurrar = (r) => {
+          const chave = (r.workId || '') + '::' + (r.sectionTitle || '');
+          if (!vistas.has(chave)) { vistas.add(chave); fiscalReferencias.push(r); }
+        };
+        for (const r of mrdReferencias) {
+          if (!r.sectionTitle && r.workId) svc.getWorkReferences(r.workId).forEach(empurrar);
+          else empurrar(r);
+        }
+        if (svc.buscarLivroSeduc) {
+          fiscalSeduc = svc.buscarLivroSeduc(Number(b.ano), Number(b.bimestre));
+          if (fiscalSeduc.status === 'encontrado') fiscalSeduc.referencias.forEach(empurrar);
+        }
+        if (P && fiscalReferencias.length) {
+          cruzamentoFiscal = P.cruzarObjetivosComMrd(objetivos, fiscalReferencias, { ano: Number(b.ano), bimestre: Number(b.bimestre), validacoesDocentes: b.validacoesDocentes || [] });
+        }
+      }
+    } catch (_) { fiscalReferencias = []; fiscalSeduc = null; cruzamentoFiscal = null; }
     const versaoCurricular = curr && curr.versaoCurricular;
     const contextoAtual = {
       ano: Number(b.ano),
@@ -930,7 +958,7 @@
         foraDoBimestre = P.localizarEmOutroVolume(objetivos, svcV.getVolumeReferences(), Number(b.bimestre), refsValidadas);
       }
     } catch (_) { foraDoBimestre = []; }
-    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
+    return { b, P, curr, objetivos, fontes, mrdReferencias, cruzamentoMrd, fiscalReferencias, cruzamentoFiscal, fiscalSeduc, foraDoBimestre, versaoCurricular, mrdStatus: st, contextoAtual };
   }
   function validacaoDocenteHtml(c, b) {
     if (!c.obra || c.classificacao === 'ausencia_de_referencia' || c.classificacao === 'inconclusivo') return '';
@@ -1067,16 +1095,15 @@
           }).join('')
         : '') +
       '</div>';
-    /* Fiscal de Homologação, Fase I1: painel somente leitura ao fim da
-       tela, com o contexto que bimContexto já produz. Nenhum botão novo,
-       nenhuma decisão gravada, nada aplicado. Sem objetivos ou sem
-       referência selecionada não há o que revisar e o painel não entra. */
-    if (x.objetivos.length && x.mrdReferencias.length && window.MathLabFiscalPainel) {
+    /* Fiscal de Homologação: cartão sempre visível ao fim da tela. Sem
+       obra selecionada ele diz o próximo clique em vez de sumir em
+       silêncio, achado da homologação real de 2026-12-30. */
+    if (window.MathLabFiscalPainel) {
       try {
         h += window.MathLabFiscalPainel.html(window.MathLabFiscalPainel.revisar(x));
       } catch (e) {
         h += '<section class="card" aria-label="Fiscal de Homologação, revisão somente leitura"><h2>Fiscal de Homologação</h2>' +
-          '<div class="find warn" role="alert"><b>Sem recomendação.</b> O painel não conseguiu revisar este contexto: ' + esc(e && e.message ? e.message : 'erro desconhecido') + '</div></section>';
+          '<div class="find warn" role="alert"><b>Sem recomendação por enquanto.</b> O Fiscal não conseguiu montar a proposta: ' + esc(e && e.message ? e.message : 'erro desconhecido') + '</div></section>';
       }
     }
     return h + '</div>';
