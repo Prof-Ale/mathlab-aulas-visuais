@@ -9928,50 +9928,94 @@ function montarMural(d, cfg) {
     }
     const gateErr = validateGate(data.gate);
     if (gateErr) return fail(gateErr, { errorCode: 'arquivo_invalido', detectedType: 'invalid_gate' });
+
+    /* Erro nomeia obra (título) e campo, sem caminho nem identificador interno.
+       Título só entra na mensagem depois de passar na varredura de payload. */
+    const nomeObra = (obra) => {
+      const bruto = obra && typeof obra.titulo === 'string' && obra.titulo.trim() ? obra.titulo.trim() : 'sem título declarado';
+      const t = containsForbiddenPayload(bruto) ? 'sem título declarado' : bruto;
+      return '"' + (t.length > 120 ? t.slice(0, 117) + '...' : t) + '"';
+    };
+    const erroCampo = (obra, campo, esperado) => fail(
+      'Obra ' + nomeObra(obra) + ': campo ' + campo + ' inválido (esperado ' + esperado + '). Corrija na MRD e gere a exportação de novo.',
+      { errorCode: 'arquivo_invalido', detectedType: 'invalid_work_field', campo });
+    /* Campo desconhecido ou proibido na obra é nomeado antes da varredura
+       genérica de payload, para o erro dizer obra e campo. */
+    for (const obra of data.obras) {
+      if (isPlainObject(obra)) {
+        const campo = Object.keys(obra).find((k) => !WORK.has(k) || FORBIDDEN.test(k));
+        if (campo) return erroCampo(obra, campo, 'somente campos autorizados do export, sem dados internos');
+      }
+    }
     /* Os enums já validados do gate têm mais de 28 caracteres e não são ID do Drive. */
     const payloadData = data.gate ? Object.assign({}, data, { gate: Object.assign({}, data.gate, { estado: null, modo: null }) }) : data;
     const payloadErr = containsForbiddenPayload(payloadData);
     if (payloadErr) return fail(payloadErr, { errorCode: 'arquivo_invalido', detectedType: 'forbidden_payload' });
-
-    for (const obra of data.obras) {
+    /* Mapas antigos da MRD guardam nivel_analise como número (ex.: 2 nas obras
+       de 2018). O contrato aceita o número e normaliza para o nome canônico;
+       campo bibliográfico ausente (null) é "não declarado", nunca inventado. */
+    const NIVEIS_ANALISE = {
+      1: 'nivel_1_catalogacao', 2: 'nivel_2_estrutural',
+      3: 'nivel_3_didatico_conceitual', 4: 'nivel_4_critica_comparativa',
+      5: 'nivel_5_sintese_autoral'
+    };
+    let normalizado = null;
+    for (let idx = 0; idx < data.obras.length; idx++) {
+      const obra = data.obras[idx];
       if (!isPlainObject(obra) || Object.keys(obra).some((k) => !WORK.has(k) || FORBIDDEN.test(k))) {
-        return fail('Uma obra contém campos não autorizados ou dados internos.');
+        const campo = isPlainObject(obra) ? Object.keys(obra).find((k) => !WORK.has(k) || FORBIDDEN.test(k)) : null;
+        return erroCampo(obra, campo || '(estrutura da obra)', 'somente campos autorizados do export, sem dados internos');
       }
-      if (!textoValido(obra.id, 80, true) || !textoValido(obra.titulo, 500, true) ||
-          !Array.isArray(obra.secoes) || obra.secoes.length > 1000 ||
-          !Array.isArray(obra.limites) || obra.limites.length > 20 ||
+      if (!textoValido(obra.id, 80, true)) return erroCampo(obra, 'id', 'texto não vazio de até 80 caracteres');
+      if (!textoValido(obra.titulo, 500, true)) return erroCampo(obra, 'titulo', 'texto não vazio de até 500 caracteres');
+      if (!Array.isArray(obra.secoes) || obra.secoes.length > 1000) return erroCampo(obra, 'secoes', 'lista de até 1000 seções');
+      if (!Array.isArray(obra.limites) || obra.limites.length > 20 ||
           obra.limites.some((x) => !textoValido(x, 500, true))) {
-        return fail('Uma obra não atende à estrutura mínima do export.');
+        return erroCampo(obra, 'limites', 'lista de até 20 textos de até 500 caracteres');
       }
-      if (!textoValido(obra.referencia, 1000) || !textoValido(obra.subtitulo, 500) ||
-          !textoValido(obra.editora, 300) || !textoValido(obra.anoEscolar, 80) ||
-          !textoValido(obra.etapa, 80) || !textoValido(obra.tipoMaterial, 80) ||
-          !textoValido(obra.colecao, 300) || !textoValido(obra.nivelAnalise, 80) ||
-          (obra.anoPublicacao != null && (!Number.isInteger(obra.anoPublicacao) || obra.anoPublicacao < 1000 || obra.anoPublicacao > 3000))) {
-        return fail('Uma obra possui metadado bibliográfico inválido.');
+      const camposTexto = [
+        ['referencia', 1000], ['subtitulo', 500], ['editora', 300], ['anoEscolar', 80],
+        ['etapa', 80], ['tipoMaterial', 80], ['colecao', 300]
+      ];
+      for (const [campo, max] of camposTexto) {
+        if (!textoValido(obra[campo], max)) {
+          return erroCampo(obra, campo, 'texto de até ' + max + ' caracteres ou null quando não declarado');
+        }
+      }
+      if (obra.nivelAnalise != null && !textoValido(obra.nivelAnalise, 80) &&
+          !(Number.isInteger(obra.nivelAnalise) && NIVEIS_ANALISE[obra.nivelAnalise])) {
+        return erroCampo(obra, 'nivelAnalise', 'texto de até 80 caracteres, número de nível de 1 a 5 ou null quando não declarado');
+      }
+      if (obra.anoPublicacao != null && (!Number.isInteger(obra.anoPublicacao) || obra.anoPublicacao < 1000 || obra.anoPublicacao > 3000)) {
+        return erroCampo(obra, 'anoPublicacao', 'ano inteiro ou null quando não declarado');
       }
       if (obra.disciplina != null && !DISCIPLINAS.has(obra.disciplina)) {
-        return fail('Uma obra declara disciplina não autorizada.');
+        return erroCampo(obra, 'disciplina', 'código de disciplina autorizado ou null');
       }
       if (obra.bimestres != null && (!Array.isArray(obra.bimestres) || obra.bimestres.length > 4 ||
           new Set(obra.bimestres).size !== obra.bimestres.length ||
           obra.bimestres.some((b) => !Number.isInteger(b) || b < 1 || b > 4))) {
-        return fail('Uma obra declara bimestres inválidos.');
+        return erroCampo(obra, 'bimestres', 'lista de bimestres únicos de 1 a 4 ou null');
       }
       for (const sec of obra.secoes) {
         const err = validateSection(sec, null);
-        if (err) return fail(err);
+        if (err) return fail('Obra ' + nomeObra(obra) + ': ' + err, { errorCode: 'arquivo_invalido', detectedType: 'invalid_section' });
       }
       const dormantErr = validateDormantComponents(obra.componentesDormentes);
-      if (dormantErr) return fail(dormantErr);
+      if (dormantErr) return fail('Obra ' + nomeObra(obra) + ': ' + dormantErr, { errorCode: 'arquivo_invalido', detectedType: 'invalid_dormant' });
+      if (Number.isInteger(obra.nivelAnalise)) {
+        if (!normalizado) normalizado = Object.assign({}, data, { obras: data.obras.slice() });
+        normalizado.obras[idx] = Object.assign({}, obra, { nivelAnalise: NIVEIS_ANALISE[obra.nivelAnalise] });
+      }
     }
-    return { ok: true, data, gateWarning: gateWarning(data) };
+    const dadosValidos = normalizado || data;
+    return { ok: true, data: dadosValidos, gateWarning: gateWarning(dadosValidos) };
   }
 
   function findReference(data, workId, sectionTitle) {
     const check = validateExport(data);
     if (!check.ok) return null;
-    const obra = data.obras.find((x) => x.id === workId);
+    const obra = check.data.obras.find((x) => x.id === workId);
     if (!obra) return null;
     const sec = sectionTitle ? obra.secoes.find((x) => x.titulo === sectionTitle) : null;
     return { obra, sec: sec || null };
