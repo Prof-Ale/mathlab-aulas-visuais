@@ -258,6 +258,45 @@
     return m ? Number(m[1]) : null;
   }
 
+
+  /* Identidade SEDUC declarada nos metadados, em qualquer ano. A regra do
+     professor: nos livros do estudante da SEDUC, Volume N corresponde ao
+     N-ésimo bimestre. Identidade inferida por conteúdo não entra aqui. */
+  function identidadeSeducObra(obra) {
+    if (!obra || typeof obra !== 'object') return null;
+    const campos = [
+      ['editora', obra.editora], ['coleção', obra.colecao],
+      ['título', obra.titulo], ['subtítulo', obra.subtitulo],
+      ['referência', obra.referencia]
+    ];
+    const tudo = normText(campos.map((c) => c[1] || '').join(' ') + ' ' + (obra.tipoMaterial || ''));
+    const livroEstudante = /livro do estudante|livro_didatico_estudante|material do estudante/.test(tudo);
+    for (const [campo, valor] of campos) {
+      const txt = normText(valor);
+      if (/secretaria (da|de estado da) educacao|\bseduc\b/.test(txt)) {
+        return { nivel: 'declarada', origem: campo, livroEstudante };
+      }
+    }
+    if (/curriculo em acao/.test(tudo) && livroEstudante) {
+      return { nivel: 'declarada', origem: 'coleção Currículo em Ação', livroEstudante };
+    }
+    if (/governo do estado de sao paulo/.test(tudo) && livroEstudante) {
+      return { nivel: 'declarada', origem: 'editora Governo do Estado de São Paulo', livroEstudante };
+    }
+    return null;
+  }
+
+  /* "Livro do Estudante — 2º Bimestre" declara o bimestre; pela regra
+     volume N = bimestre N, o volume derivado é o Volume 2. Só vale com
+     identidade SEDUC declarada, nunca para obra de outra editora. */
+  function bimestreDeclaradoNosMetadados(obra) {
+    const identidade = identidadeSeducObra(obra);
+    if (!identidade || !identidade.livroEstudante) return null;
+    const hay = normText([obra.titulo, obra.subtitulo, obra.colecao].filter(Boolean).join(' '));
+    const m = /\b([1-4])\s*[ºo°]?\s*bimestre\b/.exec(hay);
+    return m ? Number(m[1]) : null;
+  }
+
   /* Classificador unificado de volume para detecção e filtro.
      Distingue volume confirmado pelo professor, declarado em metadados, inferido por conteúdo, sem evidência suficiente e ausente. */
   function classificarVolumeObra(obra, confirmacoesProfessor) {
@@ -282,7 +321,8 @@
 
     const hayMeta = [obra.titulo, obra.subtitulo, obra.colecao].filter(Boolean).join(' ');
     const mMeta = /\bvol(?:ume)?\.?\s*([1-4])\b/i.exec(hayMeta);
-    const metaNum = mMeta ? Number(mMeta[1]) : null;
+    const bimMeta = mMeta ? null : bimestreDeclaradoNosMetadados(obra);
+    const metaNum = mMeta ? Number(mMeta[1]) : bimMeta;
 
     const secText = normText((Array.isArray(obra.secoes) ? obra.secoes : []).map((s) => [s.titulo, ...(Array.isArray(s.topicos) ? s.topicos : [])].join(' ')).join(' '));
     const candidatosSecao = [];
@@ -343,7 +383,9 @@
         volumesCandidatos: Array.from(new Set([metaNum, ...candidatosSecao])),
         motivo: conflito
           ? ('Metadados declaram Volume ' + metaNum + ', mas o conteúdo das seções apresenta pistas de Volume ' + outrosSecao.join(', ') + '. Requer confirmação do professor.')
-          : ('Volume ' + metaNum + ' declarado nos metadados bibliográficos.')
+          : (bimMeta
+            ? ('Volume ' + metaNum + ' derivado do ' + bimMeta + 'º bimestre declarado nos metadados do Livro do Estudante da SEDUC (regra: volume N = bimestre N).')
+            : ('Volume ' + metaNum + ' declarado nos metadados bibliográficos.'))
       };
     }
 
@@ -624,7 +666,7 @@
   function bimestreDaReferencia(obra, sec, cls) {
     const proprio = sec ? parseBimestre(sec.bimestre) : null;
     if (proprio != null) return proprio;
-    if (volumeOficial(cls) && /secretaria/i.test(String(obra.editora || ''))) return cls.volumeNumero;
+    if (volumeOficial(cls) && identidadeSeducObra(obra)) return cls.volumeNumero;
     return null;
   }
 
@@ -1512,40 +1554,78 @@
       return secoes.map((sec) => toPublicReference(obra, sec, state.volumeConfirmations));
     }
 
-    /* Livro oficial da SEDUC do ano e do bimestre, procurado só no acervo
-       já importado no aparelho: editora Secretaria, ano escolar do recorte
-       e volume oficial igual ao bimestre (Volume N é o N-ésimo bimestre).
-       Zero candidato ou mais de um é declarado, nunca escolhido em silêncio. */
+    /* Livro do estudante da SEDUC do ano e do bimestre, procurado só no
+       acervo já importado no aparelho, para qualquer ano: identidade SEDUC
+       declarada nos metadados, ano escolar declarado e volume oficial igual
+       ao bimestre (regra do professor: Volume N = N-ésimo bimestre).
+       Candidato só inferido por conteúdo ou sem volume declarado não entra
+       em silêncio: volta como nao_confirmado para o professor confirmar em
+       Gerenciar biblioteca. Zero ou mais de um forte também é declarado. */
     function buscarLivroSeduc(ano, bimestre) {
       const anoNum = Number(ano);
       const bimNum = Number(bimestre);
+      const buscado = { ano: anoNum, bimestre: bimNum, volume: 'Volume ' + bimNum };
       if (!state.catalog || !Number.isFinite(anoNum) || !Number.isFinite(bimNum)) {
-        return { status: 'nao_encontrado', candidatos: [], referencias: [] };
+        return { status: 'nao_encontrado', buscado, candidatos: [], candidatosNaoConfirmados: [], referencias: [] };
       }
-      const candidatos = [];
+      const fortes = [];
+      const naoConfirmados = [];
       for (const obra of state.catalog.obras) {
-        if (!/secretaria/i.test(String(obra.editora || ''))) continue;
-        const anos = extrairAnosEscolares(
+        const identidade = identidadeSeducObra(obra);
+        if (!identidade) continue;
+        let anos = extrairAnosEscolares(
           [obra.anoEscolar, ...(Array.isArray(obra.secoes) ? obra.secoes.map((sec) => sec.anoEscolar) : [])]
             .filter(Boolean).join(' ')
         ).anos;
+        let anoOrigem = 'ano escolar declarado';
+        if (!anos.size) {
+          const hayTitulo = normText([obra.titulo, obra.subtitulo, obra.colecao].filter(Boolean).join(' '));
+          const mAno = /\b(1[0-2]|[1-9])\s*[ºo°]?\s*ano\b/.exec(hayTitulo);
+          if (mAno) { anos = new Set([mAno[1]]); anoOrigem = 'ano declarado no título'; }
+        }
         if (!anos.has(String(anoNum))) continue;
         const cls = classificarVolumeObra(obra, state.volumeConfirmations);
-        if (!volumeOficial(cls) || cls.volumeNumero !== bimNum) continue;
-        candidatos.push({
+        const bimMeta = bimestreDeclaradoNosMetadados(obra);
+        const volumeOrigem = cls.estado === 'confirmado_professor'
+          ? 'volume confirmado pelo professor'
+          : (bimMeta && cls.volumeNumero === bimMeta
+            ? 'Volume ' + bimMeta + ' derivado do ' + bimMeta + 'º bimestre declarado nos metadados'
+            : 'volume declarado nos metadados');
+        const candidato = {
           workId: obra.id,
           title: obra.titulo,
           volume: cls.volume,
-          secoes: (obra.secoes || []).length
-        });
+          secoes: (obra.secoes || []).length,
+          procedencia: 'identidade SEDUC declarada em ' + identidade.origem + '; ' +
+            anoOrigem + ' (' + anoNum + 'º ano); ' + volumeOrigem +
+            ' (regra: volume N = bimestre N)'
+        };
+        if (volumeOficial(cls) && cls.volumeNumero === bimNum) {
+          fortes.push(candidato);
+        } else if (identidade.livroEstudante &&
+          (cls.volumeNumero === bimNum || (cls.volumesCandidatos || []).includes(bimNum) || !cls.volumeNumero)) {
+          naoConfirmados.push(Object.assign({}, candidato, {
+            volume: cls.volume || ('Volume ' + bimNum + ' (não confirmado)'),
+            motivoNaoConfirmado: cls.volumeNumero === bimNum
+              ? 'o volume só foi inferido pelo conteúdo das seções'
+              : 'o volume não está declarado nos metadados'
+          }));
+        }
       }
-      if (!candidatos.length) return { status: 'nao_encontrado', candidatos: [], referencias: [] };
-      if (candidatos.length > 1) return { status: 'ambiguo', candidatos, referencias: [] };
-      return {
-        status: 'encontrado',
-        candidatos,
-        referencias: getWorkReferences(candidatos[0].workId)
-      };
+      if (fortes.length > 1) {
+        return { status: 'ambiguo', buscado, candidatos: fortes, candidatosNaoConfirmados: naoConfirmados, referencias: [] };
+      }
+      if (fortes.length === 1) {
+        return {
+          status: 'encontrado', buscado, candidatos: fortes,
+          candidatosNaoConfirmados: naoConfirmados,
+          referencias: getWorkReferences(fortes[0].workId)
+        };
+      }
+      if (naoConfirmados.length) {
+        return { status: 'nao_confirmado', buscado, candidatos: naoConfirmados, candidatosNaoConfirmados: naoConfirmados, referencias: [] };
+      }
+      return { status: 'nao_encontrado', buscado, candidatos: [], candidatosNaoConfirmados: [], referencias: [] };
     }
 
     async function clearLibrary() {

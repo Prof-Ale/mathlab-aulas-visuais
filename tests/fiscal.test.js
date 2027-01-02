@@ -239,3 +239,110 @@ test('correção: declaração de obra anual sobrevive a fechar e reabrir', asyn
   assert.ok(svc2.getWorkReferences('MRD-MAT-2018-0002')
     .every((r) => r.volume === 'Obra anual (sem volume)'));
 });
+
+// Correção da homologação real de 2027-01-01: lista gigantesca e busca SEDUC.
+test('correção 2027-01-01: SEDUC achado com editora SEDUC-SP, ano no título e bimestre no subtítulo', async () => {
+  const svc = MRD.createMrdService({ storage: memoria(), disableIndexedDb: true });
+  const cat = catalogoFicticio();
+  cat.obras[1] = {
+    id: 'SEDUC-7-B2', titulo: 'Matemática — 7º ano', subtitulo: 'Livro do Estudante — 2º Bimestre',
+    editora: 'SEDUC-SP', anoEscolar: null, tipoMaterial: 'livro_didatico_estudante',
+    secoes: [{ titulo: 'Frações e números racionais', paginaInicio: 5, paginaFim: 40, habilidadesBncc: ['EF07MA08'] }],
+    limites: []
+  };
+  const imp = await svc.importExport(cat);
+  assert.equal(imp.ok, true, imp.error);
+  const achado = svc.buscarLivroSeduc(7, 2);
+  assert.equal(achado.status, 'encontrado', JSON.stringify(achado));
+  assert.equal(achado.candidatos[0].workId, 'SEDUC-7-B2');
+  assert.equal(achado.candidatos[0].volume, 'Volume 2');
+  assert.match(achado.candidatos[0].procedencia, /Volume 2.*2º bimestre|2º bimestre.*Volume 2/);
+  assert.equal(achado.referencias[0].volume, 'Volume 2');
+  assert.equal(achado.referencias[0].bimestreDeclarado, 2);
+  assert.equal(achado.referencias[0].bimestreOrigem, 'volume_declarado');
+});
+
+test('correção 2027-01-01: SEDUC Currículo em Ação do 8º ano volume 3 é achado pela regra volume igual ao bimestre', async () => {
+  const svc = MRD.createMrdService({ storage: memoria(), disableIndexedDb: true });
+  const cat = catalogoFicticio();
+  cat.obras.push({
+    id: 'SEDUC-8-V3', titulo: 'Currículo em Ação — Matemática 8º ano', subtitulo: 'Livro do Estudante — Volume 3',
+    editora: 'Governo do Estado de São Paulo', anoEscolar: '8º ano', tipoMaterial: 'livro_didatico_estudante',
+    secoes: [{ titulo: 'Porcentagem', paginaInicio: 5, paginaFim: 40, habilidadesBncc: ['EF08MA04'] }],
+    limites: []
+  });
+  await svc.importExport(cat);
+  const achado = svc.buscarLivroSeduc(8, 3);
+  assert.equal(achado.status, 'encontrado', JSON.stringify(achado));
+  assert.equal(achado.candidatos[0].workId, 'SEDUC-8-V3');
+  assert.equal(svc.buscarLivroSeduc(8, 2).status, 'nao_encontrado');
+});
+
+test('correção 2027-01-01: SEDUC só inferido por conteúdo não entra em silêncio, pede confirmação', async () => {
+  const svc = MRD.createMrdService({ storage: memoria(), disableIndexedDb: true });
+  const cat = catalogoFicticio();
+  cat.obras[1] = {
+    id: 'SEDUC-7-INFERIDO', titulo: 'Matemática — 7º ano', subtitulo: 'Livro do Estudante',
+    editora: 'Secretaria da Educação', anoEscolar: '7º ano', tipoMaterial: 'livro_didatico_estudante',
+    secoes: [{ titulo: 'Conceito de fração e números fracionários', paginaInicio: 5, paginaFim: 40, habilidadesBncc: [] }],
+    limites: []
+  };
+  await svc.importExport(cat);
+  const achado = svc.buscarLivroSeduc(7, 2);
+  assert.equal(achado.status, 'nao_confirmado', JSON.stringify(achado));
+  assert.equal(achado.referencias.length, 0);
+  assert.equal(achado.candidatos[0].workId, 'SEDUC-7-INFERIDO');
+  const r = Painel.revisar({
+    objetivos: [{ id: 'OBJ-016', bnccCodigos: ['EF07MA08'], descricao: 'Frações.' }],
+    mrdReferencias: [], fiscalReferencias: [],
+    contextoAtual: { ano: 7, bimestre: 2, validacoesDocentes: [] },
+    fiscalSeduc: achado
+  });
+  assert.match(Painel.html(r), /Volume 2/);
+  assert.match(Painel.html(r), /confirm/i);
+});
+
+test('correção 2027-01-01: proposta mostra no máximo 3 por objetivo e recolhe o resto sem perder dado', () => {
+  const objetivos = [
+    { id: 'OBJ-016', bnccCodigos: ['EF07MA08'], descricao: 'Representar frações associadas às ideias de partes de inteiros, resultado da divisão, razão e operador.' },
+    { id: 'OBJ-018', bnccCodigos: ['EF07MA12'], descricao: 'Resolver problemas envolvendo as quatro operações fundamentais com frações.' }
+  ];
+  const mk = (secao, skills) => ({
+    workId: 'MRD-MAT-2018-0002', title: 'A Conquista da Matemática — 7º ano',
+    sectionTitle: secao, volume: 'Obra anual (sem volume)',
+    declaredSkills: skills || [], bimestreDeclarado: null, bimestreOrigem: null
+  });
+  const referencias = [
+    mk('A ideia de números inteiros'), mk('O conjunto dos números inteiros'),
+    mk('Módulo de um número inteiro'), mk('Comparação de números inteiros'),
+    mk('Adição de números inteiros'), mk('Subtração de números inteiros'),
+    mk('Multiplicação de números inteiros'), mk('Divisão exata de números inteiros'),
+    mk('Frações: partes de inteiros, divisão, razão e operador'),
+    mk('Representar frações como resultado da divisão e razão')
+  ];
+  const ctx = {
+    objetivos,
+    mrdReferencias: [{ ...referencias[0], sectionTitle: null }],
+    fiscalReferencias: referencias,
+    cruzamentoFiscal: Planejamento.cruzarObjetivosComMrd(objetivos, referencias, { ano: 7, bimestre: 2, validacoesDocentes: [] }),
+    cruzamentoMrd: { porObjetivo: [] },
+    contextoAtual: { ano: 7, bimestre: 2, validacoesDocentes: [] },
+    fiscalSeduc: { status: 'nao_encontrado', candidatos: [], referencias: [] }
+  };
+  const r = Painel.revisar(ctx);
+  assert.equal(r.ok, true, (r.motivos || []).join('; '));
+  const item = r.proposta.find((p) => p.objetivo === 'OBJ-016');
+  assert.ok(item.fichas.length >= 8, 'fixture gera lista grande: ' + item.fichas.length);
+  assert.ok(item.fichasVisiveis.length <= 3, 'visíveis no máximo 3');
+  assert.equal(item.fichasVisiveis.length + item.fichasRecolhidas.length, item.fichas.length, 'nada some');
+  assert.match(item.fichasVisiveis[0].secao, /Frações/, 'relação mais forte primeiro');
+  assert.ok(item.fichas.every((f) => f.classificacao !== 'direta'), 'temática nunca vira direta');
+  const h = Painel.html(r);
+  assert.match(h, /<details/);
+  assert.match(h, new RegExp('Mais ' + item.fichasRecolhidas.length + ' seções'));
+  const avisos = h.split('Relação temática não vira direta').length - 1;
+  assert.ok(avisos <= 2, 'aviso uma vez por objetivo, não por seção: ' + avisos);
+  assert.ok(!/<button/i.test(h), 'sem botão de escrita');
+  const semRef = r.proposta.find((p) => p.objetivo === 'OBJ-018');
+  assert.match(semRef.faltaValidar, /Nenhuma seção|Falta/);
+});
