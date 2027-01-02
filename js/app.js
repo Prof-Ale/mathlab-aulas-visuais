@@ -984,6 +984,7 @@
     const mapa = x.fontes.some((f) => f.sumario.trim()) ? P.mapaFontes(x.objetivos, x.fontes) : null;
     const opt = (v, t, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>';
     let h = '<div class="card"><h2>Planejar o bimestre</h2><p class="muted">Escolha ano e bimestre, consulte as referências da Biblioteca MRD e as fontes cadastradas, copie o pedido e cole numa IA (Gemini, Claude ou ChatGPT). A resposta volta aqui para conferência. Nada é enviado pelo MathLab.</p>' +
+      (window.MathLabBuscaFuncao ? (() => { const est = window.MathLabBuscaFuncao.estadoBimestre({ objetivos: x.objetivos.length, mrdDisponivel: !!(x.mrdStatus && x.mrdStatus.disponivel), referencias: x.mrdReferencias.length, planoOk: !!(b.res && b.res.ok), aprovado: !!(b.editorial && b.editorial.status === 'aprovado') }); return '<div class="continue-strip" role="status" aria-label="O que falta no bimestre"><p><b>O que falta:</b> ' + esc(est.falta) + '</p><button class="b sm gold" type="button" data-a="tab" data-t="' + est.proximo.tab + '">' + esc(est.proximo.rotulo) + '</button></div>'; })() : '') +
       mrdStatusStripHtml('Planejar bimestre') +
       '<div class="row"><div><label for="bim-ano">Ano ou série</label><select id="bim-ano" data-a="bimsel" data-k="ano">' + Object.keys(P.ANOS).map((k) => opt(k, P.ANOS[k], b.ano)).join('') + '</select></div>' +
       '<div><label for="bim-bi">Bimestre</label><select id="bim-bi" data-a="bimsel" data-k="bimestre">' + [1, 2, 3, 4].map((k) => opt(k, k + 'º bimestre', b.bimestre)).join('') + '</select></div>' +
@@ -3653,6 +3654,31 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
   const st = document.createElement('style'); st.textContent = C.COVER_CSS + '\n' + C.POSTER_CSS; document.head.appendChild(st);
   /* CSS do KaTeX embutido (slides em blob:, srcdoc e arquivo baixado não enxergam href relativo) */
   if (typeof C.prepararKatexCss === 'function') C.prepararKatexCss().catch(() => {});
+  /* UX1: busca de função pelo nome, fora do #main para o render não
+     apagar o que o professor está digitando. */
+  (function ligarBuscaFuncao() {
+    const inp = $('#buscaFuncao'), box = $('#buscaFuncaoResultados');
+    if (!inp || !box || !window.MathLabBuscaFuncao) return;
+    const mostrar = () => {
+      const termo = inp.value.trim();
+      const achados = window.MathLabBuscaFuncao.buscar(termo);
+      box.hidden = false;
+      box.innerHTML = (termo ? '' : '<p class="muted" style="margin:4px 2px">Missões frequentes. Digite o nome da função, por exemplo fiscal, capa ou exportar.</p>') +
+        (achados.length
+          ? achados.map((e) => '<button class="busca-funcao-item" type="button" role="option" data-a="tab" data-t="' + e.tab + '"><b>' + esc(e.nome) + '</b> <span class="pill">' + esc(e.grupo) + '</span><br><span class="muted">' + esc(e.frase) + '</span></button>').join('')
+          : '<p class="muted" style="margin:4px 2px">Nenhuma função com esse nome. Tente bimestre, capa, slides, referência ou ajuda.</p>');
+    };
+    inp.addEventListener('input', mostrar);
+    inp.addEventListener('focus', mostrar);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { inp.value = ''; box.hidden = true; }
+      if (e.key === 'Enter') { const primeiro = box.querySelector('[data-a="tab"]'); if (primeiro) { e.preventDefault(); primeiro.click(); box.hidden = true; } }
+    });
+    box.addEventListener('click', () => { box.hidden = true; });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); inp.focus(); inp.select(); }
+    });
+  })();
   render();
   if (mrdSvc()) {
     mrdSvc().hydrate().then(() => { render(); }).catch(() => {});
