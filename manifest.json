@@ -5,7 +5,7 @@
   "motor": "2.0.0",
   "contrato": {
     "schema": "mathlab.material/2",
-    "versao": "2.4",
+    "versao": "2.6",
     "arquivo": "schema/mathlab.material.2.schema.json",
     "exemplo": "schema/exemplos/exemplo-material2-1.json"
   },
@@ -34,6 +34,7 @@
     "js/portfolio.js",
     "js/catalogo-mathlab.js",
     "js/illustrated-engine.js",
+    "js/folha-investigacao.js",
     "data/integracao/isolab-aprovacoes.js",
     "data/integracao/isolab-catalogo.js",
     "js/qr-svg.js",
@@ -133,6 +134,17 @@
         "anexar imagem por bloco",
         "revisão docente vinculada ao hash do conteúdo e versão do motor"
       ]
+    },
+    "folhaInvestigacao": {
+      "versao": "1.0.0",
+      "arquivo": "js/folha-investigacao.js",
+      "testes": ["tests/folha-investigacao.test.js"],
+      "documentacao": "docs/FOLHA_INVESTIGACAO.md",
+      "modo": "offline e determinístico, sem rede e sem imagem de IA",
+      "contrato": "blocks[].illustration.recipe (2.6)",
+      "familias": ["geometria-medidas", "barra-partes", "reta-numerica"],
+      "receitas": ["geometria-medidas", "fracoes-porcentagem", "inteiros-deslocamento"],
+      "regras": ["parâmetros explícitos", "resposta docente fora do estudante", "estudante bloqueado sem revisão atual", "QR só com vínculo aprovado"]
     },
     "escritorLivros": {
       "versao": "1.0.0",

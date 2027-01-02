@@ -11,7 +11,7 @@
     { tab: 'isolab', grupo: 'Criar', nome: 'IsoLab (60 cenas)', frase: 'Infográficos isométricos das 60 cenas aprovadas.', sinonimos: 'cenas isometrico infografico desenho' },
     { tab: 'plano', grupo: 'Criar', nome: 'Plano por unidades', frase: 'Plano de ensino organizado por unidades.', sinonimos: 'unidades plano ensino sequencia' },
     { tab: 'curriculo', grupo: 'Criar', nome: 'Currículo 2027', frase: 'Objetivos e habilidades do Currículo Priorizado 2027.', sinonimos: 'curriculo objetivos habilidades bncc guia' },
-    { tab: 'editor', grupo: 'Revisar', nome: 'Editor', frase: 'Edite o material em blocos, com histórico e validação.', sinonimos: 'editar texto blocos corrigir validar' },
+    { tab: 'editor', grupo: 'Revisar', nome: 'Editor', frase: 'Edite o material em blocos, com histórico e validação.', sinonimos: 'editar texto blocos corrigir validar folha investigacao receita visual geometria fracoes porcentagem inteiros apostila desenho conta' },
     { tab: 'poster', grupo: 'Revisar', nome: 'Capa (pôster)', frase: 'Capa visual da apostila, com prompt de imagem.', sinonimos: 'capa poster imagem arte' },
     { tab: 'apostila', grupo: 'Revisar', nome: 'Apostila completa', frase: 'Capa e miolo paginado em A4, com sumário e referências.', sinonimos: 'apostila a4 miolo paginas sumario' },
     { tab: 'auditoria', grupo: 'Revisar', nome: 'Auditoria', frase: 'Confere o material e aponta o que verificar.', sinonimos: 'auditar conferir revisar erros qualidade' },

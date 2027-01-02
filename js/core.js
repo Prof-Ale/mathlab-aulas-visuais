@@ -14,6 +14,8 @@
 
   let ILLUSTRATED_ENGINE = null;
   try { ILLUSTRATED_ENGINE = (typeof module === 'object' && module.exports) ? require('./illustrated-engine.js') : (typeof self !== 'undefined' ? self.MathLabIllustratedEngine : null); } catch (e) { ILLUSTRATED_ENGINE = null; }
+  let FOLHA = null;
+  try { FOLHA = (typeof module === 'object' && module.exports) ? require('./folha-investigacao.js') : (typeof self !== 'undefined' ? self.MathLabFolhaInvestigacao : null); } catch (e) { FOLHA = null; }
 
   const VERSION = '2.0.0';
   const SCHEMA = 'mathlab.material/2';
@@ -1743,7 +1745,11 @@
       const type = BLOCK_TYPES[b.type] ? b.type : 'nota';
       const co = b.callout && typeof b.callout === 'object' && String(b.callout.text || '').trim() ? { kind: CALLOUTS[b.callout.kind] ? b.callout.kind : 'dica', text: String(b.callout.text).trim() } : null;
       const bImg = normalizeBridgeImage(b.image);
-      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co, illustration: { enabled: !(b.illustration && b.illustration.enabled === false), layout: b.illustration && ['auto', 'side', 'stacked', 'focus'].includes(b.illustration.layout) ? b.illustration.layout : 'auto', reviewed: !!(b.illustration && b.illustration.reviewed === true), reviewHash: String((b.illustration && b.illustration.reviewHash) || ''), reviewedBy: String((b.illustration && b.illustration.reviewedBy) || '').trim().slice(0, 120), reviewedAt: String((b.illustration && b.illustration.reviewedAt) || '') } };
+      const blkObj = { id: b.id || uid('b'), type, title: String(b.title || BLOCK_TYPES[type][0]), content: String(b.content || ''), svg: b.svg ? String(b.svg) : '', callout: co, illustration: { enabled: !(b.illustration && b.illustration.enabled === false), layout: b.illustration && ['auto', 'side', 'stacked', 'focus', 'folha'].includes(b.illustration.layout) ? b.illustration.layout : 'auto', reviewed: !!(b.illustration && b.illustration.reviewed === true), reviewHash: String((b.illustration && b.illustration.reviewHash) || ''), reviewedBy: String((b.illustration && b.illustration.reviewedBy) || '').trim().slice(0, 120), reviewedAt: String((b.illustration && b.illustration.reviewedAt) || '') } };
+      if (b.illustration && b.illustration.recipe && typeof b.illustration.recipe === 'object' && !Array.isArray(b.illustration.recipe)) {
+        try { const rawRecipe = JSON.stringify(b.illustration.recipe); blkObj.illustration.recipe = rawRecipe.length <= 30000 ? JSON.parse(rawRecipe) : { kind: 'receita-grande-demais', version: 1, family: '', familyVersion: 1, discipline: '', context: '', params: {}, texts: {}, status: 'rascunho' }; } catch (e) { blkObj.illustration.recipe = { kind: 'receita-ilegivel', version: 1, family: '', familyVersion: 1, discipline: '', context: '', params: {}, texts: {}, status: 'rascunho' }; }
+        if (blkObj.illustration.layout === 'auto') blkObj.illustration.layout = 'folha';
+      }
       if (Array.isArray(b.objetivoIds)) blkObj.objetivoIds = [...new Set(b.objetivoIds.map(String).filter(Boolean))];
       if (Array.isArray(b.dimensionIds)) blkObj.dimensionIds = [...new Set(b.dimensionIds.map(String).filter(Boolean))];
       if (b.destinatario === 'professor' || b.destinatario === 'ambos') blkObj.destinatario = b.destinatario;
@@ -1850,6 +1856,7 @@
     const contractMinor = /^2\.(\d+)/.exec(contractIn);
     m.contractVersion = contractMinor && Number(contractMinor[1]) >= 4 ? contractIn : '2.4';
     if (m.blocks.some((b) => b.gancho) && !(contractMinor && Number(contractMinor[1]) >= 5)) m.contractVersion = '2.5';
+    if (m.blocks.some((b) => b.illustration && b.illustration.recipe) && !(contractMinor && Number(contractMinor[1]) >= 6)) m.contractVersion = '2.6';
     if (o.curriculum && typeof o.curriculum === 'object') m.curriculum = {
       curriculoId: String(o.curriculum.curriculoId || ''),
       versaoCurricular: String(o.curriculum.versaoCurricular || ''),
@@ -2778,6 +2785,17 @@
     '.mlh2{font-family:"Fredoka","Trebuchet MS",sans-serif;font-size:28px;line-height:1.08;margin:0 0 10px;color:var(--tt);border-left:6px solid var(--ac);padding-left:12px}',
     '.mlsub-hand{font-family:"Caveat","Patrick Hand",cursive;font-size:22px;font-weight:700;color:#2c4a8f;margin:-4px 0 12px}',
     '.mlc{position:relative;background:#fff;border:2.5px solid var(--c);border-radius:14px;padding:38px 18px 14px;margin:22px 0 14px;font-size:14.5px;line-height:1.52;box-shadow:3px 3px 0 rgba(20,38,79,.08)}',
+    '.mlfolha{break-inside:avoid;page-break-inside:avoid;width:100%;max-width:100%;margin:14px 0;padding:16px;border:3px solid #14264f;border-radius:16px;background:#fffef7;color:#14264f;box-shadow:4px 4px 0 rgba(20,38,79,.12)}',
+    '.mlfolha-tag{margin:0 0 6px;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#8a5a00}',
+    '.mlfolha-pergunta{margin:0 0 10px;font-family:"Fredoka","Trebuchet MS",sans-serif;font-size:21px;line-height:1.25;color:#14264f}',
+    '.mlfolha-visual{margin:0}.mlfolha-visual svg{display:block;width:100%;height:auto;max-width:100%}',
+    '.mlfolha-visual figcaption{font-size:12.5px;line-height:1.4;color:#334155;margin-top:6px}',
+    '.mlfolha-passos{margin-top:10px}.mlfolha-passos h5{margin:0 0 4px;font-size:15px}.mlfolha-passos ol{margin:0;padding-left:22px}',
+    '.mlfolha-regra,.mlfolha-erro,.mlfolha-desafio{margin:9px 0 0;padding:9px 11px;border-radius:10px;border:2px solid #14264f;background:#fff3c4}',
+    '.mlfolha-erro{background:#ffe4e6}.mlfolha-desafio{background:#dcfce7}',
+    '.mlfolha-docente{margin-top:10px;padding:10px 12px;border:2px dashed #7c2d12;border-radius:10px;background:#fff7ed}',
+    '.mlfolha--pb,.mlfolha--eco{background:#fff;box-shadow:none}.mlfolha--pb .mlfolha-regra,.mlfolha--pb .mlfolha-erro,.mlfolha--pb .mlfolha-desafio,.mlfolha--eco .mlfolha-regra,.mlfolha--eco .mlfolha-erro,.mlfolha--eco .mlfolha-desafio{background:#fff}',
+    '.mlfolha--invalida{border-color:#b91c1c;background:#fff1f2}',
     '.mlqr{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}',
     '.mlqr-item{display:flex;gap:12px;align-items:center;border:2px solid #0D2B5B;border-radius:12px;background:#fffbea;padding:10px 14px;break-inside:avoid;page-break-inside:avoid}',
     '.mlqr-item svg{flex:0 0 auto;border:1.5px solid #0D2B5B;border-radius:6px;background:#fff}',
@@ -2992,7 +3010,7 @@
   }
 
   function blockWeight(b, conteudo) {
-    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + (b.gancho ? 220 : 0) + modulosDoBloco(b, conteudo).length * 130;
+    return 28 + wc(b.content) + (b.svg ? 150 : 0) + (b.callout ? 30 : 0) + (b.gancho ? 220 : 0) + (b.illustration && b.illustration.recipe && FOLHA ? FOLHA.pesoPagina(b.illustration.recipe) : 0) + modulosDoBloco(b, conteudo).length * 130;
   }
 
   const BOOK_SCRIPT = "<script>(function(){\nvar LIMIT=1030,done=false;\nfunction E(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}\nfunction pages(){return Array.prototype.slice.call(document.querySelectorAll('.mlpage:not(.mlcover)'));}\nfunction mk(src,kind){var d=document.createElement('div');d.className='mlpage';d.setAttribute('data-kind',kind||'content');d.setAttribute('data-moved','1');var h=src.querySelector('.mlph'),f=src.querySelector('.mlpf');if(h)d.appendChild(h.cloneNode(true));if(f)d.appendChild(f.cloneNode(true));return d;}\nfunction kids(p){return Array.prototype.filter.call(p.children,function(c){return c.classList.contains('mlmove');});}\nfunction cbot(p){var pr=p.getBoundingClientRect(),mb=0,ch=p.children;for(var j=0;j<ch.length;j++){if(ch[j].classList.contains('mlpf'))continue;var r=ch[j].getBoundingClientRect(),m=parseFloat(getComputedStyle(ch[j]).marginBottom)||0;if(r.bottom-pr.top+m>mb)mb=r.bottom-pr.top+m;}return mb;}\nfunction over(p){return cbot(p)>LIMIT;}\nfunction isHead(el){return el&&/^H[2-6]$/.test(el.tagName);}\nfunction bodyKids(sec){return Array.prototype.filter.call(sec.children,function(c){return !c.classList.contains('mlc-tag')&&!c.classList.contains('mlc-ped');});}\nfunction mkCont(sec){var s=document.createElement('section');s.className='mlc mlmove mlc-cont';s.setAttribute('style',sec.getAttribute('style')||'');var ttl=sec.getAttribute('data-t')||(sec.querySelector('.mlc-tag')?sec.querySelector('.mlc-tag').textContent.replace(/^\\d+\\s*/,''):'');var t=document.createElement('div');t.className='mlc-tag mlc-tag-cont';t.innerHTML='<span class=\"mlc-num\">↪</span>'+E(ttl)+' (continuação)';s.appendChild(t);return s;}\nfunction splitList(p,sec,cont,listEl){var items=Array.prototype.slice.call(listEl.children);if(items.length<2)return false;var cl=document.createElement(listEl.tagName.toLowerCase());if(listEl.className)cl.className=listEl.className;var moved=[];while(over(p)&&items.length>1){var it=items.pop();moved.unshift(it);cl.insertBefore(it,cl.firstChild);}if(!moved.length)return false;if(listEl.tagName==='OL'){var base=parseInt(listEl.getAttribute('start')||'1',10);cl.setAttribute('start',String(base+items.length));}var ref=cont.children[1]||null;cont.insertBefore(cl,ref);return true;}\nfunction splitSec(p,sec,list,idx){var bk=bodyKids(sec);if(bk.length<1)return false;var nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(idx+1,0,nx);var cont=mkCont(sec);nx.insertBefore(cont,nx.querySelector('.mlpf'));var guard=0;while(over(p)&&bodyKids(sec).length>1&&guard++<80){var cur=bodyKids(sec),last=cur[cur.length-1];cont.insertBefore(last,cont.children[1]||null);}if(over(p)&&bodyKids(sec).length===1){var only=bodyKids(sec)[0];if(only&&(only.tagName==='UL'||only.tagName==='OL'))splitList(p,sec,cont,only);}var rem=bodyKids(sec);while(rem.length>1&&isHead(rem[rem.length-1])){var hd=rem.pop();cont.insertBefore(hd,cont.children[1]||null);}function contH(){var t=0;bodyKids(cont).forEach(function(e){t+=e.getBoundingClientRect().height;});return t;}var g2=0;while(contH()<200&&rem.length>2&&g2++<4){rem.pop();var pv=bodyKids(sec).pop();if(!pv)break;cont.insertBefore(pv,cont.children[1]||null);rem=bodyKids(sec);while(rem.length>2&&isHead(rem[rem.length-1])){cont.insertBefore(rem.pop(),cont.children[1]||null);}}return bodyKids(cont).length>0;}\nfunction run(){\n if(done)return;done=true;\n var list=pages();\n for(var i=0;i<list.length;i++){\n  var p=list[i],guard=0;\n  while(over(p)&&kids(p).length>1&&guard++<60){\n   var k=kids(p),last=k[k.length-1],nx=p.nextElementSibling;\n   if(!nx||!nx.classList.contains('mlpage')||nx.getAttribute('data-kind')!==p.getAttribute('data-kind')||nx.getAttribute('data-moved')!=='1'){\n    nx=mk(p,p.getAttribute('data-kind'));p.parentNode.insertBefore(nx,p.nextSibling);list.splice(i+1,0,nx);\n   }\n   var first=nx.querySelector('.mlmove');\n   if(first)nx.insertBefore(last,first);else nx.insertBefore(last,nx.querySelector('.mlpf'));\n  }\n  if(over(p)&&kids(p).length===1){\n   var onlySec=kids(p)[0];\n   if(onlySec&&onlySec.classList.contains('mlc'))splitSec(p,onlySec,list,i);\n  }\n }\n var all1=pages();\n for(var j=0;j<all1.length-1;j++){\n  var curP=all1[j],nxtP=all1[j+1];\n  if(!curP.parentNode||!nxtP.parentNode)continue;\n  var ck=curP.getAttribute('data-kind'),nk=nxtP.getAttribute('data-kind');\n  if((ck==='intro'||ck==='final')&&nk===ck&&nxtP.getAttribute('data-moved')==='1'){\n   var nkids=kids(nxtP);\n   while(nkids.length){\n    var mv=nkids[0],fp=curP.querySelector('.mlpf');\n    curP.insertBefore(mv,fp);\n    if(over(curP)){nxtP.insertBefore(mv,nxtP.querySelector('.mlmove')||nxtP.querySelector('.mlpf'));break;}\n    nkids.shift();\n   }\n   if(!kids(nxtP).length){nxtP.parentNode.removeChild(nxtP);}\n  }\n }\n var all=pages(),off=document.querySelectorAll('.mlcover').length,tot=all.length+off,toc=[];\n all.forEach(function(p,i){\n  var f=p.querySelectorAll('.mlpf span');if(f.length)f[f.length-1].textContent=(i+1+off)+' / '+tot;\n  var pg=p.querySelector('.mlph-pg');if(pg)pg.textContent=(i+1+off);\n  Array.prototype.forEach.call(p.querySelectorAll('.mlc[data-n]'),function(c){if(c.getAttribute('data-n'))toc.push('<li><b>'+E(c.getAttribute('data-n'))+'.</b> '+E(c.getAttribute('data-t'))+'<i></i><b>pág. '+(i+1+off)+'</b></li>');});\n });\n var ul=document.querySelector('.mltoc');if(ul&&toc.length)ul.innerHTML=toc.join('');\n}\nfunction start(){if(document.fonts&&document.fonts.ready){document.fonts.ready.then(function(){setTimeout(run,0);});}else{run();}}\nif(document.readyState==='complete')start();else window.addEventListener('load',start);\nwindow.addEventListener('beforeprint',function(){done=false;run();});\n})();<\/script>";
@@ -3225,13 +3243,18 @@
   function hashIllustrationReview(block) {
     const b = block || {};
     const image = b.image || {};
-    const payload = JSON.stringify({
+    const payloadObj = {
       id: b.id || '', type: b.type || '', title: b.title || '', content: b.content || '',
       svg: b.svg || '', image: [image.mime || '', image.data || '', image.alt || '', image.caption || ''],
       enabled: !(b.illustration && b.illustration.enabled === false),
       layout: (b.illustration && b.illustration.layout) || 'auto',
       engine: ILLUSTRATED_ENGINE ? ILLUSTRATED_ENGINE.VERSION : 'unavailable'
-    });
+    };
+    if (b.illustration && b.illustration.recipe) {
+      payloadObj.folha = FOLHA ? FOLHA.hashPayload(b.illustration.recipe) : b.illustration.recipe;
+      payloadObj.folhaQrAprovado = !!(b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado');
+    }
+    const payload = JSON.stringify(payloadObj);
     let h = 0x811c9dc5;
     for (let i = 0; i < payload.length; i++) { h ^= payload.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
     return h.toString(16).padStart(8, '0');
@@ -3274,7 +3297,7 @@
     const m = normalize(material);
     if (!m.poster || m.poster.interiorStyle !== 'caderno' || m.poster.illustrationsEnabled === false) return '';
     const b = block && typeof block === 'object' ? Object.assign({}, m.blocks.find((x) => x.id === block.id) || {}, block) : m.blocks[0];
-    if (b.svg || b.image || !b.illustration || b.illustration.enabled === false || !ILLUSTRATED_ENGINE) return '';
+    if (b.svg || b.image || !b.illustration || b.illustration.recipe || b.illustration.enabled === false || !ILLUSTRATED_ENGINE) return '';
     const content = String(b.content || '');
     const spec = ILLUSTRATED_ENGINE.infer({ title: b.title, content, discipline: m.discipline, topic: m.topic, stage: m.level });
     if (!spec || spec.kind === 'none') return '';
@@ -3285,8 +3308,33 @@
     return '<div class="preview ml-auto-illustration-preview"><div class="ml-auto-preview-meta">Prévia automática · ' + esc(spec.kind) + ' · composição ' + esc(layout) + '</div><div class="fig ml-illustration ml-illustration--' + esc(layout) + '" data-layout="' + esc(layout) + '">' + svg + '</div></div>';
   }
 
+  function folhaPendencias(material) {
+    const m = normalize(material);
+    return m.blocks.filter((b) => b.illustration && b.illustration.recipe && b.illustration.enabled !== false).map((b) => {
+      const erros = FOLHA ? FOLHA.validar(b.illustration.recipe) : [{ mensagem: 'Motor da Folha de Investigação indisponível.' }];
+      const revisao = illustrationReviewStatus(b);
+      return { blockId: b.id, title: b.title, erros, revisao, ok: !erros.length && revisao.reviewed };
+    }).filter((x) => !x.ok);
+  }
+  function folhaHtml(b, perfil, opcoes) {
+    if (!b.illustration || !b.illustration.recipe || b.illustration.enabled === false) return '';
+    if (!FOLHA) return '<section class="mlfolha mlfolha--invalida" role="alert"><h4>Folha de Investigação inválida</h4><p>Motor da folha indisponível nesta instalação.</p></section>';
+    const html = FOLHA.renderizar(b.illustration.recipe, Object.assign({}, opcoes || {}, { perfil: perfil === 'estudante' ? 'estudante' : 'docente' }));
+    return html.replace(/<svg[\s\S]*?<\/svg>/, (svg) => sanitizeSvg(svg));
+  }
+  function qrFolhaAprovadoHtml(b, conteudo) {
+    if (!(b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado')) return '';
+    return qrModulosHtml(b, conteudo);
+  }
   function toApostila(m, o) {
     m = normalize(m); o = o || {};
+    if ((o.perfil || 'docente') === 'estudante') {
+      const pendencias = folhaPendencias(m);
+      if (pendencias.length) {
+        const nomes = pendencias.map((x) => '“' + x.title + '”' + (x.erros.length ? ' (inválida: ' + x.erros[0].mensagem + ')' : ' (aguardando revisão docente atual)')).join('; ');
+        throw new Error('Exportação do estudante bloqueada: Folha de Investigação precisa de revisão docente atual e parâmetros válidos em ' + nomes + '. A prévia do professor continua liberada.');
+      }
+    }
     const perfil = o.perfil || 'docente';
     const theme = (m.poster && m.poster.theme) || 'alegre';
     const isEd = !m.poster || m.poster.interiorStyle !== 'ludico';
@@ -3376,7 +3424,8 @@
       const blockContent = perfil === 'estudante' ? semSecoesDocentes(b.content) : b.content;
       const svgRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'svg');
       const imagemRevelacaoAluno = perfil === 'estudante' && ganchoAtivoRevelacao(b, 'imagem');
-      const canAutoIllustrate = isCad && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && !svgRevelacaoAluno && !imagemRevelacaoAluno && ILLUSTRATED_ENGINE;
+      const temFolha = !!(b.illustration && b.illustration.recipe && b.illustration.enabled !== false);
+      const canAutoIllustrate = isCad && !temFolha && m.poster.illustrationsEnabled !== false && b.illustration.enabled !== false && !b.svg && !b.image && !svgRevelacaoAluno && !imagemRevelacaoAluno && ILLUSTRATED_ENGINE;
       const illustrationSpec = canAutoIllustrate
         ? ILLUSTRATED_ENGINE.infer({ title: b.title, content: blockContent, discipline: m.discipline, topic: m.topic, stage: m.level })
         : null;
@@ -3395,8 +3444,9 @@
         ? '<div class="fig">' + sanitizeSvg(b.svg) + '</div>'
         : (generatedIllustration ? '<div class="fig ml-illustration ml-illustration--' + illustrationLayout + '" data-generated-by="mathlab-illustrated-engine" data-layout="' + illustrationLayout + '" data-kind="' + esc(illustrationSpec.kind) + '">' + sanitizeSvg(generatedIllustration) + '</div>' : '');
       const contentHtml = (isCad && NUM_DESTAQUE_TIPOS.has(b.type) ? destacarNumeros(corpo) : corpo);
-      const orderedBody = illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml;
-      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + ganchoHtml(b, perfil) + (imagemRevelacaoAluno ? '' : renderBlockImageHtml(b.image)) + qrModulosHtml(b, blockContent) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : '');
+      const folha = temFolha ? folhaHtml(b, perfil, { pretoBranco: o.pretoBranco === true || !!(m.poster && m.poster.pretoBranco), economico: isCadEco }) : '';
+      const orderedBody = temFolha ? contentHtml + folha + illustrationHtml : (illustrationLayout === 'side' ? illustrationHtml + contentHtml : contentHtml + illustrationHtml);
+      cur.html += card(n, BLOCK_TYPES[b.type][1], b.title, orderedBody + ganchoHtml(b, perfil) + (imagemRevelacaoAluno ? '' : renderBlockImageHtml(b.image)) + (temFolha ? qrFolhaAprovadoHtml(b, blockContent) : qrModulosHtml(b, blockContent)) + co, BLOCK_COLOR[b.type] || 1, b.title, BLOCK_PEDAGOGY[b.type] || '', b.type, temFolha ? 'mlc-folha' : (hasGeneratedIllustration ? 'mlc-illustrated mlc-illustrated--' + illustrationLayout : ''));
       cur.items.push({ n: n, title: b.title });
     });
 
@@ -3911,5 +3961,5 @@
     return changes;
   }
 
-  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo, GANCHO_TIPOS, GANCHO_PUBLICOS, GANCHO_VISUAIS, GANCHO_STATUS, normalizeGancho, ganchoVazio, ganchoParametrosPadrao, ganchoAtivoRevelacao, ganchoVisualSvg, ganchoHtml, ganchoMarkdown, ganchosExemplo };
+  return { ESTILOS, BLUEPRINT_SCHEMA, UNIT_SCHEMA, estadoAcumulado, buildBlueprintRequest, hashBlueprintContexto, normalizeBlueprint, importBlueprint, hashBlueprint, estadoBlueprint, approveBlueprint, proximaUnidade, buildUnitRequest, applyUnit, exportarRastreabilidadeBlueprint, problemasParaReparo, buildRepairPrompt, applyRepair, REPAIR_SCHEMA, avisosDeImportacao, VERSION, SCHEMA, hashConteudo, estadoRevisao, DEFAULT_AUTHOR, REGISTROS, DESTINATARIOS, INTERIOR_STYLES, AVATAR_OPTIONS, CHARACTER_POSES, CALLOUT_POSE, LOGO_OPTIONS, EDITORIAL_IDENTITY, PROFESSOR_ALE_IDENTITY, PROFESSOR_ALE_DISCIPLINE_LABELS, getProfessorAleContext, BLOCK_PEDAGOGY, CONTENT_PROFILES, SECTION_CATALOG, PROFILE_SECTIONS, STAGE_PROFILES, calibrateStage, emblemFor, epistemicEmblemSvg: emblemFor, EPISTEMIC, BLOCK_TYPES, POSTER_THEMES, COVER_CSS, POSTER_CSS, INFOGRAPHIC_CSS, DOC_CSS, VISUALS, esc, uid, wc, clone, detectType, sanitizeSvg, renderMathExpr, getKatexStyleTag, prepararKatexCss, destacarNumeros, renderMarkdown, renderCleanCover, renderPoster, renderOpeningInfographic, buildImagePrompt, buildCoverPrompt, preencherCaixas, balaoCapa, balaoInfo, FICHA_PERSONAGEM, coverArtOk, normalizeBridgeImage, renderBlockImageHtml, previewIllustration, folhaPendencias, hashIllustrationReview, illustrationReviewStatus, buildIllustrationPrompt, buildRequestText, normalize, mrdReferenceToMaterial, normalizeEcossistema, fromV2, parseModelJson, importFromText, fromMarkdown, audit, toMarkdown, toHTML, toApostila, semSecoesDocentes, CALLOUTS, scaffold, demo, demoHistoria, diffMaterialBlocks, slidePlan, toSlides, BANK_SCHEMA, extrairQuestoes, bancoDeQuestoes, listaDeExercicios, CATALOGO_MATHLAB: CATALOGO, anoDoNivel, modulosDoBloco, trocarModuloBloco, normalizeMathlab, bnccDaUnidade, sugerirModulosParaMaterial, aprovarSugestaoModulo, GANCHO_TIPOS, GANCHO_PUBLICOS, GANCHO_VISUAIS, GANCHO_STATUS, normalizeGancho, ganchoVazio, ganchoParametrosPadrao, ganchoAtivoRevelacao, ganchoVisualSvg, ganchoHtml, ganchoMarkdown, ganchosExemplo };
 });

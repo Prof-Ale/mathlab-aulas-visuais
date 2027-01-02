@@ -428,3 +428,23 @@ button.b.lg{padding:13px 26px;font-size:1.05rem;min-height:52px}
      legíveis: rola de verdade em vez de encolher até sumir. */
   .mlgancho .fig svg { min-width: 560px; }
 }
+
+/* Folha de Investigação MathLab: editor e prévia do aluno */
+.ml-folha-editor{margin:14px 0;padding:16px;border:3px solid #14264f;border-radius:16px;background:linear-gradient(180deg,#fffef7,#fff7d6);color:#14264f}
+.ml-folha-editor h4{margin:0 0 4px;font-size:20px}.ml-folha-editor p{margin:4px 0 10px}
+.ml-folha-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.ml-folha-erros{margin:10px 0;padding:10px 12px;border:2px solid #b91c1c;border-radius:10px;background:#fff1f2;color:#7f1d1d}
+.ml-folha-preview{overflow-x:auto}
+.mlfolha{break-inside:avoid;page-break-inside:avoid;width:100%;max-width:100%;margin:14px 0;padding:16px;border:3px solid #14264f;border-radius:16px;background:#fffef7;color:#14264f;box-shadow:4px 4px 0 rgba(20,38,79,.12)}
+.mlfolha-tag{margin:0 0 6px;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#8a5a00}
+.mlfolha-pergunta{margin:0 0 10px;font-size:21px;line-height:1.25;color:#14264f}
+.mlfolha-visual{margin:0}.mlfolha-visual svg{display:block;width:100%;height:auto;max-width:100%}
+.mlfolha-visual figcaption{font-size:12.5px;line-height:1.4;color:#334155;margin-top:6px}
+.mlfolha-passos{margin-top:10px}.mlfolha-passos h5{margin:0 0 4px;font-size:15px}.mlfolha-passos ol{margin:0;padding-left:22px}
+.mlfolha-regra,.mlfolha-erro,.mlfolha-desafio{margin:9px 0 0;padding:9px 11px;border-radius:10px;border:2px solid #14264f;background:#fff3c4}
+.mlfolha-erro{background:#ffe4e6}.mlfolha-desafio{background:#dcfce7}
+.mlfolha-docente{margin-top:10px;padding:10px 12px;border:2px dashed #7c2d12;border-radius:10px;background:#fff7ed}
+.mlfolha--pb,.mlfolha--eco{background:#fff;box-shadow:none}
+.mlfolha--pb .mlfolha-regra,.mlfolha--pb .mlfolha-erro,.mlfolha--pb .mlfolha-desafio,.mlfolha--eco .mlfolha-regra,.mlfolha--eco .mlfolha-erro,.mlfolha--eco .mlfolha-desafio{background:#fff}
+.mlfolha--invalida{border-color:#b91c1c;background:#fff1f2}
+@media (max-width:640px){.ml-folha-editor{padding:12px}.mlfolha{padding:12px}.mlfolha-pergunta{font-size:18px}}
