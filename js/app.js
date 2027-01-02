@@ -1,7 +1,7 @@
 /* MathLab Aulas Visuais — interface. Tudo roda no navegador; nada é enviado a servidor algum. */
 (function () {
   'use strict';
-  const C = window.MathLabCore, esc = C.esc, D = window.MathLabDominios || null, LV = window.MathLabLivro || null, FT = window.MathLabFontes || null;
+  const C = window.MathLabCore, esc = C.esc, D = window.MathLabDominios || null, LV = window.MathLabLivro || null, FT = window.MathLabFontes || null, FOLHA = window.MathLabFolhaInvestigacao || null;
   const KEY = 'mathlab.lib.v2';
   const AUTOSAVE_KEY = 'mathlab.autosave.v1';
   const FORM_DRAFT_KEY = 'mathlab.form.v1';
@@ -1811,6 +1811,41 @@
   }
 
   /* ---------- Editor ---------- */
+  function folhaEditorHtml(b, i, d) {
+    if (!FOLHA) return '';
+    const recipe = b.illustration && b.illustration.recipe;
+    const sugestao = FOLHA.sugerir({ title: b.title, topic: d.topic, discipline: d.discipline, content: b.content });
+    if (!recipe) {
+      return '<section class="ml-folha-editor" aria-label="Folha de Investigação do bloco ' + (i + 1) + '"><div class="ml-folha-head"><div><h4>🔎 Folha de Investigação</h4><p>Receita visual com parâmetros explícitos, desenho e conta coerentes na apostila.</p>'
+        + (sugestao ? '<p class="pill warn">Sugestão por assunto: ' + esc(sugestao.titulo) + '. Quem escolhe é você.</p>' : '')
+        + '</div></div><div class="btns">' + FOLHA.catalogo().map((r) => '<button class="b ghost sm" data-a="addfolha" data-i="' + i + '" data-kind="' + esc(r.kind) + '">Adicionar: ' + esc(r.titulo) + '</button>').join('') + '</div></section>';
+    }
+    const cat = FOLHA.catalogo();
+    const rec = cat.find((r) => r.kind === recipe.kind);
+    const erros = FOLHA.validar(recipe);
+    const preview = FOLHA.renderizar(recipe, { perfil: 'estudante' });
+    const paramHtml = rec ? rec.params.map((spec) => {
+      const path = 'blocks.' + i + '.illustration.recipe.params.' + spec.id;
+      const valor = recipe.params ? recipe.params[spec.id] : '';
+      if (spec.tipo === 'escolha') return '<div><label for="' + fid(path) + '">' + esc(spec.rotulo) + '</label><select id="' + fid(path) + '" data-folha-field="' + path + '">' + spec.opcoes.map((op) => '<option value="' + esc(op) + '"' + (valor === op ? ' selected' : '') + '>' + esc(op) + '</option>').join('') + '</select></div>';
+      const display = typeof valor === 'number' ? String(valor).replace('.', ',') : String(valor == null ? '' : valor);
+      return '<div><label for="' + fid(path) + '">' + esc(spec.rotulo) + (spec.tipo !== 'texto' ? ' (' + esc(spec.min) + ' a ' + esc(spec.max) + ')' : '') + '</label><input id="' + fid(path) + '" data-folha-field="' + path + '" data-folha-tipo="' + spec.tipo + '" inputmode="decimal" value="' + esc(display) + '"></div>';
+    }).join('') : '';
+    const textField = (id, label, rows) => {
+      const path = 'blocks.' + i + '.illustration.recipe.texts.' + id;
+      return '<div><label for="' + fid(path) + '">' + label + '</label><textarea id="' + fid(path) + '" rows="' + rows + '" data-folha-field="' + path + '">' + esc(recipe.texts ? recipe.texts[id] : '') + '</textarea></div>';
+    };
+    return '<section class="ml-folha-editor" aria-label="Folha de Investigação do bloco ' + (i + 1) + '"><div class="ml-folha-head"><div><h4>🔎 Folha de Investigação</h4><p>Edite receita, contexto, parâmetros e textos. A prévia abaixo é a do aluno, sem resposta docente.</p></div>'
+      + '<button class="b danger sm" data-a="rmfolha" data-i="' + i + '">Remover folha</button></div>'
+      + (b.svg || b.image ? '<p class="pill warn">Este bloco também tem SVG ou imagem do professor. A folha é a representação principal; confira se não competem.</p>' : '')
+      + '<div class="row"><div><label for="folha-kind-' + i + '">Receita visual</label><select id="folha-kind-' + i + '" data-a="trocarreceitafolha" data-i="' + i + '">' + cat.map((r) => '<option value="' + esc(r.kind) + '"' + (recipe.kind === r.kind ? ' selected' : '') + '>' + esc(r.titulo) + '</option>').join('') + (rec ? '' : '<option value="' + esc(recipe.kind) + '" selected>Receita desconhecida: ' + esc(recipe.kind) + '</option>') + '</select></div>'
+      + (rec ? '<div><label for="folha-context-' + i + '">Contexto</label><select id="folha-context-' + i + '" data-a="trocarcontextofolha" data-i="' + i + '">' + rec.contexts.map((c) => '<option value="' + esc(c.id) + '"' + (recipe.context === c.id ? ' selected' : '') + '>' + esc(c.titulo) + '</option>').join('') + '</select></div>' : '')
+      + '</div><div class="row">' + paramHtml + '</div>'
+      + '<div class="row">' + textField('pergunta', 'Pergunta disparadora', 2) + textField('regraBolso', 'Regra de bolso', 2) + textField('erroComum', 'Erro comum', 2) + textField('desafio', 'Mini desafio', 2) + '</div>'
+      + '<div class="row">' + textField('respostaDesafio', 'Resposta do desafio, só professor', 2) + textField('notaProfessor', 'Nota do professor, opcional', 2) + textField('textoAlternativo', 'Texto alternativo, deixe vazio para gerar dos dados', 3) + '</div>'
+      + '<div id="folha-erros-' + i + '" role="status">' + (erros.length ? '<div class="ml-folha-erros"><strong>Corrija antes de revisar:</strong><ul>' + erros.map((e) => '<li>' + esc(e.mensagem) + '</li>').join('') + '</ul></div>' : '<p class="pill ok">Parâmetros válidos. Revise a folha abaixo para liberar o estudante.</p>') + '</div>'
+      + '<h5>Prévia do aluno</h5><div class="ml-folha-preview" id="folha-preview-' + i + '">' + preview + '</div></section>';
+  }
   function vEditor() {
     const d = S.draft, rec = mat();
     if (!d.revisao) d.revisao = { aprovado: false, revisadoPor: '', data: '', hash: '' };
@@ -1834,7 +1869,7 @@
     h += '<div class="card" id="card-reparo"><h3>Conferência e reparo</h3><p class="muted">O ciclo de correção (pedir à IA, colar o JSON, auditar de novo e comparar) fica na barra de ações no topo desta página. Para revisar sem sair do Editor, use os botões dela.</p></div>';
     h += '<div class="card"><h3>Blocos do material</h3>' + d.blocks.map((b, i) => {
       const autoPreview = C.previewIllustration(b, d);
-      const hasVisual = !!(b.svg || b.image || autoPreview);
+      const hasVisual = !!(b.svg || b.image || autoPreview || (b.illustration && b.illustration.recipe));
       const review = C.illustrationReviewStatus(b);
       const imagePreview = b.image ? '<div class="preview ml-block-image-preview">' + C.renderBlockImageHtml(b.image) + '</div>' : '';
       const visualActions = '<div class="btns"><button class="b ghost sm" data-a="copyblockvisual" data-i="' + i + '">Copiar prompt visual</button><label class="b ghost sm" style="display:inline-block;cursor:pointer">Anexar imagem<input type="file" accept="image/png,image/jpeg,image/webp" data-a="setblockimage" data-i="' + i + '" style="display:none"></label>' + (b.image ? '<button class="b danger sm" data-a="rmblockimage" data-i="' + i + '">Remover imagem</button>' : '') + '</div>';
@@ -1844,8 +1879,8 @@
       return '<div class="blk" style="border-left-color:' + (bc[b.type] || '#14264f') + '"><div class="head"><div><label for="ed-bt-' + i + '">Tipo</label><select id="ed-bt-' + i + '" data-f="blocks.' + i + '.type">' + Object.keys(C.BLOCK_TYPES).map((k) => '<option value="' + k + '"' + (b.type === k ? ' selected' : '') + '>' + C.BLOCK_TYPES[k][1] + ' ' + C.BLOCK_TYPES[k][0] + '</option>').join('') + '</select></div><div>' + inp('blocks.' + i + '.title', 'Título do bloco') + '</div>' +
       '<div class="btns"><button class="b ghost sm" data-a="bup" data-i="' + i + '" title="Subir" aria-label="Subir bloco ' + (i + 1) + '">↑</button><button class="b ghost sm" data-a="bdn" data-i="' + i + '" title="Descer" aria-label="Descer bloco ' + (i + 1) + '">↓</button><button class="b danger sm" data-a="bdel" data-i="' + i + '" title="Remover" aria-label="Remover bloco ' + (i + 1) + '">✕</button></div></div>' +
       ((b.type === 'atividade' || (b.mathlab && b.mathlab.moduloId)) && C.CATALOGO_MATHLAB ? '<div><label for="ed-mod-' + i + '">Módulo do MathLab deste bloco</label><select id="ed-mod-' + i + '" data-a="trocarmodulo" data-i="' + i + '" aria-label="Trocar o módulo do MathLab do bloco ' + (i + 1) + '"><option value="">(sem módulo)</option>' + C.CATALOGO_MATHLAB.MODULOS.map((m) => '<option value="' + esc(m.id) + '"' + (b.mathlab && b.mathlab.moduloId === m.id ? ' selected' : '') + '>' + esc(m.nome + ' (' + C.CATALOGO_MATHLAB.serieRotulo(m.ano) + ')') + '</option>').join('') + '</select><p class="muted">Trocar aqui atualiza o moduloId, a evidência esperada e o link do texto, sem apagar o bloco.</p>' + (b.mathlab && b.mathlab.sugestao && b.mathlab.sugestao.status === 'aprovado' ? '<p class="muted">Vínculo aprovado pelo professor (' + esc(b.mathlab.sugestao.criterio) + (b.mathlab.sugestao.aprovadoEm ? ', ' + esc(b.mathlab.sugestao.aprovadoEm) : '') + '): ' + esc(b.mathlab.sugestao.explicacao) + '</p>' : '') + '</div>' : '') +
-      area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) + ganchoEditorHtml(b, i) +
-      '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>' + autoPreview +
+      area('blocks.' + i + '.content', 'Conteúdo (Markdown simples: # título, **negrito**, listas, tabelas, $fórmula$)', 7) + ganchoEditorHtml(b, i) + folhaEditorHtml(b, i, d) +
+      ((b.illustration && b.illustration.recipe) ? '' : '<div class="row ml-illustration-controls"><label><input type="checkbox" style="width:auto" data-f="blocks.' + i + '.illustration.enabled"' + (b.illustration.enabled !== false ? ' checked' : '') + '> Permitir ilustração automática neste bloco</label><div><label for="ml-layout-' + i + '">Composição visual</label><select id="ml-layout-' + i + '" data-f="blocks.' + i + '.illustration.layout"><option value="auto"' + (b.illustration.layout === 'auto' ? ' selected' : '') + '>Automática</option><option value="side"' + (b.illustration.layout === 'side' ? ' selected' : '') + '>Ao lado do texto</option><option value="stacked"' + (b.illustration.layout === 'stacked' ? ' selected' : '') + '>Abaixo do texto</option><option value="focus"' + (b.illustration.layout === 'focus' ? ' selected' : '') + '>Destaque central</option></select></div></div>') + autoPreview +
       (b.svg ? '<p class="muted">O SVG autoral deste bloco tem prioridade sobre a geração automática.</p>' : '') +
       '<details' + (b.svg ? ' open' : '') + '><summary>Figura SVG ' + (b.svg ? '(com figura)' : '(sem figura)') + '</summary><textarea rows="4" data-f="blocks.' + i + '.svg" aria-label="Código SVG do bloco ' + (i + 1) + '" placeholder="Cole aqui um SVG ou use “Inserir figura” abaixo">' + esc(b.svg) + '</textarea>' + (b.svg ? '<div class="preview">' + C.sanitizeSvg(b.svg) + '</div>' : '') + '</details>' +
       visualActions + imagePreview + (b.image ? inp('blocks.' + i + '.image.alt', 'Texto alternativo da imagem') : '') + reviewControls + '</div>';
@@ -2013,7 +2048,9 @@
   function vApostila() {
     const d = S.draft;
     const style = (d.poster && d.poster.interiorStyle) || 'editorial';
-    const pg = (C.toApostila(d, { perfil: 'estudante' }).match(/class="mlpage/g) || []).length;
+    let apostilaAluno = '', bloqueioAluno = '';
+    try { apostilaAluno = C.toApostila(d, { perfil: 'estudante' }); } catch (e) { bloqueioAluno = e.message; }
+    const pg = (apostilaAluno.match(/class="mlpage/g) || []).length;
     return '<div class="card"><h2>Apostila completa</h2><p class="muted">Capa Clean + Folha de Rosto + miolo em páginas A4 (' + pg + ' páginas neste material). O arquivo HTML baixado embute as imagens para funcionar offline. Para PDF, use “Imprimir / salvar PDF”.</p>' +
       '<div class="style-grid">' +
       '<button type="button" class="style-opt' + (style === 'editorial' ? ' on' : '') + '" data-a="setstyle" data-v="editorial"><b>📄 Editorial Clean (padrão)</b><small>Muda a capa e o miolo: visual sóbrio, cabeçalho com número da página, guia com emblema da área e caixas suaves.</small></button>' +
@@ -2024,7 +2061,7 @@
       (d.poster ? '<label style="margin:8px 0;display:block"><input type="checkbox" style="width:auto" data-f="poster.openingInfographic"' + (d.poster.openingInfographic ? ' checked' : '') + '> Incluir Infográfico de Abertura (4 camadas: Capa → Folha de Rosto → Infográfico → Miolo)</label>' : '') +
       '<div class="btns"><button class="b gold" data-a="dlbook">📘 Apostila do Estudante (HTML)</button><button class="b" data-a="printbook">🖨️ Estudante: Imprimir / PDF</button></div>' +
       '<div class="btns" style="margin-top:4px"><button class="b" data-a="dlbookdoc">📗 Caderno do Professor (HTML)</button><button class="b ghost" data-a="printbookdoc">🖨️ Professor: Imprimir / PDF</button></div></div>' +
-      '<div class="card"><iframe id="bookFrame" title="Prévia da apostila do estudante" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(C.toApostila(d, { perfil: 'estudante' })) + '"></iframe></div>';
+      (bloqueioAluno ? '<div class="card" role="alert" style="border-color:var(--bad)"><h3>Estudante bloqueado por revisão</h3><p>' + esc(bloqueioAluno) + '</p><p class="muted">Revise a Folha de Investigação no Editor. O Caderno do Professor continua disponível.</p></div>' : '<div class="card"><iframe id="bookFrame" title="Prévia da apostila do estudante" style="width:100%;height:78vh;border:0;border-radius:10px;background:#e9edf5" srcdoc="' + esc(apostilaAluno) + '"></iframe></div>');
   }
 
   /* ---------- Exportar (organizado por intenção — F-08) ---------- */
@@ -3028,12 +3065,44 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     setblockimage: (el) => anexarImagemBloco(el, Number(el.dataset.i)),
     rmblockimage: (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; if (!b) return; b.image = null; b.illustration.reviewed = false; b.illustration.reviewHash = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyblockvisual: async (el) => { const b = S.draft.blocks[Number(el.dataset.i)]; const prompt = C.buildIllustrationPrompt(b, S.draft); if (!prompt) { toast('Adicione conteúdo ao bloco antes de preparar o prompt.', true); return; } toast((await copy(prompt)) ? 'Prompt visual do bloco copiado. Confira a imagem gerada antes de anexá-la.' : 'Não consegui copiar automaticamente.', false); },
+    addfolha: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)]; if (!b || !FOLHA) return;
+      b.illustration = b.illustration || { enabled: true, layout: 'folha', reviewed: false, reviewHash: '', reviewedBy: '', reviewedAt: '' };
+      b.illustration.enabled = true; b.illustration.layout = 'folha';
+      b.illustration.recipe = FOLHA.criar(el.dataset.kind);
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render(); toast('Folha de Investigação adicionada. Ajuste os parâmetros e revise antes de exportar o estudante.');
+    },
+    rmfolha: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)]; if (!b || !b.illustration) return;
+      if (!confirm('Remover a Folha de Investigação deste bloco? O texto do bloco continua.')) return;
+      delete b.illustration.recipe; b.illustration.layout = 'auto';
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render();
+    },
+    trocarreceitafolha: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)]; if (!b || !FOLHA || !b.illustration.recipe) return;
+      if (el.value === b.illustration.recipe.kind) return;
+      if (!confirm('Trocar a receita substitui parâmetros e textos padrão da folha. Continuar?')) { render(); return; }
+      b.illustration.recipe = FOLHA.criar(el.value);
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render();
+    },
+    trocarcontextofolha: (el) => {
+      const b = S.draft.blocks[Number(el.dataset.i)]; if (!b || !FOLHA || !b.illustration.recipe) return;
+      if (el.value === b.illustration.recipe.context) return;
+      if (!confirm('Trocar o contexto substitui parâmetros e textos padrão da folha. Continuar?')) { render(); return; }
+      b.illustration.recipe = FOLHA.criar(b.illustration.recipe.kind, el.value);
+      b.illustration.reviewed = false; b.illustration.reviewHash = ''; b.illustration.reviewedAt = '';
+      S.dirty = true; scheduleAutosave(); render();
+    },
     reviewillustration: (el) => {
       const b = S.draft.blocks[Number(el.dataset.i)];
       if (!b) return;
       const reviewer = String(b.illustration.reviewedBy || '').trim();
       if (!reviewer) { toast('Informe o nome de quem revisou a ilustração.', true); return; }
-      if (!b.svg && !b.image && !C.previewIllustration(b, S.draft)) { toast('Este bloco ainda não tem uma representação visual para revisar.', true); return; }
+      if (b.illustration && b.illustration.recipe && FOLHA && FOLHA.validar(b.illustration.recipe).length) { toast('Corrija os parâmetros da Folha de Investigação antes de revisar.', true); return; }
+      if (!b.svg && !b.image && !(b.illustration && b.illustration.recipe) && !C.previewIllustration(b, S.draft)) { toast('Este bloco ainda não tem uma representação visual para revisar.', true); return; }
       b.illustration.reviewed = true;
       b.illustration.reviewedAt = new Date().toISOString();
       b.illustration.reviewHash = C.hashIllustrationReview(b);
@@ -3050,8 +3119,8 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
     rmcoverart: () => { S.draft.poster.coverArt = ''; S.draft.poster.coverArtAlt = ''; S.dirty = true; scheduleAutosave(); render(); },
     copyimg: async () => { toast((await copy(C.buildImagePrompt(S.draft))) ? 'Prompt copiado. Cole no Gemini (Nano Banana).' : 'Não consegui copiar automaticamente.'); },
     setstyle: (el) => { if (!S.draft.poster) A.mkposter(); S.draft.poster.interiorStyle = el.dataset.v; S.form.interiorStyle = el.dataset.v; saveFormDraft(); S.dirty = true; scheduleAutosave(); render(); },
-    dlbook: async () => { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); },
-    printbook: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))),
+    dlbook: async () => { try { await C.prepararKatexCss(); dl(slug(S.draft.title) + '-apostila-estudante.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); markExported('html-apostila'); render(); } catch (e) { toast(e.message, true); } },
+    printbook: async () => { try { await exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'estudante' }))); } catch (e) { toast(e.message, true); } },
     dlbookdoc: async () => { dl(slug(S.draft.title) + '-caderno-professor.html', 'text/html', await inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))); markExported('html-apostila'); render(); },
     printbookdoc: async () => exportPdf(inlineAssets(C.toApostila(S.draft, { perfil: 'docente' }))),
     dlposter: async () => { dl(slug(S.draft.title) + '-apostila-visual.html', 'text/html', await inlineAssets(C.toHTML(S.draft, { material: false }))); markExported('html-visual'); render(); },
@@ -3518,6 +3587,27 @@ function resizeCoverIfLarge(dataUrl, rawSize, cb) {
       return;
     }
     if (el.dataset.vis) { if (el.dataset.vis !== 'kind') S.vis[el.dataset.vis] = el.value; return; }
+    if (el.dataset.folhaField) {
+      const tipo = el.dataset.folhaTipo;
+      let valor = el.value;
+      if (tipo === 'numero' || tipo === 'inteiro') {
+        const n = FOLHA ? FOLHA.parseNumero(el.value) : NaN;
+        valor = Number.isFinite(n) ? n : el.value;
+      }
+      setPath(el.dataset.folhaField, valor);
+      S.dirty = true; scheduleAutosave();
+      const m = $('#dirtymark'); if (m) { m.className = 'dirty'; m.textContent = '● salvando...'; }
+      const idx = Number((/^blocks\.(\d+)\./.exec(el.dataset.folhaField) || [])[1]);
+      const b = S.draft.blocks[idx];
+      if (b && b.illustration && b.illustration.recipe && FOLHA) {
+        const erros = FOLHA.validar(b.illustration.recipe);
+        const pv = document.getElementById('folha-preview-' + idx);
+        if (pv) pv.innerHTML = FOLHA.renderizar(b.illustration.recipe, { perfil: 'estudante' });
+        const box = document.getElementById('folha-erros-' + idx);
+        if (box) box.innerHTML = erros.length ? '<div class="ml-folha-erros"><strong>Corrija antes de revisar:</strong><ul>' + erros.map((e) => '<li>' + esc(e.mensagem) + '</li>').join('') + '</ul></div>' : '<p class="pill ok">Parâmetros válidos. Revise a folha abaixo para liberar o estudante.</p>';
+      }
+      return;
+    }
     if (el.dataset.f) {
       if (el.dataset.ganchoNum) return;
       setPath(el.dataset.f, el.type === 'checkbox' ? el.checked : el.dataset.lines ? el.value.split('\n').map((x) => x.trim()).filter(Boolean) : el.value);

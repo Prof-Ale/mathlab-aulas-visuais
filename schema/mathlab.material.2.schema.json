@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:mathlab:material:2",
-  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.5)",
-  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis. Contrato 2.5: adiciona blocks[].gancho, o Gancho de aula estruturado no bloco problematizacao, opcional e retrocompatível. Gancho importado com status aprovado volta para rascunho: quem aprova é o professor, no site.",
+  "title": "MathLab, contrato mathlab.material/2 (com campos opcionais da versão 2.6)",
+  "description": "Contrato único de transporte entre quem gera o material (Gem, Skill, App Node) e o site. O que já existe continua válido. Os campos de verificação e controle editorial de ilustrações são OPCIONAIS e aditivos: quem não os envia segue válido. Política: o topo é tolerante (campos desconhecidos passam), mas o importador deve AVISAR sempre que corrigir, cortar ou ignorar algo. Os blocos novos (claims, calculations, provenance) são estritos. Só o site escreve a validação humana (revisao). Contrato 2.4: adiciona o bloco ecossistema (mediação IsoLab/Motion Lab, estrito) e questions[].mathlab, opcionais e retrocompatíveis. Contrato 2.5: adiciona blocks[].gancho, o Gancho de aula estruturado no bloco problematizacao, opcional e retrocompatível. Gancho importado com status aprovado volta para rascunho: quem aprova é o professor, no site. Contrato 2.6: adiciona blocks[].illustration.recipe, a Folha de Investigação parametrizada e fechada, opcional e retrocompatível. Resposta e nota docentes da receita nunca entram na apostila do estudante.",
   "type": "object",
   "required": ["schema", "title", "blocks"],
   "additionalProperties": true,
@@ -145,15 +145,91 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean" },
-            "layout": { "enum": ["auto", "side", "stacked", "focus"] },
+            "layout": { "enum": ["auto", "side", "stacked", "focus", "folha"] },
             "reviewed": { "type": "boolean" },
             "reviewHash": { "type": "string", "maxLength": 32 },
             "reviewedBy": { "type": "string", "maxLength": 120 },
-            "reviewedAt": { "type": "string", "format": "date-time" }
+            "reviewedAt": { "type": "string", "format": "date-time" },
+            "recipe": { "$ref": "#/$defs/folhaInvestigacaoRecipe" }
           },
           "additionalProperties": false
         },
-        "gancho": { "$ref": "#/$defs/gancho" },
+        "folhaInvestigacaoRecipe": {
+      "description": "Folha de Investigação MathLab (2.6). Receita fechada e parametrizada; desenho e conta são gerados pelo motor local. Textos de resposta e nota são docentes.",
+      "oneOf": [
+        { "$ref": "#/$defs/folhaGeometriaMedidas" },
+        { "$ref": "#/$defs/folhaFracoesPorcentagem" },
+        { "$ref": "#/$defs/folhaInteirosDeslocamento" }
+      ]
+    },
+    "folhaTextos": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pergunta", "regraBolso", "erroComum", "desafio", "respostaDesafio", "notaProfessor", "textoAlternativo"],
+      "properties": {
+        "pergunta": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "regraBolso": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "erroComum": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "desafio": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "respostaDesafio": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "notaProfessor": { "type": "string", "maxLength": 2000 },
+        "textoAlternativo": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "folhaGeometriaMedidas": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "version", "family", "familyVersion", "discipline", "context", "params", "texts", "status"],
+      "properties": {
+        "kind": { "const": "geometria-medidas" }, "version": { "const": 1 },
+        "family": { "const": "geometria-medidas" }, "familyVersion": { "const": 1 },
+        "discipline": { "const": "matematica" },
+        "context": { "enum": ["horta-caixa-dagua", "quadra-piscina", "sala-armario"] },
+        "status": { "enum": ["rascunho", "aprovado"] },
+        "texts": { "$ref": "#/$defs/folhaTextos" },
+        "params": { "type": "object", "additionalProperties": false, "required": ["comprimento", "largura", "altura", "unidade"], "properties": {
+          "comprimento": { "type": "number", "minimum": 0.1, "maximum": 1000 },
+          "largura": { "type": "number", "minimum": 0.1, "maximum": 1000 },
+          "altura": { "type": "number", "minimum": 0.1, "maximum": 1000 },
+          "unidade": { "enum": ["m", "cm"] }
+        } }
+      }
+    },
+    "folhaFracoesPorcentagem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "version", "family", "familyVersion", "discipline", "context", "params", "texts", "status"],
+      "properties": {
+        "kind": { "const": "fracoes-porcentagem" }, "version": { "const": 1 },
+        "family": { "const": "barra-partes" }, "familyVersion": { "const": 1 },
+        "discipline": { "const": "matematica" },
+        "context": { "enum": ["tanque", "receita-culinaria", "turma"] },
+        "status": { "enum": ["rascunho", "aprovado"] },
+        "texts": { "$ref": "#/$defs/folhaTextos" },
+        "params": { "type": "object", "additionalProperties": false, "required": ["numerador", "denominador", "total", "unidade"], "properties": {
+          "numerador": { "type": "integer", "minimum": 0, "maximum": 24 },
+          "denominador": { "type": "integer", "minimum": 1, "maximum": 24 },
+          "total": { "type": "number", "minimum": 0.01, "maximum": 100000 },
+          "unidade": { "type": "string", "minLength": 1, "maxLength": 12 }
+        } }
+      }
+    },
+    "folhaInteirosDeslocamento": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "version", "family", "familyVersion", "discipline", "context", "params", "texts", "status"],
+      "properties": {
+        "kind": { "const": "inteiros-deslocamento" }, "version": { "const": 1 },
+        "family": { "const": "reta-numerica" }, "familyVersion": { "const": 1 },
+        "discipline": { "const": "matematica" },
+        "context": { "enum": ["temperatura", "saldo", "andar-altitude"] },
+        "status": { "enum": ["rascunho", "aprovado"] },
+        "texts": { "$ref": "#/$defs/folhaTextos" },
+        "params": { "type": "object", "additionalProperties": false, "required": ["inicio", "variacao", "unidade"], "properties": {
+          "inicio": { "type": "integer", "minimum": -50, "maximum": 50 },
+          "variacao": { "type": "integer", "minimum": -50, "maximum": 50 },
+          "unidade": { "enum": ["°C", "R$", "andar", "m"] }
+        } }
+      }
+    },
+    "gancho": { "$ref": "#/$defs/gancho" },
         "callout": {
           "type": ["object", "null"],
           "properties": {

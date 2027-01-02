@@ -1,6 +1,6 @@
 {
   "schema": "mathlab.material/2",
-  "contractVersion": "2.4",
+  "contractVersion": "2.6",
   "title": "Soma de números inteiros",
   "author": "Prof. Alê",
   "discipline": "Matemática",
