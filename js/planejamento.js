@@ -649,6 +649,18 @@
           conflitoMetadadosId: ref.conflitoMetadadosId || null,
           conflitoMetadadosIds: Array.isArray(ref.conflitoMetadadosIds) ? ref.conflitoMetadadosIds.slice() : [],
           evidencia: evidencias.join(' | '), conflitoBncc: bnccIncompativel,
+          /* Força só para ordenar e resumir a lista: não muda classificação.
+             BNCC declarado pesa mais que título parecido; título com mais
+             radicais e famílias em comum pesa mais que relação fraca. */
+          forcaCorrespondencia: {
+            pontuacao: (bnccComum.length * 10) + (radComuns.length * 3) +
+              (famComuns.length * 2) + (lexicalForte ? 2 : 0) -
+              (bnccIncompativel ? 5 : 0) - (divBimestre ? 1 : 0),
+            bnccComum: bnccComum.slice(),
+            radicaisComuns: radComuns.slice(),
+            familiasComuns: famComuns.slice(),
+            lexicalForte
+          },
           divergenciaSequencia: divBimestre, sequenciaNaoVerificavel,
           notaSequencia: divBimestre
             ? ('A seção declara ' + bimRef + 'º bimestre, diferente do ' + bimSolicitado + 'º solicitado. Isso sinaliza sequência, não divergência de conteúdo.')

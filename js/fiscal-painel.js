@@ -31,19 +31,35 @@
 
   function linhaSeduc(seduc, ano, bimestre) {
     if (!seduc) return '';
+    var buscado = seduc.buscado || { ano: ano, bimestre: bimestre, volume: 'Volume ' + bimestre };
+    var alvo = 'Livro do Estudante da SEDUC do ' + buscado.ano + 'º ano, ' +
+      buscado.volume + ' (' + buscado.bimestre + 'º bimestre)';
     if (seduc.status === 'encontrado' && seduc.candidatos && seduc.candidatos.length) {
       var c = seduc.candidatos[0];
-      return 'Livro da SEDUC achado no seu acervo e incluído na proposta: ' +
-        c.title + ' (' + c.volume + ', ' + bimestre + 'º bimestre do ' + ano + 'º ano).';
+      var linha = 'Livro da SEDUC achado no acervo importado e incluído na proposta: "' +
+        c.title + '" (' + c.volume + ', ' + c.secoes + ' seções). Procedência: ' +
+        (c.procedencia || 'metadados declarados') + '.';
+      if ((seduc.candidatosNaoConfirmados || []).length) {
+        linha += ' Há outro possível sem volume confirmado, fora da proposta até você confirmar em Gerenciar biblioteca.';
+      }
+      return linha;
     }
     if (seduc.status === 'ambiguo') {
-      return 'Achei mais de um livro da SEDUC possível para o ' + ano + 'º ano, ' +
-        bimestre + 'º bimestre (' +
-        seduc.candidatos.map(function (c) { return c.title; }).join('; ') +
-        '). Não escolhi nenhum em silêncio: selecione o certo em Gerenciar biblioteca.';
+      return 'Achei ' + seduc.candidatos.length + ' candidatos a ' + alvo +
+        ' no acervo importado e não escolhi nenhum em silêncio: ' +
+        seduc.candidatos.map(function (cand) {
+          return '"' + cand.title + '" (' + cand.volume + ')';
+        }).join('; ') + '. A proposta usa só a obra que você selecionou.';
     }
-    return 'Não achei no acervo importado o livro da SEDUC do ' + ano + 'º ano, ' +
-      bimestre + 'º bimestre. A proposta usa só a obra que você selecionou.';
+    if (seduc.status === 'nao_confirmado' && seduc.candidatos && seduc.candidatos.length) {
+      var possivel = seduc.candidatos[0];
+      return 'Achei um possível ' + alvo + ' no acervo importado: "' + possivel.title +
+        '", mas ' + (possivel.motivoNaoConfirmado || 'o volume não está confirmado') +
+        '. Não usei sem confirmação: em Gerenciar biblioteca, ache a obra e confirme o ' +
+        buscado.volume + ' para o Fiscal usar na próxima abertura.';
+    }
+    return 'Procurei o ' + alvo + ' no acervo importado e não achei. ' +
+      'A proposta usa só a obra que você selecionou.';
   }
 
   function revisar(contexto, opcoes) {
@@ -133,15 +149,45 @@
       };
     });
     var ordem = { direta: 0, indireta: 1, inconclusiva: 2 };
+    /* Força da evidência vem do cruzamento e só ordena a lista: relação
+       temática continua indireta, direta só com validação docente exata. */
+    var forcaPorReferencia = {};
+    ((contexto.cruzamentoFiscal || {}).porObjetivo || []).forEach(function (grupo) {
+      (grupo.correspondencias || []).forEach(function (cor) {
+        if (cor.obra && cor.secao) {
+          forcaPorReferencia[[grupo.codigoObjetivo, cor.obra, cor.secao].join('|')] =
+            (cor.forcaCorrespondencia || {}).pontuacao || 0;
+        }
+      });
+    });
+    fichas.forEach(function (ficha) {
+      ficha.pontuacaoEvidencia = ficha.classificacao === 'direta'
+        ? 1000
+        : (forcaPorReferencia[[ficha.objetivo, ficha.obra, ficha.secao].join('|')] || 0);
+      ficha.forcaRotulo = ficha.classificacao === 'direta'
+        ? 'validação docente exata'
+        : (ficha.pontuacaoEvidencia >= 12
+          ? 'evidência mais forte'
+          : 'evidência fraca, conferir');
+    });
     var proposta = objetivos.map(function (o) {
       var doObjetivo = fichas
         .filter(function (f) { return f.objetivo === o.id; })
-        .sort(function (a, b) { return (ordem[a.classificacao] || 3) - (ordem[b.classificacao] || 3); });
+        .sort(function (a, b) {
+          return (b.pontuacaoEvidencia - a.pontuacaoEvidencia) ||
+            ((ordem[a.classificacao] || 3) - (ordem[b.classificacao] || 3));
+        });
       var temDireta = doObjetivo.some(function (f) { return f.classificacao === 'direta'; });
       return {
         objetivo: o.id,
         descricao: o.descricao || '',
         fichas: doObjetivo,
+        /* Lista legível: até 3 melhores visíveis, resto recolhido sem sumir. */
+        fichasVisiveis: doObjetivo.slice(0, 3),
+        fichasRecolhidas: doObjetivo.slice(3),
+        avisoTematica: doObjetivo.some(function (f) { return f.classificacao === 'indireta'; })
+          ? 'Relação temática não vira direta sem a sua validação completa e exata desta seção.'
+          : null,
         faltaValidar: temDireta ? '' : (doObjetivo.length
           ? 'Falta sua validação docente na seção que você aprovar. Sem ela, nada aqui vira direta e a busca em outros volumes continua.'
           : 'Nenhuma seção da obra nem do livro da SEDUC trouxe evidência para este objetivo. Falta escolher outra seção ou outra obra, ou registrar sua validação onde você sabe que o conteúdo está.')
@@ -188,20 +234,35 @@
     h += resultado.proposta.map(function (item, indice) {
       var bloco = '<article class="find" style="margin-top:8px">' +
         '<b>' + (indice + 1) + '. ' + esc(item.objetivo) + '</b> ' + esc(item.descricao);
-      bloco += item.fichas.map(function (f) {
+      var fichaHtml = function (f) {
+        var ressalvas = f.ressalvas.filter(function (r) {
+          return !/relação temática não vira direta/i.test(r);
+        });
         return '<div style="margin-top:6px">' +
-          '<span class="pill">' + esc(ROTULO_CLASSIFICACAO[f.classificacao] || f.classificacao) + '</span> ' +
+          '<span class="pill">' + esc(ROTULO_CLASSIFICACAO[f.classificacao] || f.classificacao) +
+          ' · ' + esc(f.forcaRotulo || '') + '</span> ' +
           '<b>' + esc(f.secao) + '</b> <span class="muted">em ' + esc(f.obra) +
           (f.doLivroSeduc ? ' (Livro da SEDUC)' : '') + '</span>' +
           (f.evidenciasCitadas.length
             ? '<br><small>Evidência: ' + f.evidenciasCitadas.map(esc).join('; ') + '</small>' : '') +
           '<br><small class="muted">Busca em outros volumes: ' + esc(f.buscaOutrosVolumes) +
-          ' · conferência do Fiscal: ' + esc(f.grader.veredito) + ', nota ' + esc(f.grader.nota) +
-          ' · aguardando sua homologação</small>' +
-          (f.ressalvas.length
-            ? '<ul>' + f.ressalvas.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') +
+          ' · conferência do Fiscal: ' + esc(f.grader.veredito) + ', nota ' + esc(f.grader.nota) + '</small>' +
+          (ressalvas.length
+            ? '<ul>' + ressalvas.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') +
           '</div>';
-      }).join('');
+      };
+      bloco += (item.fichasVisiveis || item.fichas).map(fichaHtml).join('');
+      if ((item.fichasRecolhidas || []).length) {
+        bloco += '<details style="margin-top:8px"><summary>Mais ' +
+          item.fichasRecolhidas.length +
+          ' seções com relação mais fraca neste objetivo (abrir para conferir)</summary>' +
+          item.fichasRecolhidas.map(fichaHtml).join('') + '</details>';
+      }
+      if (item.fichas.length) {
+        bloco += '<p class="muted" style="margin:6px 0 0">' +
+          (item.avisoTematica ? esc(item.avisoTematica) + ' ' : '') +
+          '· aguardando sua homologação.</p>';
+      }
       if (item.faltaValidar) {
         bloco += '<p class="muted" style="margin:6px 0 0">' + esc(item.faltaValidar) + '</p>';
       }
