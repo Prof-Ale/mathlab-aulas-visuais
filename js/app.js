@@ -495,9 +495,9 @@
     if (!st.disponivel) {
       return '<div class="find info" style="margin:8px 0"><b>Biblioteca MRD:</b> nenhuma biblioteca conectada neste navegador. O módulo continua funcionando normalmente sem ela. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Conectar Biblioteca MRD</button></div>';
     }
-    const cls = ui && (ui.state === 'desatualizada' || ui.state === 'atualizacao_disponivel') ? 'warn' : 'ok';
+    const cls = st.gateWarning || (ui && (ui.state === 'desatualizada' || ui.state === 'atualizacao_disponivel')) ? 'warn' : 'ok';
     const extra = ui && ui.state === 'atualizacao_disponivel' ? ' · atualização disponível' : (ui && ui.state === 'desatualizada' ? ' · atualização recomendada' : '');
-    return '<div class="find ' + cls + '" style="margin:8px 0"><b>Biblioteca MRD compartilhada ativa</b> (' + esc(origemLabel || 'serviço global') + '): ' + st.worksCount + ' obra(s), ' + st.sectionsCount + ' seção(ões), ' + refs.length + ' referência(s) selecionada(s) · versão ' + esc(st.version || 'não informada') + esc(extra) + '. <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Gerenciar biblioteca</button></div>';
+    return '<div class="find ' + cls + '" style="margin:8px 0"><b>Biblioteca MRD compartilhada ativa</b> (' + esc(origemLabel || 'serviço global') + '): ' + st.worksCount + ' obra(s), ' + st.sectionsCount + ' seção(ões) ativas' + (st.dormantSectionsCount ? ', ' + st.dormantSectionsCount + ' dormentes separadas' : '') + ', ' + refs.length + ' referência(s) selecionada(s) · versão ' + esc(st.version || 'não informada') + esc(extra) + (st.gateWarning ? '. ' + esc(st.gateWarning) : '') + ' <button class="b ghost sm" type="button" data-a="tab" data-t="mrd">Gerenciar biblioteca</button></div>';
   }
 
   function vMrd() {
@@ -540,9 +540,9 @@
       (st.persistenceError ? '<div class="find bad" role="alert" style="margin-top:8px"><b>Erro de persistência:</b> ' + esc(st.persistenceError) + '</div>' : '') +
       (st.lastError && st.lastError !== st.persistenceError && ui.state !== 'arquivo_invalido' && ui.state !== 'versao_incompativel' && ui.state !== 'falha_conexao' ? '<div class="find warn" role="status" style="margin-top:8px">' + esc(st.lastError) + '</div>' : '') +
       (st.disponivel
-        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Sincronizado em: ' + esc(st.geradoEm || st.importedAt || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões)</span><span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
+        ? '<div class="ae-heading" style="margin-top:8px"><span class="pill ok">Biblioteca carregada</span><span class="pill">Versão: ' + esc(st.version || 'não informada') + '</span><span class="pill">Sincronizado em: ' + esc(st.geradoEm || st.importedAt || 'não informado') + '</span><span class="pill">' + st.worksCount + ' obra(s) · ' + st.sectionsCount + ' seção(ões) ativas</span>' + (st.dormantSectionsCount ? '<span class="pill">' + st.dormantSectionsCount + ' seção(ões) dormentes separadas</span>' : '') + '<span class="pill">Seleções ativas: ' + sels.length + '</span><span class="pill ' + (st.isCryptographicHash ? 'ok' : 'warn') + '">' + esc(st.hashAlgorithm || 'Hash desconhecido') + '</span></div>' +
           '<p class="muted" style="margin-top:6px">Hash de integridade (' + esc(st.hashAlgorithm || 'desconhecido') + (st.isCryptographicHash ? '' : ' - sem garantia criptográfica') + '): <code>' + esc(st.hash || 'não calculado') + '</code></p>' +
-          (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
+          (st.gateWarning ? '<div class="find warn" role="alert" style="margin-top:6px"><b>Homologação local:</b> ' + esc(st.gateWarning) + '</div>' : '') + (st.hashWarning ? '<div class="find warn" style="margin-top:6px">' + esc(st.hashWarning) + '</div>' : '')
         : '<div class="find info" style="margin-top:8px">Nenhuma biblioteca MRD importada no momento. A aplicação segue totalmente funcional sem a importação.</div>') +
       '</section>';
 

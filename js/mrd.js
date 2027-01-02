@@ -33,15 +33,18 @@
     atualizacao_disponivel: 'atualizacao_disponivel'
   });
 
-  const TOP = new Set(['schema', 'geradoEm', 'versaoCatalogo', 'aviso', 'obras']);
+  const TOP = new Set(['schema', 'geradoEm', 'versaoCatalogo', 'aviso', 'gate', 'obras']);
   const WORK = new Set([
     'id', 'referencia', 'titulo', 'subtitulo', 'editora', 'anoPublicacao',
-    'anoEscolar', 'etapa', 'tipoMaterial', 'colecao', 'nivelAnalise', 'secoes', 'limites'
+    'anoEscolar', 'etapa', 'tipoMaterial', 'colecao', 'disciplina', 'bimestres', 'nivelAnalise', 'secoes', 'componentesDormentes', 'limites'
   ]);
   const SECTION = new Set([
     'titulo', 'paginaInicio', 'paginaFim', 'habilidadesBncc', 'bimestre',
-    'eixo', 'topicos', 'grupo', 'anoEscolar'
+    'eixo', 'topicos', 'grupo', 'anoEscolar', 'componente'
   ]);
+  const GATE = new Set(['estado', 'modo', 'autorizadoPor', 'justificativa', 'aviso']);
+  const DORMANT_COMPONENT = new Set(['disciplina', 'estado', 'secoes']);
+  const DISCIPLINAS = new Set(['MAT', 'FIS', 'CIE', 'BIO', 'QUI', 'TEC', 'ROB', 'HIS', 'GEO', 'FIL', 'SOC', 'POR', 'EST', 'ART', 'INT', 'CUR', 'PNLD', 'PESQ']);
   const FORBIDDEN = /^(driveId|drive_id|localizacaoDrive|localizacao_drive|observacoes|caminhoDrive|caminho_drive|caminhoInterno|urlInterna|arquivoLocal|pdf|pdfUrl|pdfBase64|textoIntegral|conteudoIntegral|fullText|textoCompleto)$/i;
 
   const RE_DRIVE_OR_URL = /drive\.google\.com|docs\.google\.com|onedrive\.live\.com|sharepoint\.com|ID Drive\s+[A-Za-z0-9_-]{20,}|(^|[^A-Za-z0-9_-])[A-Za-z0-9_-]{28,}($|[^A-Za-z0-9_-])/i;
@@ -143,46 +146,138 @@
     return null;
   }
 
+  const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  const textoValido = (v, max, obrigatorio) => {
+    if (v == null) return !obrigatorio;
+    return typeof v === 'string' && v.length <= max && (!obrigatorio || Boolean(v.trim()));
+  };
+  const listaTextosValida = (v, maxItens, maxTexto) => v == null ||
+    (Array.isArray(v) && v.length <= maxItens && v.every((x) => textoValido(x, maxTexto, true)));
+
+  function validateGate(gate) {
+    if (gate == null) return null;
+    if (!isPlainObject(gate) || Object.keys(gate).some((k) => !GATE.has(k) || FORBIDDEN.test(k))) {
+      return 'A declaração do gate contém campos não autorizados.';
+    }
+    if (gate.estado !== 'nao_executado_homologacao_local' || gate.modo !== 'exportacao_local_homologacao' ||
+        !textoValido(gate.autorizadoPor, 120, true) || gate.autorizadoPor.trim().length < 3 ||
+        !textoValido(gate.justificativa, 500, true) || gate.justificativa.trim().length < 10 ||
+        !textoValido(gate.aviso, 500, true)) {
+      return 'A declaração do gate local está incompleta ou fora do formato autorizado.';
+    }
+    return null;
+  }
+
+  function gateWarning(data) {
+    return data && data.gate && data.gate.estado === 'nao_executado_homologacao_local'
+      ? 'Exportação local de homologação: o gate do Drive não foi executado. Isto não é aprovação do gate nem prova de sincronização com o Drive.'
+      : null;
+  }
+
+  function validateSection(sec, componenteEsperado) {
+    if (!isPlainObject(sec) || Object.keys(sec).some((k) => !SECTION.has(k) || FORBIDDEN.test(k))) {
+      return 'Uma seção contém campos não autorizados.';
+    }
+    if (!textoValido(sec.titulo, 500, true) || !listaTextosValida(sec.habilidadesBncc, 50, 30) ||
+        !listaTextosValida(sec.topicos, 100, 300)) {
+      return 'Uma seção possui título, habilidades ou tópicos em formato inválido.';
+    }
+    if ((sec.paginaInicio != null && (!Number.isInteger(sec.paginaInicio) || sec.paginaInicio < 0 || sec.paginaInicio > 10000)) ||
+        (sec.paginaFim != null && (!Number.isInteger(sec.paginaFim) || sec.paginaFim < 0 || sec.paginaFim > 10000))) {
+      return 'Uma seção possui página inválida.';
+    }
+    if (!textoValido(sec.eixo, 200) || !textoValido(sec.grupo, 300) || !textoValido(sec.anoEscolar, 80)) {
+      return 'Uma seção possui metadado textual inválido.';
+    }
+    if (sec.bimestre != null && typeof sec.bimestre !== 'string' &&
+        !(Number.isInteger(sec.bimestre) && sec.bimestre >= 1 && sec.bimestre <= 4)) {
+      return 'Uma seção possui bimestre inválido.';
+    }
+    if (typeof sec.bimestre === 'string' && sec.bimestre.length > 80) {
+      return 'Uma seção possui bimestre inválido.';
+    }
+    if (sec.componente != null && !DISCIPLINAS.has(sec.componente)) {
+      return 'Uma seção declara componente não autorizado.';
+    }
+    if (componenteEsperado && sec.componente !== componenteEsperado) {
+      return 'Uma seção dormente declara componente divergente do componente guardado.';
+    }
+    return null;
+  }
+
+  function validateDormantComponents(componentes) {
+    if (componentes == null) return null;
+    if (!isPlainObject(componentes) || Object.keys(componentes).length > DISCIPLINAS.size) {
+      return 'Os componentes dormentes de uma obra estão em formato inválido.';
+    }
+    for (const [codigo, comp] of Object.entries(componentes)) {
+      if (!DISCIPLINAS.has(codigo) || !isPlainObject(comp) ||
+          Object.keys(comp).some((k) => !DORMANT_COMPONENT.has(k) || FORBIDDEN.test(k)) ||
+          comp.disciplina !== codigo ||
+          !['dormente', 'caderno_pareado_nao_ativo'].includes(comp.estado) ||
+          !Array.isArray(comp.secoes) || comp.secoes.length > 1000) {
+        return 'Um componente dormente contém campos ou valores não autorizados.';
+      }
+      for (const sec of comp.secoes) {
+        const err = validateSection(sec, codigo);
+        if (err) return err;
+      }
+    }
+    return null;
+  }
+
   function validateExport(data) {
-    if (!data || typeof data !== 'object' || Array.isArray(data) || data.schema !== SCHEMA || !Array.isArray(data.obras)) {
+    if (!isPlainObject(data) || data.schema !== SCHEMA || !Array.isArray(data.obras)) {
       const diag = diagnoseImportData(data);
       return fail(diag.error, { errorCode: diag.errorCode, detectedType: diag.detectedType });
     }
     if (Object.keys(data).some((k) => !TOP.has(k))) {
       return fail('O arquivo contém campos não autorizados no nível principal.', { errorCode: 'arquivo_invalido', detectedType: 'forbidden_top_fields' });
     }
-    const payloadErr = containsForbiddenPayload(data);
+    if (data.obras.length > 500 || !textoValido(data.geradoEm, 40) ||
+        !textoValido(data.versaoCatalogo, 40) || !textoValido(data.aviso, 500)) {
+      return fail('Os metadados principais da exportação estão fora dos limites autorizados.');
+    }
+    const gateErr = validateGate(data.gate);
+    if (gateErr) return fail(gateErr, { errorCode: 'arquivo_invalido', detectedType: 'invalid_gate' });
+    /* Os enums já validados do gate têm mais de 28 caracteres e não são ID do Drive. */
+    const payloadData = data.gate ? Object.assign({}, data, { gate: Object.assign({}, data.gate, { estado: null, modo: null }) }) : data;
+    const payloadErr = containsForbiddenPayload(payloadData);
     if (payloadErr) return fail(payloadErr, { errorCode: 'arquivo_invalido', detectedType: 'forbidden_payload' });
 
     for (const obra of data.obras) {
-      if (!obra || typeof obra !== 'object' || Array.isArray(obra) || Object.keys(obra).some((k) => !WORK.has(k) || FORBIDDEN.test(k))) {
+      if (!isPlainObject(obra) || Object.keys(obra).some((k) => !WORK.has(k) || FORBIDDEN.test(k))) {
         return fail('Uma obra contém campos não autorizados ou dados internos.');
       }
-      if (typeof obra.id !== 'string' || !obra.id.trim() || typeof obra.titulo !== 'string' || !obra.titulo.trim() || !Array.isArray(obra.secoes) || !Array.isArray(obra.limites)) {
+      if (!textoValido(obra.id, 80, true) || !textoValido(obra.titulo, 500, true) ||
+          !Array.isArray(obra.secoes) || obra.secoes.length > 1000 ||
+          !Array.isArray(obra.limites) || obra.limites.length > 20 ||
+          obra.limites.some((x) => !textoValido(x, 500, true))) {
         return fail('Uma obra não atende à estrutura mínima do export.');
       }
-      if (obra.limites.some((x) => typeof x !== 'string')) {
-        return fail('Os limites de uma obra devem ser textos curtos.');
+      if (!textoValido(obra.referencia, 1000) || !textoValido(obra.subtitulo, 500) ||
+          !textoValido(obra.editora, 300) || !textoValido(obra.anoEscolar, 80) ||
+          !textoValido(obra.etapa, 80) || !textoValido(obra.tipoMaterial, 80) ||
+          !textoValido(obra.colecao, 300) || !textoValido(obra.nivelAnalise, 80) ||
+          (obra.anoPublicacao != null && (!Number.isInteger(obra.anoPublicacao) || obra.anoPublicacao < 1000 || obra.anoPublicacao > 3000))) {
+        return fail('Uma obra possui metadado bibliográfico inválido.');
+      }
+      if (obra.disciplina != null && !DISCIPLINAS.has(obra.disciplina)) {
+        return fail('Uma obra declara disciplina não autorizada.');
+      }
+      if (obra.bimestres != null && (!Array.isArray(obra.bimestres) || obra.bimestres.length > 4 ||
+          new Set(obra.bimestres).size !== obra.bimestres.length ||
+          obra.bimestres.some((b) => !Number.isInteger(b) || b < 1 || b > 4))) {
+        return fail('Uma obra declara bimestres inválidos.');
       }
       for (const sec of obra.secoes) {
-        if (!sec || typeof sec !== 'object' || Array.isArray(sec) || Object.keys(sec).some((k) => !SECTION.has(k) || FORBIDDEN.test(k))) {
-          return fail('Uma seção contém campos não autorizados.');
-        }
-        if (typeof sec.titulo !== 'string' || !sec.titulo.trim() || (sec.habilidadesBncc != null && (!Array.isArray(sec.habilidadesBncc) || sec.habilidadesBncc.some((x) => typeof x !== 'string')))) {
-          return fail('Uma seção possui título ou habilidades em formato inválido.');
-        }
-        if (sec.topicos != null && (!Array.isArray(sec.topicos) || sec.topicos.some((x) => typeof x !== 'string'))) {
-          return fail('Os tópicos de uma seção devem ser textos.');
-        }
-        if (sec.paginaInicio != null && !Number.isFinite(sec.paginaInicio)) {
-          return fail('Página inicial inválida.');
-        }
-        if (sec.paginaFim != null && !Number.isFinite(sec.paginaFim)) {
-          return fail('Página final inválida.');
-        }
+        const err = validateSection(sec, null);
+        if (err) return fail(err);
       }
+      const dormantErr = validateDormantComponents(obra.componentesDormentes);
+      if (dormantErr) return fail(dormantErr);
     }
-    return { ok: true, data };
+    return { ok: true, data, gateWarning: gateWarning(data) };
   }
 
   function findReference(data, workId, sectionTitle) {
@@ -702,6 +797,7 @@
   function buildMinimalCacheMeta(snapshot) {
     const works = snapshot.catalog && Array.isArray(snapshot.catalog.obras) ? snapshot.catalog.obras : [];
     const sectionsCount = works.reduce((acc, o) => acc + (Array.isArray(o.secoes) ? o.secoes.length : 0), 0);
+    const dormantSectionsCount = works.reduce((acc, o) => acc + Object.values(o.componentesDormentes || {}).reduce((n, c) => n + (Array.isArray(c.secoes) ? c.secoes.length : 0), 0), 0);
     return {
       cacheSchema: CACHE_META_SCHEMA,
       recordVersion: RECORD_VERSION,
@@ -715,6 +811,7 @@
       importedAt: snapshot.importedAt || null,
       worksCount: works.length,
       sectionsCount,
+      dormantSectionsCount,
       selections: clone(snapshot.selections || []),
       volumeConfirmations: clone(snapshot.volumeConfirmations || {})
     };
@@ -1020,7 +1117,7 @@
         state.lastErrorCode = 'falha_conexao';
         return fail(saved.error, { errorCode: 'falha_conexao' });
       }
-      const combinedWarning = [hashDet.warning, saved.warning].filter(Boolean).join(' ') || null;
+      const combinedWarning = [gateWarning(snapshotData), hashDet.warning, saved.warning].filter(Boolean).join(' ') || null;
       state = {
         catalog: snapshotData,
         hash: hashDet.value,
@@ -1199,6 +1296,7 @@
     function getStatus() {
       const works = state.catalog && Array.isArray(state.catalog.obras) ? state.catalog.obras : [];
       const sectionsCount = works.reduce((acc, o) => acc + (Array.isArray(o.secoes) ? o.secoes.length : 0), 0);
+      const dormantSectionsCount = works.reduce((acc, o) => acc + Object.values(o.componentesDormentes || {}).reduce((n, c) => n + (Array.isArray(c.secoes) ? c.secoes.length : 0), 0), 0);
       return {
         disponivel: Boolean(state.catalog),
         version: state.version,
@@ -1211,6 +1309,9 @@
         importedAt: state.importedAt,
         worksCount: works.length,
         sectionsCount,
+        dormantSectionsCount,
+        gate: state.catalog && state.catalog.gate ? clone(state.catalog.gate) : null,
+        gateWarning: gateWarning(state.catalog),
         selectionsCount: state.selections.length,
         volumeConfirmationsCount: Object.keys(state.volumeConfirmations || {}).length,
         recordVersion: state.recordVersion,
@@ -1740,7 +1841,7 @@
         return {
           state: MRD_UI_STATES.importacao_concluida,
           title: 'Importação concluída',
-          message: 'Biblioteca MRD pronta: ' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões) disponíveis offline.',
+          message: 'Biblioteca MRD pronta: ' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões) ativas disponíveis offline.' + (st.dormantSectionsCount ? ' ' + st.dormantSectionsCount + ' seção(ões) dormentes guardadas separadas.' : '') + (st.gateWarning ? ' ' + st.gateWarning : ''),
           actionLabel: null,
           canUseOffline: true,
           supportsPicker,
@@ -1762,7 +1863,7 @@
         return {
           state: MRD_UI_STATES.disponivel,
           title: 'Biblioteca disponível',
-          message: 'Biblioteca MRD pronta para uso offline em todos os módulos (' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões)).',
+          message: 'Biblioteca MRD pronta para uso offline em todos os módulos (' + st.worksCount + ' obra(s) e ' + st.sectionsCount + ' seção(ões) ativas).' + (st.dormantSectionsCount ? ' ' + st.dormantSectionsCount + ' seção(ões) dormentes guardadas separadas.' : '') + (st.gateWarning ? ' ' + st.gateWarning : ''),
           actionLabel: state.linkedFile && state.linkedFile.hasHandle ? 'Verificar atualização' : null,
           canUseOffline: true,
           supportsPicker,
@@ -1822,6 +1923,7 @@
     canonicalStringify,
     diagnoseImportData,
     validateExport,
+    gateWarning,
     findReference,
     parseHashInfo,
     computeExportHash,
