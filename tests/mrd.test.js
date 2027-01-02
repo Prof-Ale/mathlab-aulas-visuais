@@ -52,6 +52,47 @@ test('rejeita schema incompatível e arquivo sem obras',()=>{
  assert.equal(MRD.validateExport({schema:'mathlab.biblioteca-export/1',obras:{}}).ok,false);
 });
 
+test('correção 2027-01-01: aceita export atual com gate local, disciplina, bimestres e Português dormente separado',async ()=>{
+ const d=sample();
+ d.gate={estado:'nao_executado_homologacao_local',modo:'exportacao_local_homologacao',autorizadoPor:'Alessandro',justificativa:'Homologação local Fiscal e UX1 na nave-mãe; gdrive.exe ausente neste laptop',aviso:'Gate do Drive NÃO executado nesta exportação local de homologação.'};
+ d.obras[0].disciplina='MAT';
+ d.obras[0].bimestres=[2];
+ d.obras[0].secoes[0].componente='MAT';
+ d.obras[0].componentesDormentes={POR:{disciplina:'POR',estado:'dormente',secoes:[{titulo:'Aula 1 — Leitura fictícia',paginaInicio:10,paginaFim:12,habilidadesBncc:[],bimestre:2,eixo:null,topicos:[],grupo:null,anoEscolar:null,componente:'POR'}]}};
+ const r=MRD.validateExport(d);
+ assert.equal(r.ok,true,r.error);
+ assert.match(r.gateWarning,/gate do Drive não foi executado/i);
+ const svc=MRD.createMrdService({storage:createMemStorage(false),disableIndexedDb:true});
+ const imp=await svc.importExport(d);
+ assert.equal(imp.ok,true,imp.error);
+ assert.match(imp.warning,/não é aprovação do gate/i);
+ const st=svc.getStatus();
+ assert.equal(st.worksCount,1);
+ assert.equal(st.sectionsCount,1,'Português dormente não vira seção ativa');
+ assert.equal(st.dormantSectionsCount,1);
+ assert.equal(st.gate.estado,'nao_executado_homologacao_local');
+ assert.match(svc.getUiState().message,/gate do Drive não foi executado/i);
+ assert.equal(svc.listWorks({busca:'Leitura fictícia'}).length,0,'dormente fora da busca ativa');
+});
+
+test('correção 2027-01-01: campos novos continuam fechados por tipo, valor e limite',()=>{
+ const base=()=>{const d=sample();d.gate={estado:'nao_executado_homologacao_local',modo:'exportacao_local_homologacao',autorizadoPor:'Alessandro',justificativa:'Homologação local Fiscal e UX1',aviso:'Gate não executado.'};d.obras[0].disciplina='MAT';d.obras[0].bimestres=[2];d.obras[0].secoes[0].componente='MAT';d.obras[0].componentesDormentes={POR:{disciplina:'POR',estado:'dormente',secoes:[{titulo:'Aula fictícia',habilidadesBncc:[],topicos:[],componente:'POR'}]}};return d;};
+ for(const mutate of [
+  d=>{d.campoLivre={};},
+  d=>{d.gate.caminhoInterno='segredo';},
+  d=>{d.gate.estado='aprovado';},
+  d=>{d.gate.justificativa='curta';},
+  d=>{d.obras[0].disciplina='XXX';},
+  d=>{d.obras[0].bimestres=[2,2];},
+  d=>{d.obras[0].bimestres=[5];},
+  d=>{d.obras[0].secoes[0].componente='XXX';},
+  d=>{d.obras[0].componentesDormentes.POR.nota='interna';},
+  d=>{d.obras[0].componentesDormentes.POR.estado='ativo';},
+  d=>{d.obras[0].componentesDormentes.POR.secoes[0].componente='MAT';},
+  d=>{d.obras[0].componentesDormentes.POR.secoes[0].textoIntegral='protegido';}
+ ]){const d=base();mutate(d);assert.equal(MRD.validateExport(d).ok,false);}
+});
+
 function createMemStorage(failWrite){
  const map=new Map();
  return {
