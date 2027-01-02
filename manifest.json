@@ -46,6 +46,8 @@
     "js/mrd.js",
     "js/isolab.js",
     "js/planejamento.js",
+    "js/fiscal.js",
+    "js/fiscal-painel.js",
     "js/video-render.js",
     "js/fontes.js",
     "js/curriculum-engine.js",

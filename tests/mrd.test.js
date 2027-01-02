@@ -52,6 +52,126 @@ test('rejeita schema incompatível e arquivo sem obras',()=>{
  assert.equal(MRD.validateExport({schema:'mathlab.biblioteca-export/1',obras:{}}).ok,false);
 });
 
+test('correção 2027-01-01: aceita export atual com gate local, disciplina, bimestres e Português dormente separado',async ()=>{
+ const d=sample();
+ d.gate={estado:'nao_executado_homologacao_local',modo:'exportacao_local_homologacao',autorizadoPor:'Alessandro',justificativa:'Homologação local Fiscal e UX1 na nave-mãe; gdrive.exe ausente neste laptop',aviso:'Gate do Drive NÃO executado nesta exportação local de homologação.'};
+ d.obras[0].disciplina='MAT';
+ d.obras[0].bimestres=[2];
+ d.obras[0].secoes[0].componente='MAT';
+ d.obras[0].componentesDormentes={POR:{disciplina:'POR',estado:'dormente',secoes:[{titulo:'Aula 1 — Leitura fictícia',paginaInicio:10,paginaFim:12,habilidadesBncc:[],bimestre:2,eixo:null,topicos:[],grupo:null,anoEscolar:null,componente:'POR'}]}};
+ const r=MRD.validateExport(d);
+ assert.equal(r.ok,true,r.error);
+ assert.match(r.gateWarning,/gate do Drive não foi executado/i);
+ const svc=MRD.createMrdService({storage:createMemStorage(false),disableIndexedDb:true});
+ const imp=await svc.importExport(d);
+ assert.equal(imp.ok,true,imp.error);
+ assert.match(imp.warning,/não é aprovação do gate/i);
+ const st=svc.getStatus();
+ assert.equal(st.worksCount,1);
+ assert.equal(st.sectionsCount,1,'Português dormente não vira seção ativa');
+ assert.equal(st.dormantSectionsCount,1);
+ assert.equal(st.gate.estado,'nao_executado_homologacao_local');
+ assert.match(svc.getUiState().message,/gate do Drive não foi executado/i);
+ assert.equal(svc.listWorks({busca:'Leitura fictícia'}).length,0,'dormente fora da busca ativa');
+});
+
+test('correção 2027-01-01: campos novos continuam fechados por tipo, valor e limite',()=>{
+ const base=()=>{const d=sample();d.gate={estado:'nao_executado_homologacao_local',modo:'exportacao_local_homologacao',autorizadoPor:'Alessandro',justificativa:'Homologação local Fiscal e UX1',aviso:'Gate não executado.'};d.obras[0].disciplina='MAT';d.obras[0].bimestres=[2];d.obras[0].secoes[0].componente='MAT';d.obras[0].componentesDormentes={POR:{disciplina:'POR',estado:'dormente',secoes:[{titulo:'Aula fictícia',habilidadesBncc:[],topicos:[],componente:'POR'}]}};return d;};
+ for(const mutate of [
+  d=>{d.campoLivre={};},
+  d=>{d.gate.caminhoInterno='segredo';},
+  d=>{d.gate.estado='aprovado';},
+  d=>{d.gate.justificativa='curta';},
+  d=>{d.obras[0].disciplina='XXX';},
+  d=>{d.obras[0].bimestres=[2,2];},
+  d=>{d.obras[0].bimestres=[5];},
+  d=>{d.obras[0].secoes[0].componente='XXX';},
+  d=>{d.obras[0].componentesDormentes.POR.nota='interna';},
+  d=>{d.obras[0].componentesDormentes.POR.estado='ativo';},
+  d=>{d.obras[0].componentesDormentes.POR.secoes[0].componente='MAT';},
+  d=>{d.obras[0].componentesDormentes.POR.secoes[0].textoIntegral='protegido';}
+ ]){const d=base();mutate(d);assert.equal(MRD.validateExport(d).ok,false);}
+});
+
+test('regressão 2027-01-01 23:52: nivelAnalise numérico e editora/ano ausentes são aceitos e normalizados',()=>{
+ const d=sample();
+ d.obras[0].titulo='A Conquista da Matemática — 7º ano';
+ d.obras[0].nivelAnalise=2; // forma real dos mapas de 2018 na MRD
+ const r=MRD.validateExport(d);
+ assert.equal(r.ok,true,r.error);
+ assert.equal(r.data.obras[0].nivelAnalise,'nivel_2_estrutural');
+ assert.equal(d.obras[0].nivelAnalise,2,'original não é mutado');
+ const seduc=sample();
+ seduc.obras[0].editora=null;seduc.obras[0].anoPublicacao=null;seduc.obras[0].referencia=null;
+ assert.equal(MRD.validateExport(seduc).ok,true,'ausente declarado é não declarado, não inválido');
+});
+
+test('regressão 2027-01-01 23:52: erro nomeia obra e campo, sem caminho nem ID interno',()=>{
+ for(const [mutate,campo] of [
+  [d=>{d.obras[0].editora={nome:'Editora'};},/campo editora/],
+  [d=>{d.obras[0].anoPublicacao='2025';},/campo anoPublicacao/],
+  [d=>{d.obras[0].nivelAnalise=9;},/campo nivelAnalise/],
+  [d=>{d.obras[0].textoIntegral='protegido';},/campo textoIntegral/]
+ ]){
+  const d=sample();mutate(d);
+  const r=MRD.validateExport(d);
+  assert.equal(r.ok,false);
+  assert.match(r.error,/Matemática em contextos/);
+  assert.match(r.error,campo);
+  assert.doesNotMatch(r.error,/MRD-MAT|C:\\|\/home\//);
+ }
+});
+
+test('regressão 2027-01-01 23:52: forma real 35 obras, 752 ativas, 324 dormentes, SEDUC 7º volume 2',async ()=>{
+ const secoes=(n,comp)=>Array.from({length:n},(_,i)=>({titulo:`Aula ${i+1} — Tema fictício ${i+1}`,paginaInicio:10+i,paginaFim:11+i,habilidadesBncc:[],bimestre:null,eixo:null,topicos:[],grupo:null,anoEscolar:null,componente:comp}));
+ const obra=(id,titulo,ativas,dormentes,extra={})=>Object.assign({
+  id,referencia:null,titulo,subtitulo:null,editora:null,anoPublicacao:null,
+  anoEscolar:null,etapa:null,tipoMaterial:'livro_didatico_estudante',colecao:null,
+  disciplina:'MAT',bimestres:null,nivelAnalise:'nivel_2_estrutural',
+  secoes:secoes(ativas,'MAT'),
+  componentesDormentes:dormentes?{POR:{disciplina:'POR',estado:'dormente',secoes:secoes(dormentes,'POR')}}:{},
+  limites:[]
+ },extra);
+ const obras=[];
+ // 8 SEDUC novos sem editora/ano formal: 7º ano e 1ª série, volumes 1 a 4.
+ const mat7=[35,36,31,31],por7=[29,29,25,25],mat1=[29,29,25,25],por1=[29,29,25,25];
+ for(let v=1;v<=4;v++){
+  obras.push(obra(`MRD-MAT-2027-000${v}`,`Língua Portuguesa — Matemática: 7º ano — Volume ${v}`,mat7[v-1],por7[v-1],
+   {subtitulo:`Livro do Estudante — ${v}º Bimestre`,anoEscolar:'7º ano',colecao:'Currículo em Ação',bimestres:[v]}));
+  obras.push(obra(`MRD-MAT-2027-000${v+4}`,`Língua Portuguesa — Matemática: 1ª série — Volume ${v}`,mat1[v-1],por1[v-1],
+   {subtitulo:`Livro do Estudante — ${v}º Bimestre`,anoEscolar:'1ª série',colecao:'Currículo em Ação',bimestres:[v]}));
+ }
+ // 4 do 6º ano já catalogados, ganhando Português dormente na mescla.
+ const por6=[29,29,25,25];
+ for(let v=1;v<=4;v++) obras.push(obra(`MRD-MAT-2026-000${v}`,`Língua Portuguesa — Matemática: 6º ano — Volume ${v}`,0,por6[v-1],
+  {subtitulo:`Livro do Estudante — ${v}º Bimestre`,anoEscolar:'6º ano',colecao:'Currículo em Ação',bimestres:[v]}));
+ // Restante do acervo: 23 obras somando as 511 seções ativas anteriores,
+ // incluindo a forma real nivelAnalise numérico das obras de 2018.
+ let restantes=511;
+ for(let i=0;i<23;i++){
+  const n=i===22?restantes:22;restantes-=n;
+  obras.push(obra(`MRD-MAT-2018-00${String(i+1).padStart(2,'0')}`,`Obra fictícia do acervo ${i+1}`,n,0,
+   i<4?{nivelAnalise:2,editora:'Editora FTD',anoPublicacao:2018}:{}));
+ }
+ const d={schema:'mathlab.biblioteca-export/1',geradoEm:'2027-01-01',versaoCatalogo:'2027-01-01',
+  aviso:'Somente metadados autorizados.',
+  gate:{estado:'nao_executado_homologacao_local',modo:'exportacao_local_homologacao',autorizadoPor:'Alessandro',justificativa:'Homologação local Fiscal e UX1 na nave-mãe',aviso:'Gate do Drive NÃO executado.'},
+  obras};
+ const r=MRD.validateExport(d);
+ assert.equal(r.ok,true,r.error);
+ const svc=MRD.createMrdService({storage:createMemStorage(false),disableIndexedDb:true});
+ const imp=await svc.importExport(d);
+ assert.equal(imp.ok,true,imp.error);
+ const st=svc.getStatus();
+ assert.equal(st.worksCount,35);
+ assert.equal(st.sectionsCount,752);
+ assert.equal(st.dormantSectionsCount,324);
+ const seduc72=obras.find(o=>/7º ano — Volume 2/.test(o.titulo));
+ const cls=MRD.classificarVolumeObra(seduc72,{});
+ assert.equal(cls.volumeNumero,2);
+ assert.equal(cls.estado,'declarado_metadados');
+});
+
 function createMemStorage(failWrite){
  const map=new Map();
  return {
